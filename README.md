@@ -1,5 +1,7 @@
 # 3DprintAI
 
+<img width="1914" height="1024" alt="image" src="https://github.com/user-attachments/assets/cbe80f8f-cd1c-43b5-930b-9fe7b90bbbaf" />
+
 ### Твой AI-технолог для 3D-печати
 
 **3DprintAI** — это Windows-приложение на основе искусственного интеллекта, созданное для того, чтобы сделать 3D-печать умнее, проще и доступнее.
