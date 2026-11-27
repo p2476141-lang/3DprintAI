@@ -1,4 +1,4 @@
-# 3dprintAI
+# 3dprintAI (RUS)
 
 ### Your AI Technologist for 3D Printing
 
