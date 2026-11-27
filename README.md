@@ -1,74 +1,80 @@
-# 3dprintAI (RUS)
+# 3dprintAI
 
-### Your AI Technologist for 3D Printing
+### Твой AI-технолог для 3D-печати
 
-**3dprintAI** is an AI-powered Windows application designed to make 3D printing smarter, easier, and more accessible.
+**3dprintAI** — это Windows-приложение на основе искусственного интеллекта, созданное для того, чтобы сделать 3D-печать умнее, проще и доступнее.
 
-It combines an intelligent AI assistant, 3D model analysis, automated mesh repair, slicing, print preparation, and 3D printer management in one workspace.
+Оно объединяет интеллектуального AI-помощника, анализ 3D-моделей, автоматическое исправление дефектов сетки, слайсинг, подготовку к печати и управление 3D-принтерами в едином рабочем пространстве.
 
-The goal is simple: describe what you want to print in natural language, and let AI handle the technical workflow.
-
----
-
-## ✨ Key Features
-
-### 🤖 AI Technologist
-- Natural-language interaction with an AI assistant.
-- Intelligent task planning and tool orchestration.
-- Automated execution of supported 3D printing workflows.
-- Analysis of results and explanations in understandable language.
-- Recommendations for print settings and troubleshooting.
-
-### 🧩 3D Model Analysis
-- Import STL and 3MF models.
-- Analyze model geometry.
-- Detect potential mesh defects.
-- Repair supported mesh problems.
-- Scale, rotate, move, and orient models.
-
-### 🖨️ Slicing & G-code
-- Integration with OrcaSlicer.
-- Automated slicing through the OrcaSlicer CLI.
-- Printer and material profile selection.
-- G-code inspection and validation.
-- Print time, filament usage, and layer information.
-
-### 🔌 Printer Management
-- Manage printer profiles and connected devices.
-- Support for Bambu Lab printer profiles.
-- Local network connection capabilities.
-- Device status and telemetry integration.
-- Filament and material information when supported by the printer.
-
-### 🎨 Unified Workspace
-- Modern Windows desktop interface.
-- Interactive 3D model viewer.
-- Project and print settings panels.
-- AI assistant with progress and results.
-- Access to technical details and advanced settings.
+Цель проста: опиши обычными словами, что ты хочешь напечатать, а AI возьмёт на себя выполнение технических задач.
 
 ---
 
-## 🧠 AI Technology
+## ✨ Основные возможности
 
-3dprintAI uses a local AI model through **Ollama**.
+### 🤖 AI-технолог
 
-Current AI model:
+- Общение с AI-помощником на естественном языке.
+- Интеллектуальное планирование задач и управление инструментами.
+- Автоматическое выполнение поддерживаемых процессов 3D-печати.
+- Анализ результатов и понятное объяснение выполненных операций.
+- Рекомендации по настройкам печати и устранению проблем.
+
+### 🧩 Анализ 3D-моделей
+
+- Импорт моделей в форматах STL и 3MF.
+- Анализ геометрии 3D-моделей.
+- Обнаружение потенциальных дефектов полигональной сетки.
+- Исправление поддерживаемых ошибок сетки.
+- Масштабирование, вращение, перемещение и автоматическая ориентация моделей.
+
+### 🖨️ Слайсинг и G-code
+
+- Интеграция с OrcaSlicer.
+- Автоматический слайсинг через командную строку OrcaSlicer CLI.
+- Выбор профилей принтеров и материалов.
+- Просмотр и проверка G-code.
+- Информация о времени печати, расходе филамента и количестве слоёв.
+
+### 🔌 Управление принтерами
+
+- Управление профилями принтеров и подключёнными устройствами.
+- Поддержка профилей принтеров Bambu Lab.
+- Возможность подключения через локальную сеть.
+- Получение статуса устройства и телеметрии.
+- Получение информации о филаменте и материалах, если это поддерживается принтером.
+
+### 🎨 Единое рабочее пространство
+
+- Современный интерфейс Windows.
+- Интерактивный просмотр 3D-моделей.
+- Панели управления проектом и настройками печати.
+- AI-помощник с отображением прогресса и результатов.
+- Доступ к технической информации и расширенным настройкам.
+
+---
+
+## 🧠 Технологии искусственного интеллекта
+
+3dprintAI использует локальную AI-модель через **Ollama**.
+
+Текущая AI-модель:
+
 - Qwen3.5 9B
 
-The application is designed around an AI-driven workflow in which the assistant plans tasks, invokes available tools, evaluates their results, and explains the outcome.
+Приложение построено вокруг AI-ориентированного рабочего процесса: помощник планирует задачи, вызывает доступные инструменты, оценивает полученные результаты и объясняет пользователю итоги работы.
 
 ---
 
-## ⚙️ Requirements
+## ⚙️ Системные требования
 
-- Windows 10/11 (64-bit)
-- Ollama
-- Qwen3.5 9B model
-- OrcaSlicer for slicing functionality
-- Compatible printer profiles and materials
+- Windows 10/11 (64-разрядная версия).
+- Ollama.
+- AI-модель Qwen3.5 9B.
+- OrcaSlicer для выполнения слайсинга.
+- Совместимые профили принтеров и материалы.
 
-Install Ollama and download the model:
+Установи Ollama и загрузи необходимую модель:
 
 ```powershell
 ollama pull qwen3.5:9b
@@ -76,44 +82,44 @@ ollama pull qwen3.5:9b
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Начало работы
 
-1. Install Ollama.
-2. Download the required AI model.
-3. Install OrcaSlicer.
-4. Launch 3dprintAI.
-5. Import an STL or 3MF model.
-6. Describe your task to the AI Technologist.
-7. Review the analysis and print preparation results.
+1. Установи Ollama.
+2. Загрузи необходимую AI-модель.
+3. Установи OrcaSlicer.
+4. Запусти 3dprintAI.
+5. Импортируй 3D-модель в формате STL или 3MF.
+6. Опиши свою задачу AI-технологу обычными словами.
+7. Изучи результаты анализа и подготовки модели к печати.
 
-**Note:** 3dprintAI prepares and validates G-code. Physical printing must be started separately by the user through the printer software or supported printer interface.
-
----
-
-## 🔒 Project Status
-
-3dprintAI is under active development.
-
-Features and integrations are being tested and improved. Printer connectivity, device detection, material recognition, and other hardware-dependent capabilities may vary depending on the printer model and configuration.
-
-Contributions, bug reports, and feedback are welcome.
+**Примечание:** 3dprintAI подготавливает и проверяет G-code. Физический запуск печати выполняется пользователем отдельно через программное обеспечение принтера или поддерживаемый интерфейс управления принтером.
 
 ---
 
-## 📜 License
+## 🔒 Статус проекта
 
-This project is intended for non-commercial use under the **PolyForm Noncommercial License 1.0.0**.
+3dprintAI находится в активной разработке.
 
-Commercial use requires separate permission from the copyright holder.
+Возможности приложения и интеграции продолжают тестироваться и совершенствоваться. Работа с принтерами, обнаружение устройств, распознавание материалов и другие функции, зависящие от оборудования, могут различаться в зависимости от модели принтера и его конфигурации.
 
-See the [LICENSE](LICENSE) file for the complete terms.
+Приветствуются предложения по улучшению, сообщения об ошибках и отзывы пользователей.
 
 ---
 
-## 🌐 Repository
+## 📜 Лицензия
+
+Проект предназначен для некоммерческого использования в соответствии с лицензией **PolyForm Noncommercial 1.0.0**.
+
+Коммерческое использование требует отдельного разрешения правообладателя.
+
+Полные условия использования приведены в файле [LICENSE](LICENSE).
+
+---
+
+## 🌐 Репозиторий
 
 [https://github.com/p2476141-lang/3DprintAI](https://github.com/p2476141-lang/3DprintAI)
 
 ---
 
-**3dprintAI — From idea to print, with AI.**
+**3dprintAI — От идеи до печати вместе с искусственным интеллектом.**
