@@ -1,0 +1,284 @@
+import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { Box, Cuboid, Focus, LoaderCircle, Maximize2 } from 'lucide-react'
+
+interface Viewer3DProps {
+  modelId?: string
+  versionId?: string
+  color?: string
+  compact?: boolean
+  className?: string
+  onExpand?: () => void
+  emptyLabel?: string
+}
+
+export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = false, className = '', onExpand, emptyLabel = 'Модель ещё не загружена' }: Viewer3DProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const sceneRef = useRef<THREE.Scene | null>(null)
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
+  const controlsRef = useRef<OrbitControls | null>(null)
+  const modelRef = useRef<THREE.Mesh | null>(null)
+  const fitRef = useRef<() => void>(() => {})
+  const renderRef = useRef<() => void>(() => {})
+  const [loading, setLoading] = useState(Boolean(modelId))
+  const [error, setError] = useState<string | null>(null)
+  const [wireframe, setWireframe] = useState(false)
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const scene = new THREE.Scene()
+    sceneRef.current = scene
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, compact ? 1.5 : 2))
+    renderer.setClearColor(0x000000, 0)
+    renderer.shadowMap.enabled = !compact
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.domElement.className = 'viewer-canvas'
+    container.appendChild(renderer.domElement)
+    rendererRef.current = renderer
+
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 6000)
+    camera.up.set(0, 0, 1)
+    camera.position.set(180, -190, 170)
+    cameraRef.current = camera
+    scene.add(camera)
+
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xd7e1f3, 2.2)
+    scene.add(hemi)
+    const key = new THREE.DirectionalLight(0xffffff, 2.5)
+    key.position.set(120, -140, 250)
+    key.castShadow = !compact
+    key.shadow.mapSize.set(1024, 1024)
+    key.shadow.camera.left = -220
+    key.shadow.camera.right = 220
+    key.shadow.camera.top = 220
+    key.shadow.camera.bottom = -220
+    key.shadow.camera.near = 1
+    key.shadow.camera.far = 800
+    scene.add(key)
+    const fill = new THREE.DirectionalLight(0xb9d4ff, 0.7)
+    fill.position.set(-200, 120, 80)
+    scene.add(fill)
+
+    const plateGeometry = new THREE.PlaneGeometry(256, 256)
+    const plateMaterial = new THREE.MeshStandardMaterial({
+      map: makePlateTexture(),
+      color: 0xffffff,
+      roughness: 0.95,
+      metalness: 0
+    })
+    const plate = new THREE.Mesh(plateGeometry, plateMaterial)
+    plate.position.set(128, 128, -0.12)
+    plate.receiveShadow = true
+    scene.add(plate)
+
+    const grid = new THREE.GridHelper(256, 32, 0xb6c9e4, 0xdbe6f4)
+    grid.rotation.x = Math.PI / 2
+    grid.position.set(128, 128, 0.01)
+    ;(grid.material as THREE.Material).transparent = true
+    ;(grid.material as THREE.Material).opacity = 0.55
+    scene.add(grid)
+
+    const borderPoints = [
+      new THREE.Vector3(0, 0, 0.03), new THREE.Vector3(256, 0, 0.03),
+      new THREE.Vector3(256, 256, 0.03), new THREE.Vector3(0, 256, 0.03),
+      new THREE.Vector3(0, 0, 0.03)
+    ]
+    const border = new THREE.Line(new THREE.BufferGeometry().setFromPoints(borderPoints), new THREE.LineBasicMaterial({ color: 0x9fb8d8, transparent: true, opacity: 0.65 }))
+    scene.add(border)
+
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = false
+    controls.target.set(128, 128, 40)
+    controls.minDistance = 15
+    controls.maxDistance = 1600
+    controls.zoomSpeed = 0.75
+    controls.panSpeed = 0.6
+    controlsRef.current = controls
+
+    const render = (): void => renderer.render(scene, camera)
+    renderRef.current = render
+    controls.addEventListener('change', render)
+    render()
+
+    const resize = (): void => {
+      const width = container.clientWidth
+      const height = container.clientHeight
+      if (width <= 0 || height <= 0) return
+      renderer.setSize(width, height, false)
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+      render()
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(container)
+    resize()
+
+    fitRef.current = () => {
+      const mesh = modelRef.current
+      if (!mesh) {
+        camera.position.set(180, -190, 170)
+        controls.target.set(128, 128, 40)
+        controls.update()
+        return
+      }
+      mesh.geometry.computeBoundingBox()
+      const box = mesh.geometry.boundingBox
+      if (!box) return
+      const center = box.getCenter(new THREE.Vector3())
+      const size = box.getSize(new THREE.Vector3())
+      const maxSize = Math.max(size.x, size.y, size.z, 8)
+      controls.target.copy(center)
+      camera.position.set(center.x + maxSize * 1.25, center.y - maxSize * 1.55, center.z + maxSize * 1.15)
+      camera.near = Math.max(0.1, maxSize / 1000)
+      camera.far = maxSize * 30 + 3000
+      camera.updateProjectionMatrix()
+      controls.minDistance = maxSize * 0.35
+      controls.maxDistance = maxSize * 12
+      controls.update()
+      render()
+    }
+
+    return () => {
+      observer.disconnect()
+      controls.removeEventListener('change', render)
+      controls.dispose()
+      renderer.dispose()
+      plateGeometry.dispose()
+      plateMaterial.map?.dispose()
+      plateMaterial.dispose()
+      grid.geometry.dispose()
+      if (Array.isArray(grid.material)) grid.material.forEach((m) => m.dispose())
+      else grid.material.dispose()
+      border.geometry.dispose()
+      ;(border.material as THREE.Material).dispose()
+      if (modelRef.current) {
+        modelRef.current.geometry.dispose()
+        ;(modelRef.current.material as THREE.Material).dispose()
+      }
+      if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement)
+      sceneRef.current = null
+      rendererRef.current = null
+      cameraRef.current = null
+      controlsRef.current = null
+      modelRef.current = null
+    }
+  }, [compact])
+
+  useEffect(() => {
+    let canceled = false
+    const scene = sceneRef.current
+    if (!scene) return
+    if (!modelId) {
+      if (modelRef.current) {
+        scene.remove(modelRef.current)
+        modelRef.current.geometry.dispose()
+        modelRef.current = null
+      }
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    window.api.getGeometry(modelId, versionId).then((payload) => {
+      if (canceled || !sceneRef.current) return
+      if (modelRef.current) {
+        sceneRef.current.remove(modelRef.current)
+        modelRef.current.geometry.dispose()
+      }
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(payload.positions), 3))
+      geometry.computeVertexNormals()
+      geometry.computeBoundingBox()
+      const material = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(color),
+        roughness: 0.42,
+        metalness: 0.04,
+        clearcoat: 0.25,
+        clearcoatRoughness: 0.55,
+        side: THREE.DoubleSide
+      })
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.castShadow = !compact
+      mesh.receiveShadow = false
+      mesh.frustumCulled = false
+      sceneRef.current.add(mesh)
+      modelRef.current = mesh
+      fitRef.current()
+      setLoading(false)
+    }).catch((reason) => {
+      if (!canceled) {
+        setError(reason instanceof Error ? reason.message : String(reason))
+        setLoading(false)
+      }
+    })
+    return () => { canceled = true }
+  }, [modelId, versionId, compact])
+
+  useEffect(() => {
+    const mesh = modelRef.current
+    if (!mesh) return
+    const material = mesh.material as THREE.MeshPhysicalMaterial
+    material.color = new THREE.Color(color)
+    material.wireframe = wireframe
+    material.needsUpdate = true
+    renderRef.current()
+  }, [color, wireframe])
+
+  return (
+    <div className={`viewer3d ${compact ? 'compact' : ''} ${className}`}>
+      <div className="viewer-canvas-wrap" ref={containerRef}>
+        {!modelId && (
+          <div className="viewer-empty">
+            <span className="viewer-empty-icon"><Box size={28} /></span>
+            <span>{emptyLabel}</span>
+          </div>
+        )}
+        {loading && <div className="viewer-loader"><LoaderCircle size={25} className="spin" /> <span>Загружаю геометрию…</span></div>}
+        {error && <div className="viewer-error">{error}</div>}
+      </div>
+      {!compact && (
+        <div className="viewer-toolbar">
+          <button className={wireframe ? 'active' : ''} title="Каркас" onClick={() => setWireframe((v) => !v)}><Cuboid size={17} /></button>
+          <button title="Приблизить" onClick={() => fitRef.current()}><Focus size={17} /></button>
+          <span className="viewer-toolbar-divider" />
+          {onExpand && <button title="На весь экран" onClick={onExpand}><Maximize2 size={16} /></button>}
+          <span className="viewer-axis-hint">ЛКМ — вращать · колесо — масштаб</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function makePlateTexture(): THREE.CanvasTexture {
+  const size = 512
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#f8fbff'
+  ctx.fillRect(0, 0, size, size)
+  const cell = 32
+  for (let y = 0; y < size / cell; y++) {
+    for (let x = 0; x < size / cell; x++) {
+      if ((x + y) % 2 === 0) {
+        ctx.fillStyle = 'rgba(219, 231, 247, 0.33)'
+        ctx.fillRect(x * cell, y * cell, cell, cell)
+      }
+    }
+  }
+  ctx.strokeStyle = 'rgba(181, 201, 227, 0.3)'
+  ctx.lineWidth = 1
+  for (let i = 0; i <= size; i += cell) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke()
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.wrapS = THREE.ClampToEdgeWrapping
+  texture.wrapT = THREE.ClampToEdgeWrapping
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}

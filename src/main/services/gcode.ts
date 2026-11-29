@@ -1,0 +1,323 @@
+﻿import { readFile } from 'node:fs/promises'
+import type { GcodeIssue, GcodeLayerInfo, GcodePreview, GcodeValidation, MaterialInfo, PrinterInfo, SliceStats } from '../../shared/types'
+
+const FEATURE_COLORS: Record<string, string> = {
+  perimeter: '#2f7ef7',
+  infill: '#79b8ff',
+  support: '#a59cff',
+  solid: '#4b9df8',
+  bridge: '#33b5a9',
+  skirt: '#c7d5e6',
+  other: '#93a9c4'
+}
+
+const FEATURE_MAP: Record<string, keyof typeof FEATURE_COLORS> = {
+  'Outer wall': 'perimeter',
+  'Inner wall': 'perimeter',
+  'Overhang wall': 'perimeter',
+  'Sparse infill': 'infill',
+  'Internal solid infill': 'solid',
+  'Top surface': 'solid',
+  'Bottom surface': 'solid',
+  'Bridge': 'bridge',
+  'Support': 'support',
+  'Support interface': 'support',
+  'Skirt': 'skirt',
+  'Brim': 'skirt'
+}
+
+interface ParsedGcode {
+  preview: GcodePreview
+  facts: {
+    lineCount: number
+    moveCount: number
+    extrusionMoves: number
+    layerCount: number
+    maxZ: number
+    minX: number
+    maxX: number
+    minY: number
+    maxY: number
+    maxFeedrateMmS: number
+    nozzleTemps: number[]
+    bedTemps: number[]
+    hasRelativeExtrusion: boolean
+    hasG92PerLayer: boolean
+    endCommands: string[]
+  }
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const value = hex.replace('#', '')
+  return [
+    parseInt(value.slice(0, 2), 16) / 255,
+    parseInt(value.slice(2, 4), 16) / 255,
+    parseInt(value.slice(4, 6), 16) / 255
+  ]
+}
+
+/** Parse OrcaSlicer G-code into renderable line segments and validation facts. */
+export async function parseGcode(path: string, maxSegments = 1_500_000): Promise<ParsedGcode> {
+  const text = await readFile(path, 'utf8')
+  const lines = text.split(/\r?\n/)
+  const positions: number[] = []
+  const colors: number[] = []
+  const layers: GcodeLayerInfo[] = []
+  const featureTotals: Record<string, { segments: number; color: string }> = {}
+  let currentLayerVertices = 0
+  let accumulatedVertices = 0
+  let currentLayerZ = 0
+  let currentLayerIndex = 0
+  let currentFeature = 'other'
+  let x = 0, y = 0, z = 0
+  let relativeE = true
+  let lastE = 0
+  let hasG92PerLayer = false
+  let segmentCount = 0
+  let skipped = 0
+  let moveCount = 0
+  let extrusionMoves = 0
+  let maxFeedrate = 0
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxZ = -Infinity
+  let printMinX = Infinity, printMaxX = -Infinity, printMinY = Infinity, printMaxY = -Infinity, printMinZ = Infinity, printMaxZ = -Infinity
+  const nozzleTemps: number[] = []
+  const bedTemps: number[] = []
+  let sawLayerChange = false
+
+  const finishLayer = (): void => {
+    if (currentLayerVertices > 0) {
+      accumulatedVertices += currentLayerVertices
+      layers.push({ z: currentLayerZ, vertexCount: accumulatedVertices, index: currentLayerIndex++ })
+      currentLayerVertices = 0
+    }
+  }
+
+  const addSegment = (fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number, feature: string): void => {
+    if (segmentCount >= maxSegments) {
+      skipped++
+      return
+    }
+    const category = FEATURE_MAP[feature] ?? 'other'
+    const [r, g, b] = hexToRgb(FEATURE_COLORS[category])
+    positions.push(fromX, fromY, fromZ, toX, toY, toZ)
+    colors.push(r, g, b, r, g, b)
+    if (category !== 'other') {
+      printMinX = Math.min(printMinX, fromX, toX)
+      printMaxX = Math.max(printMaxX, fromX, toX)
+      printMinY = Math.min(printMinY, fromY, toY)
+      printMaxY = Math.max(printMaxY, fromY, toY)
+      printMinZ = Math.min(printMinZ, fromZ, toZ)
+      printMaxZ = Math.max(printMaxZ, fromZ, toZ)
+    }
+    currentLayerVertices += 2
+    segmentCount++
+    featureTotals[category] ??= { segments: 0, color: FEATURE_COLORS[category] }
+    featureTotals[category].segments++
+  }
+
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line) continue
+    if (line.startsWith(';')) {
+      const feature = line.match(/^;\s*FEATURE:\s*(.+)$/i)
+      if (feature) currentFeature = feature[1].trim()
+      if (/CHANGE_LAYER/i.test(line)) {
+        if (sawLayerChange) finishLayer()
+        sawLayerChange = true
+        currentLayerZ = 0
+      }
+      const zHeight = line.match(/^;\s*Z_HEIGHT:\s*([-+0-9.]+)/i)
+      if (zHeight) {
+        currentLayerZ = Number(zHeight[1])
+        if (!sawLayerChange) {
+          sawLayerChange = true
+        }
+      }
+      continue
+    }
+    const command = line.split(';')[0].trim()
+    if (command === 'M83') { relativeE = true; continue }
+    if (command === 'M82') { relativeE = false; continue }
+    if (command.startsWith('G92')) {
+      const eMatch = command.match(/E(-?\d*\.?\d+)/i)
+      if (eMatch) lastE = Number(eMatch[1])
+      if (sawLayerChange) hasG92PerLayer = true
+      continue
+    }
+    const temp = command.match(/^M(?:104|109)\s+S([0-9.]+)/i)
+    if (temp) { nozzleTemps.push(Number(temp[1])); continue }
+    const bed = command.match(/^M(?:140|190)\s+S([0-9.]+)/i)
+    if (bed) { bedTemps.push(Number(bed[1])); continue }
+    if (!/^G[01]\b/i.test(command)) continue
+    moveCount++
+    const tokens = command.split(/\s+/)
+    const values: Record<string, number> = {}
+    for (const token of tokens.slice(1)) {
+      const key = token[0]?.toUpperCase()
+      if (!key) continue
+      const value = Number(token.slice(1))
+      if (Number.isFinite(value)) values[key] = value
+    }
+    if (values.F && values.F > 0) maxFeedrate = Math.max(maxFeedrate, values.F / 60)
+    const nx = values.X ?? x
+    const ny = values.Y ?? y
+    const nz = values.Z ?? z
+    if (nz > maxZ) maxZ = nz
+    if (nx < minX) minX = nx
+    if (nx > maxX) maxX = nx
+    if (ny < minY) minY = ny
+    if (ny > maxY) maxY = ny
+    const eValue = values.E
+    let extruding = false
+    if (eValue !== undefined) {
+      if (relativeE) extruding = eValue > 0
+      else extruding = eValue > lastE + 1e-6
+      lastE = relativeE ? lastE : eValue
+    }
+    if (extruding && (nx !== x || ny !== y)) {
+      extrusionMoves++
+      addSegment(x, y, z, nx, ny, nz, currentFeature)
+    }
+    x = nx; y = ny; z = nz
+  }
+  finishLayer()
+
+  if (layers.length === 0) {
+    layers.push({ z: maxZ === -Infinity ? 0 : maxZ, vertexCount: currentLayerVertices, index: 0 })
+  }
+  const bounds = {
+    min: { x: minX === Infinity ? 0 : minX, y: minY === Infinity ? 0 : minY, z: 0 },
+    max: { x: maxX === -Infinity ? 0 : maxX, y: maxY === -Infinity ? 0 : maxY, z: maxZ === -Infinity ? 0 : maxZ }
+  }
+  const printBounds = printMinX === Infinity
+    ? bounds
+    : {
+        min: { x: printMinX, y: printMinY, z: Math.max(0, printMinZ) },
+        max: { x: printMaxX, y: printMaxY, z: printMaxZ }
+      }
+  const endCommands = lines.slice(-120).map((l) => l.trim()).filter((l) => /^(M104|M140|M84|M18)\b/i.test(l)).slice(-8)
+  return {
+    preview: {
+      sliceId: '',
+      positions: new Float32Array(positions).buffer,
+      colors: new Float32Array(colors).buffer,
+      layers,
+      segmentCount,
+      bounds: printBounds,
+      featureTotals,
+      parserLimitations: skipped > 0 ? [`РџРѕРєР°Р·Р°РЅРѕ РЅРµ Р±РѕР»РµРµ ${maxSegments.toLocaleString('ru-RU')} СЃРµРіРјРµРЅС‚РѕРІ; С‡Р°СЃС‚СЊ С‚СЂР°РµРєС‚РѕСЂРёР№ СЃРєСЂС‹С‚Р° РґР»СЏ СЃС‚Р°Р±РёР»СЊРЅРѕСЃС‚Рё РїСЂРѕСЃРјРѕС‚СЂР°.`] : []
+    },
+    facts: {
+      lineCount: lines.length,
+      moveCount,
+      extrusionMoves,
+      layerCount: layers.length,
+      maxZ: bounds.max.z,
+      minX: bounds.min.x,
+      maxX: bounds.max.x,
+      minY: bounds.min.y,
+      maxY: bounds.max.y,
+      maxFeedrateMmS: maxFeedrate,
+      nozzleTemps,
+      bedTemps,
+      hasRelativeExtrusion: relativeE,
+      hasG92PerLayer,
+      endCommands
+    }
+  }
+}
+
+export function parseSliceStats(raw: unknown): SliceStats | null {
+  if (!raw || typeof raw !== 'object') return null
+  const summary = (raw as any).summary
+  if (!summary || typeof summary !== 'object') return null
+  const num = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null
+  const features: Record<string, { time: number; weight: number; volume: number }> = {}
+  if (summary.features && typeof summary.features === 'object') {
+    for (const [name, value] of Object.entries(summary.features)) {
+      if (!value || typeof value !== 'object') continue
+      const item = value as any
+      features[name] = {
+        time: num(item.time) ?? 0,
+        weight: num(item.weight) ?? 0,
+        volume: num(item.volume) ?? 0
+      }
+    }
+  }
+  return {
+    timeSeconds: num(summary.time),
+    weightGrams: num(summary.weight),
+    filamentMeters: null,
+    layerCount: num(summary.layer_count),
+    volumeCm3: num(summary.volume) === null ? null : (num(summary.volume) as number) / 1000,
+    features
+  }
+}
+
+export async function validateGcode(path: string, printer: PrinterInfo, material: MaterialInfo, stats: SliceStats | null): Promise<GcodeValidation> {
+  let parsed: ParsedGcode
+  try {
+    parsed = await parseGcode(path, 250_000)
+  } catch (error) {
+    return {
+      status: 'invalid',
+      checkedAt: new Date().toISOString(),
+      issues: [{ code: 'gcode_unreadable', severity: 'error', title: 'G-code РЅРµ РїСЂРѕС‡РёС‚Р°РЅ', description: error instanceof Error ? error.message : String(error) }],
+      facts: {}
+    }
+  }
+  const f = parsed.facts
+  const issues: GcodeIssue[] = []
+  if (f.extrusionMoves === 0) {
+    issues.push({ code: 'no_extrusion', severity: 'error', title: 'РќРµС‚ СЌРєСЃС‚СЂСѓР·РёР№РЅС‹С… РїРµСЂРµРјРµС‰РµРЅРёР№', description: 'Р’ G-code РѕС‚СЃСѓС‚СЃС‚РІСѓСЋС‚ РєРѕРјР°РЅРґС‹ СЃ РїРѕРґР°С‡РµР№ РјР°С‚РµСЂРёР°Р»Р°.' })
+  }
+  if (f.layerCount === 0) {
+    issues.push({ code: 'no_layers', severity: 'error', title: 'РќРµС‚ СЃР»РѕС‘РІ', description: 'РќРµ СѓРґР°Р»РѕСЃСЊ РІС‹РґРµР»РёС‚СЊ РЅРё РѕРґРЅРѕРіРѕ СЃР»РѕСЏ РїРµС‡Р°С‚Рё.' })
+  }
+  if (f.maxZ > printer.buildVolume.z + 0.6) {
+    issues.push({ code: 'height_exceeds_volume', severity: 'error', title: 'Р’С‹СЃРѕС‚Р° Р±РѕР»СЊС€Рµ СЂР°Р±РѕС‡РµР№ РѕР±Р»Р°СЃС‚Рё', description: `G-code РїРѕРґРЅРёРјР°РµС‚СЃСЏ РґРѕ ${f.maxZ.toFixed(2)} РјРј РїСЂРё Р»РёРјРёС‚Рµ ${printer.buildVolume.z} РјРј.` })
+  }
+  if (f.minX < -1 || f.minY < -1 || f.maxX > printer.buildVolume.x + 1 || f.maxY > printer.buildVolume.y + 1) {
+    issues.push({ code: 'xy_outside_bed', severity: 'warning', title: 'РўСЂР°РµРєС‚РѕСЂРёСЏ РІС‹С…РѕРґРёС‚ Р·Р° СЃС‚РѕР»', description: `X ${f.minX.toFixed(1)}вЂ¦${f.maxX.toFixed(1)} РјРј, Y ${f.minY.toFixed(1)}вЂ¦${f.maxY.toFixed(1)} РјРј РїСЂРё СЃС‚РѕР»Рµ ${printer.buildVolume.x}Г—${printer.buildVolume.y} РјРј.` })
+  }
+  const maxNozzle = f.nozzleTemps.length ? Math.max(...f.nozzleTemps) : null
+  const maxBed = f.bedTemps.length ? Math.max(...f.bedTemps) : null
+  if (maxNozzle !== null && (maxNozzle > material.nozzleMax + 5 || maxNozzle < material.nozzleMin - 10)) {
+    issues.push({ code: 'nozzle_temperature', severity: 'error', title: 'РўРµРјРїРµСЂР°С‚СѓСЂР° СЃРѕРїР»Р° РІРЅРµ РґРёР°РїР°Р·РѕРЅР° РјР°С‚РµСЂРёР°Р»Р°', description: `Р’ G-code ${maxNozzle} В°C; РґР»СЏ ${material.name} Р·Р°СЏРІР»РµРЅРѕ ${material.nozzleMin}вЂ“${material.nozzleMax} В°C.` })
+  }
+  if (maxBed !== null && Math.abs(maxBed - material.bedTemp) > 12) {
+    issues.push({ code: 'bed_temperature', severity: 'warning', title: 'РўРµРјРїРµСЂР°С‚СѓСЂР° СЃС‚РѕР»Р° РѕС‚Р»РёС‡Р°РµС‚СЃСЏ', description: `Р’ G-code ${maxBed} В°C; РїСЂРѕС„РёР»СЊ РјР°С‚РµСЂРёР°Р»Р° РїСЂРµРґРїРѕР»Р°РіР°РµС‚ РѕРєРѕР»Рѕ ${material.bedTemp} В°C.` })
+  }
+  if (f.maxFeedrateMmS > printer.maxSpeedMmS * 1.25) {
+    issues.push({ code: 'feedrate', severity: 'warning', title: 'РЎРєРѕСЂРѕСЃС‚СЊ РІС‹С€Рµ РїР°СЃРїРѕСЂС‚РЅРѕР№', description: `РњР°РєСЃРёРјР°Р»СЊРЅР°СЏ РїРѕРґР°С‡Р° РІ G-code ${f.maxFeedrateMmS.toFixed(0)} РјРј/СЃ, РїР°СЃРїРѕСЂС‚РЅР°СЏ вЂ” ${printer.maxSpeedMmS} РјРј/СЃ.` })
+  }
+  if (f.hasRelativeExtrusion && !f.hasG92PerLayer) {
+    issues.push({ code: 'missing_g92', severity: 'warning', title: 'РќРµС‚ СЃР±СЂРѕСЃР° E РЅР° СЃР»РѕСЏС…', description: 'РСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РѕС‚РЅРѕСЃРёС‚РµР»СЊРЅР°СЏ СЌРєСЃС‚СЂСѓР·РёСЏ, РЅРѕ РЅРµ РЅР°Р№РґРµРЅРѕ G92 E0 РЅР° СЃРјРµРЅРµ СЃР»РѕСЏ.' })
+  }
+  if (stats?.layerCount && f.layerCount && Math.abs(stats.layerCount - f.layerCount) > Math.max(3, stats.layerCount * 0.05)) {
+    issues.push({ code: 'layer_count_mismatch', severity: 'warning', title: 'Р§РёСЃР»Рѕ СЃР»РѕС‘РІ СЂР°СЃС…РѕРґРёС‚СЃСЏ', description: `Р’ G-code ${f.layerCount} СЃР»РѕС‘РІ, РІ СЃС‚Р°С‚РёСЃС‚РёРєРµ OrcaSlicer вЂ” ${stats.layerCount}.` })
+  }
+  if (f.endCommands.length === 0) {
+    issues.push({ code: 'no_end_commands', severity: 'warning', title: 'РќРµ РЅР°Р№РґРµРЅС‹ Р·Р°РІРµСЂС€Р°СЋС‰РёРµ РєРѕРјР°РЅРґС‹', description: 'Р’ РєРѕРЅС†Рµ С„Р°Р№Р»Р° РЅРµ РІРёРґРЅРѕ РѕС‚РєР»СЋС‡РµРЅРёСЏ РЅР°РіСЂРµРІР° РёР»Рё РїР°СЂРєРѕРІРєРё.' })
+  }
+  const status: GcodeValidation['status'] = issues.some((i) => i.severity === 'error') ? 'invalid' : issues.some((i) => i.severity === 'warning') ? 'warning' : 'valid'
+  return {
+    status,
+    checkedAt: new Date().toISOString(),
+    issues,
+    facts: {
+      gcode_lines: f.lineCount,
+      moves: f.moveCount,
+      extrusion_moves: f.extrusionMoves,
+      layers: f.layerCount,
+      max_z_mm: Number(f.maxZ.toFixed(2)),
+      x_range_mm: `${f.minX.toFixed(1)}вЂ¦${f.maxX.toFixed(1)}`,
+      y_range_mm: `${f.minY.toFixed(1)}вЂ¦${f.maxY.toFixed(1)}`,
+      max_feedrate_mm_s: Number(f.maxFeedrateMmS.toFixed(1)),
+      max_nozzle_temp_c: maxNozzle,
+      max_bed_temp_c: maxBed,
+      relative_extrusion: f.hasRelativeExtrusion,
+      g92_per_layer: f.hasG92PerLayer
+    }
+  }
+}

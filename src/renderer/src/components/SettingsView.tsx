@@ -1,0 +1,290 @@
+import { useEffect, useState } from 'react'
+import {
+  AlertCircle, Bot, CheckCircle2, ChevronRight, Cpu, ExternalLink, KeyRound, LoaderCircle, RefreshCw,
+  Save, Server, Settings2, SlidersHorizontal, Sparkles, TerminalSquare, Wrench
+} from 'lucide-react'
+import type { AiStatus, BootstrapData, OrcaStatus, PrintSettings, ProjectState } from '../../../shared/types'
+
+interface SettingsViewProps {
+  data: BootstrapData
+  project: ProjectState
+  onBootstrap: (data: BootstrapData) => void
+  onProject: (project: ProjectState) => void
+  notify: (tone: 'success' | 'error' | 'info', text: string) => void
+}
+
+export function SettingsView({ data, project, onBootstrap, onProject, notify }: SettingsViewProps) {
+  const [provider, setProvider] = useState<'ollama' | 'openai'>(data.settings.ai.provider)
+  const [endpoint, setEndpoint] = useState(data.settings.ai.endpoint)
+  const [model, setModel] = useState(data.settings.ai.model)
+  const [visionModel, setVisionModel] = useState(data.settings.ai.visionModel)
+  const [apiKey, setApiKey] = useState('')
+  const [orcaPath, setOrcaPath] = useState(data.settings.orcaPath)
+  const [models, setModels] = useState<string[]>(data.aiStatus.models)
+  const [aiStatus, setAiStatus] = useState<AiStatus>(data.aiStatus)
+  const [orcaStatus, setOrcaStatus] = useState<OrcaStatus>(data.orcaStatus)
+  const [busy, setBusy] = useState<string | null>(null)
+  const activeDevice = data.devices.find((device) => device.id === project.deviceId) ?? null
+  const effectivePrint = activeDevice ? { ...activeDevice.settings, nozzleDiameter: activeDevice.nozzleDiameter } : project.settings
+  const [print, setPrint] = useState<PrintSettings>(effectivePrint)
+
+  useEffect(() => {
+    setPrint(activeDevice ? { ...activeDevice.settings, nozzleDiameter: activeDevice.nozzleDiameter } : project.settings)
+  }, [activeDevice?.id, activeDevice?.settings, project.settings])
+
+  async function saveAi(): Promise<void> {
+    setBusy('ai')
+    const patch: any = { provider, endpoint, model, visionModel }
+    if (apiKey.trim()) patch.apiKey = apiKey.trim()
+    const result = await window.api.updateSettings({ ai: patch })
+    setBusy(null)
+    if (result.ok && result.data) {
+      onBootstrap(result.data)
+      setAiStatus(result.data.aiStatus)
+      setApiKey('')
+      notify('success', 'Настройки AI сохранены.')
+    } else notify('error', result.error ?? 'Не удалось сохранить настройки AI.')
+  }
+
+  async function testAi(): Promise<void> {
+    setBusy('ai-test')
+    const result = await window.api.testAiConnection()
+    setBusy(null)
+    if (result.ok && result.data) {
+      setAiStatus(result.data)
+      setModels(result.data.models)
+      notify(result.data.available ? 'success' : 'error', result.data.message)
+    } else notify('error', result.error ?? 'Не удалось проверить AI.')
+  }
+
+  async function loadModels(): Promise<void> {
+    setBusy('models')
+    const result = await window.api.listAiModels()
+    setBusy(null)
+    if (result.ok && result.data) {
+      setModels(result.data)
+      if (result.data.length && !result.data.includes(model)) setModel(result.data[0])
+      if (result.data.length && !result.data.includes(visionModel)) {
+        const vision = result.data.find((item) => /vl|vision|llava|minicpm-v/i.test(item))
+        if (vision) setVisionModel(vision)
+      }
+      notify('success', `Найдено моделей: ${result.data.length}`)
+    } else notify('error', result.error ?? 'Не удалось получить список моделей.')
+  }
+
+  async function saveOrca(): Promise<void> {
+    setBusy('orca')
+    const result = await window.api.updateSettings({ orcaPath })
+    setBusy(null)
+    if (result.ok && result.data) { onBootstrap(result.data); setOrcaStatus(result.data.orcaStatus); notify('success', 'Настройки OrcaSlicer сохранены.') }
+    else notify('error', result.error ?? 'Не удалось сохранить путь OrcaSlicer.')
+  }
+
+  async function detectOrca(): Promise<void> {
+    setBusy('orca-detect')
+    const result = await window.api.detectOrca()
+    setBusy(null)
+    if (result.ok && result.data) { setOrcaStatus(result.data); setOrcaPath(result.data.path ?? orcaPath); notify(result.data.available ? 'success' : 'error', result.data.message) }
+    else notify('error', result.error ?? 'OrcaSlicer не найден.')
+  }
+
+  async function savePrintSettings(): Promise<void> {
+    setBusy('print')
+    if (activeDevice) {
+      const result = await window.api.updateDeviceSettings(activeDevice.id, print)
+      setBusy(null)
+      if (result.ok && result.data) {
+        onBootstrap(result.data)
+        notify('success', `Параметры принтера ${activeDevice.name} сохранены. Они применятся при следующем слайсинге на нём.`)
+      } else notify('error', result.error ?? 'Не удалось сохранить параметры принтера.')
+      return
+    }
+    const result = await window.api.updatePrintSettings(print)
+    setBusy(null)
+    if (result.ok && result.data) { onProject(result.data); notify('success', 'Параметры печати проекта сохранены.') }
+    else notify('error', result.error ?? 'Не удалось сохранить параметры печати.')
+  }
+
+  return (
+    <main className="page-view settings-page">
+      <header className="page-header">
+        <div><h1>Настройки</h1><p>AI-подключение, OrcaSlicer и параметры текущего проекта</p></div>
+      </header>
+
+      <div className="settings-grid">
+        <section className="settings-column">
+          <article className="settings-card">
+            <div className="settings-card-head">
+              <span className="settings-card-icon blue"><Bot size={21} /></span>
+              <div><h2>AI-технолог</h2><p>Локальная модель через Ollama или OpenAI-совместимый сервис</p></div>
+              <StatusPill ready={aiStatus.available} text={aiStatus.available ? 'Подключено' : 'Недоступно'} />
+            </div>
+            <div className="form-grid">
+              <label className="field-label">Провайдер
+                <select value={provider} onChange={(e) => setProvider(e.target.value as 'ollama' | 'openai')}>
+                  <option value="ollama">Ollama (локально)</option>
+                  <option value="openai">OpenAI-совместимый API</option>
+                </select>
+              </label>
+              <label className="field-label">Адрес сервера
+                <input value={endpoint} onChange={(e) => setEndpoint(e.target.value)} placeholder={provider === 'ollama' ? 'http://127.0.0.1:11434' : 'https://api.openai.com/v1'} />
+              </label>
+              <label className="field-label">Модель
+                <div className="inline-field"><input value={model} onChange={(e) => setModel(e.target.value)} placeholder="qwen3.5:9b" list="ai-models" /><datalist id="ai-models">{models.map((m) => <option key={m} value={m} />)}</datalist><button className="icon-button" onClick={loadModels} disabled={busy !== null} title="Загрузить модели">{busy === 'models' ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}</button></div>
+              </label>
+              <label className="field-label">Vision-модель для анализа фото
+                <div className="inline-field"><input value={visionModel} onChange={(e) => setVisionModel(e.target.value)} placeholder="qwen3-vl:4b-instruct" list="ai-models" /><span className={`vision-status ${data.aiStatus.visionAvailable ? 'ready' : 'missing'}`}>{data.aiStatus.visionAvailable ? 'найдена' : 'не найдена'}</span></div>
+                <small className="field-hint">Локальная модель Ollama с поддержкой изображений. Фото не отправляются в облако.</small>
+              </label>
+              {provider === 'openai' && (
+                <label className="field-label">API-ключ
+                  <div className="inline-field"><KeyRound size={16} /><input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={data.settings.ai.hasApiKey ? 'Ключ уже сохранён' : 'sk-…'} /></div>
+                </label>
+              )}
+            </div>
+            <div className="settings-note"><InfoIcon /><span>{aiStatus.message}</span></div>
+            <div className="settings-actions">
+              <button className="secondary-button" onClick={testAi} disabled={busy !== null}>{busy === 'ai-test' ? <LoaderCircle size={16} className="spin" /> : <Cpu size={16} />} Проверить подключение</button>
+              <button className="primary-button" onClick={saveAi} disabled={busy !== null}>{busy === 'ai' ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />} Сохранить</button>
+            </div>
+          </article>
+
+          <article className="settings-card">
+            <div className="settings-card-head">
+              <span className="settings-card-icon violet"><TerminalSquare size={21} /></span>
+              <div><h2>OrcaSlicer</h2><p>Реальный слайсинг и проверка G-code через установленный движок</p></div>
+              <StatusPill ready={orcaStatus.available} text={orcaStatus.available ? 'Найден' : 'Не найден'} />
+            </div>
+            <label className="field-label">Путь к orca-slicer.exe
+              <input value={orcaPath} onChange={(e) => setOrcaPath(e.target.value)} placeholder="C:\Program Files\OrcaSlicer\orca-slicer.exe" />
+            </label>
+            <div className="settings-note"><InfoIcon /><span>{orcaStatus.message}</span></div>
+            <div className="settings-actions">
+              <button className="secondary-button" onClick={detectOrca} disabled={busy !== null}>{busy === 'orca-detect' ? <LoaderCircle size={16} className="spin" /> : <Server size={16} />} Найти автоматически</button>
+              <button className="primary-button" onClick={saveOrca} disabled={busy !== null}>{busy === 'orca' ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />} Сохранить</button>
+            </div>
+          </article>
+        </section>
+
+        <section className="settings-column">
+          <article className="settings-card">
+            <div className="settings-card-head">
+              <span className="settings-card-icon green"><SlidersHorizontal size={21} /></span>
+              <div><h2>Параметры печати</h2><p>{activeDevice ? `Принтер «${activeDevice.name}» · сопло ${activeDevice.nozzleDiameter} мм` : `Проект «${project.name}» без активного принтера`}</p></div>
+            </div>
+            <div className="form-grid two">
+              <label className="field-label">Сопло, мм<select value={print.nozzleDiameter ?? 0.4} onChange={(e) => setPrint({ ...print, nozzleDiameter: Number(e.target.value) })}><option value={0.2}>0,2</option><option value={0.4}>0,4</option><option value={0.6}>0,6</option><option value={0.8}>0,8</option></select><small className="field-hint">Фактическое сопло этого принтера. Для 0.6/0.8 нужен совместимый профиль материала Orca; иначе слайсинг остановится.</small></label>
+              <label className="field-label">Высота слоя, мм<input type="number" step="0.02" min="0.04" max="0.6" value={print.layerHeight} onChange={(e) => setPrint({ ...print, layerHeight: Number(e.target.value) })} /></label>
+              <label className="field-label">Заполнение, %<input type="number" min="0" max="100" value={print.infillPercent} onChange={(e) => setPrint({ ...print, infillPercent: Number(e.target.value) })} /></label>
+              <label className="field-label">Стенки<input type="number" min="1" max="8" value={print.walls} onChange={(e) => setPrint({ ...print, walls: Number(e.target.value) })} /></label>
+              <label className="field-label">Скорость, мм/с<input type="number" min="10" max="500" value={print.speedMmS} onChange={(e) => setPrint({ ...print, speedMmS: Number(e.target.value) })} /></label>
+              <label className="field-label">Поддержки
+                <select value={print.supports} onChange={(e) => setPrint({ ...print, supports: e.target.value as PrintSettings['supports'] })}><option value="off">Выключены</option><option value="tree">Дерево</option><option value="normal">Обычные</option></select>
+              </label>
+              <label className="field-label">Каёмка, мм<input type="number" min="0" max="20" value={print.brimWidth} onChange={(e) => setPrint({ ...print, brimWidth: Number(e.target.value) })} /></label>
+            </div>
+            <div className="settings-actions"><button className="primary-button" onClick={savePrintSettings} disabled={busy !== null}>{busy === 'print' ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />} Сохранить параметры</button></div>
+            <details className="advanced-settings">
+              <summary>Дополнительные параметры OrcaSlicer</summary>
+              <p className="advanced-settings-note">Эти значения попадают в профиль Orca при следующем слайсинге. После изменения выполните подготовку G-code; AI проверяет применение по effective-settings.</p>
+              <div className="form-grid three">
+                <AdvancedNumber label="Первый слой, мм" value={print.initialLayerHeight} min={0.04} max={1} step={0.02} onChange={(value) => setPrint({ ...print, initialLayerHeight: value })} />
+                <AdvancedNumber label="Верхние слои" value={print.topLayers} min={0} max={10} step={1} onChange={(value) => setPrint({ ...print, topLayers: value })} />
+                <AdvancedNumber label="Нижние слои" value={print.bottomLayers} min={0} max={10} step={1} onChange={(value) => setPrint({ ...print, bottomLayers: value })} />
+                <AdvancedNumber label="Ширина линии, мм" value={print.lineWidth} min={0.2} max={1.2} step={0.01} onChange={(value) => setPrint({ ...print, lineWidth: value })} />
+                <label className="field-label">Шаблон заполнения<input value={print.infillPattern ?? ''} placeholder="grid, gyroid, cubic…" onChange={(event) => setPrint({ ...print, infillPattern: event.target.value || undefined })} /></label>
+                <label className="field-label">Стол<select value={print.plateType} onChange={(event) => setPrint({ ...print, plateType: event.target.value as PrintSettings['plateType'] })}><option>Textured PEI Plate</option><option>Cool Plate</option><option>Engineering Plate</option></select></label>
+                <label className="field-label">Размещение поддержек<select value={print.supportPlacement ?? 'auto'} onChange={(event) => setPrint({ ...print, supportPlacement: event.target.value as PrintSettings['supportPlacement'] })}><option value="auto">Только на столе</option><option value="everywhere">Везде</option></select></label>
+                <AdvancedNumber label="Угол поддержек, °" value={print.supportAngle} min={0} max={90} step={1} onChange={(value) => setPrint({ ...print, supportAngle: value })} />
+                <AdvancedNumber label="Z-зазор сверху, мм" value={print.supportTopZDistance} min={0} max={2} step={0.01} onChange={(value) => setPrint({ ...print, supportTopZDistance: value })} />
+                <AdvancedNumber label="Z-зазор снизу, мм" value={print.supportBottomZDistance} min={0} max={5} step={0.01} onChange={(value) => setPrint({ ...print, supportBottomZDistance: value })} />
+                <AdvancedNumber label="Слои интерфейса" value={print.supportInterfaceLayers} min={0} max={5} step={1} onChange={(value) => setPrint({ ...print, supportInterfaceLayers: value })} />
+                <AdvancedNumber label="Шаг интерфейса, мм" value={print.supportInterfaceSpacing} min={0.1} max={5} step={0.1} onChange={(value) => setPrint({ ...print, supportInterfaceSpacing: value })} />
+                <AdvancedNumber label="Шаг базового рисунка, мм" value={print.supportBasePatternSpacing} min={0.2} max={10} step={0.1} onChange={(value) => setPrint({ ...print, supportBasePatternSpacing: value })} />
+                <AdvancedNumber label="Скорость мостов, мм/с" value={print.bridgeSpeed} min={5} max={200} step={1} onChange={(value) => setPrint({ ...print, bridgeSpeed: value })} />
+                <AdvancedNumber label="Поток мостов" value={print.bridgeFlow} min={0.5} max={1.5} step={0.01} onChange={(value) => setPrint({ ...print, bridgeFlow: value })} />
+                <AdvancedNumber label="Flow ratio" value={print.flowRatio} min={0.5} max={1.5} step={0.01} onChange={(value) => setPrint({ ...print, flowRatio: value })} />
+                <AdvancedNumber label="Pressure Advance" value={print.pressureAdvance} min={0} max={2} step={0.001} onChange={(value) => setPrint({ ...print, pressureAdvance: value })} />
+                <AdvancedNumber label="Ретракт, мм" value={print.retractionLength} min={0} max={15} step={0.05} onChange={(value) => setPrint({ ...print, retractionLength: value })} />
+                <AdvancedNumber label="Скорость ретракта" value={print.retractionSpeed} min={5} max={100} step={1} onChange={(value) => setPrint({ ...print, retractionSpeed: value })} />
+                <AdvancedNumber label="Z-hop, мм" value={print.zHop} min={0} max={5} step={0.01} onChange={(value) => setPrint({ ...print, zHop: value })} />
+                <AdvancedNumber label="Макс. объёмный поток" value={print.maxVolumetricSpeed} min={1} max={100} step={0.5} onChange={(value) => setPrint({ ...print, maxVolumetricSpeed: value })} />
+                <AdvancedNumber label="Температура сопла, °C" value={print.nozzleTemp} min={150} max={350} step={1} onChange={(value) => setPrint({ ...print, nozzleTemp: value })} />
+                <AdvancedNumber label="Температура стола, °C" value={print.bedTemp} min={0} max={120} step={1} onChange={(value) => setPrint({ ...print, bedTemp: value })} />
+                <AdvancedNumber label="Мин. обдув, %" value={print.fanMin} min={0} max={100} step={1} onChange={(value) => setPrint({ ...print, fanMin: value })} />
+                <AdvancedNumber label="Макс. обдув, %" value={print.fanMax} min={0} max={100} step={1} onChange={(value) => setPrint({ ...print, fanMax: value })} />
+                <AdvancedNumber label="Обдув 1-го слоя, %" value={print.firstLayerFan} min={0} max={100} step={1} onChange={(value) => setPrint({ ...print, firstLayerFan: value })} />
+                <AdvancedNumber label="Внешняя стенка, мм/с" value={print.outerWallSpeed} min={5} max={500} step={1} onChange={(value) => setPrint({ ...print, outerWallSpeed: value })} />
+                <AdvancedNumber label="Внутренняя стенка, мм/с" value={print.innerWallSpeed} min={5} max={500} step={1} onChange={(value) => setPrint({ ...print, innerWallSpeed: value })} />
+                <AdvancedNumber label="Заполнение, мм/с" value={print.infillSpeed} min={5} max={500} step={1} onChange={(value) => setPrint({ ...print, infillSpeed: value })} />
+                <AdvancedNumber label="Перемещения, мм/с" value={print.travelSpeed} min={5} max={500} step={1} onChange={(value) => setPrint({ ...print, travelSpeed: value })} />
+                <AdvancedNumber label="Первый слой, мм/с" value={print.initialLayerSpeed} min={5} max={500} step={1} onChange={(value) => setPrint({ ...print, initialLayerSpeed: value })} />
+                <AdvancedNumber label="Ускорение" value={print.acceleration} min={100} max={20000} step={100} onChange={(value) => setPrint({ ...print, acceleration: value })} />
+                <AdvancedNumber label="Jerk" value={print.jerk} min={1} max={50} step={1} onChange={(value) => setPrint({ ...print, jerk: value })} />
+                <AdvancedNumber label="Skirt, контуры" value={print.skirtLoops} min={0} max={10} step={1} onChange={(value) => setPrint({ ...print, skirtLoops: value })} />
+                <AdvancedNumber label="Raft, слои" value={print.raftLayers} min={0} max={10} step={1} onChange={(value) => setPrint({ ...print, raftLayers: value })} />
+                <AdvancedNumber label="Зазор brim, мм" value={print.brimGap} min={0} max={5} step={0.01} onChange={(value) => setPrint({ ...print, brimGap: value })} />
+              </div>
+            </details>
+          </article>
+
+          <article className="settings-card compact-info-card">
+            <div className="settings-card-head">
+              <span className="settings-card-icon amber"><Wrench size={21} /></span>
+              <div><h2>Диагностика среды</h2><p>Что реально доступно этой сборке</p></div>
+            </div>
+            <div className="environment-list">
+              <div><CheckCircle2 size={16} /><span>AI-модель</span><strong>{aiStatus.model}</strong></div>
+              <div>{aiStatus.visionAvailable ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}<span>Vision</span><strong>{aiStatus.visionModel ?? 'не настроена'}</strong></div>
+              <div>{orcaStatus.available ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}<span>OrcaSlicer</span><strong>{orcaStatus.version ?? 'не найден'}</strong></div>
+              <div><CheckCircle2 size={16} /><span>STL / 3MF</span><strong>встроенный импорт</strong></div>
+              <div><CheckCircle2 size={16} /><span>3D-просмотр</span><strong>Three.js / WebGL</strong></div>
+            </div>
+            <div className="settings-footnote">Путь к принтеру и физическая печать в этой версии не запускаются: после проверки G-code файл можно открыть в OrcaSlicer.</div>
+          </article>
+        </section>
+      </div>
+    </main>
+  )
+}
+
+function StatusPill({ ready, text }: { ready: boolean; text: string }) {
+  return <span className={`status-pill ${ready ? 'ready' : 'bad'}`}>{ready ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}{text}</span>
+}
+
+function InfoIcon() {
+  return <span className="info-dot">i</span>
+}
+
+function AdvancedNumber({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange
+}: {
+  label: string
+  value: number | undefined
+  min: number
+  max: number
+  step: number
+  onChange: (value: number | undefined) => void
+}) {
+  return (
+    <label className="field-label">
+      {label}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={value ?? ''}
+        onChange={(event) => {
+          const raw = event.target.value
+          onChange(raw === '' ? undefined : Number(raw))
+        }}
+      />
+    </label>
+  )
+}

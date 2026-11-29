@@ -1,0 +1,397 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
+import type {
+  JobDispatchResult,
+  JobStartPreview,
+  PrintJob,
+  PrinterDevice,
+  ProjectState,
+  SliceRecord
+} from '../../shared/types'
+import { getMaterial, getPrinter } from './catalog'
+import type { DeviceManager } from './devices'
+import type { ProjectService } from './projects'
+import { samePrintSettings } from './deviceSettings'
+
+interface StartToken {
+  jobId: string
+  deviceId: string
+  gcodeSha256: string
+  remoteName: string
+  expiresAt: number
+}
+
+export class JobError extends Error {
+  code: string
+  constructor(code: string, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
+export class JobService {
+  private tokens = new Map<string, StartToken>()
+  private lastState = new Map<string, string>()
+
+  constructor(
+    private readonly projects: ProjectService,
+    private readonly devices: DeviceManager,
+    private readonly onChanged: () => void
+  ) {}
+
+  async createPrepared(project: ProjectState, slice: SliceRecord): Promise<ProjectState> {
+    if (slice.status !== 'completed' || !slice.gcodePath) return project
+    if (project.jobs.some((job) => job.sliceId === slice.id)) return project
+    const targetId = slice.deviceId ?? project.deviceId ?? project.printerId
+    let device: PrinterDevice
+    try {
+      device = this.devices.get(targetId)
+    } catch {
+      device = this.devices.get(project.printerId)
+    }
+    if (device.virtual) throw new JobError('virtual_device', 'Виртуальный AMS-принтер предназначен только для проверки интерфейса. Физическая печать с него запрещена.')
+    if (!device.profileId) throw new JobError('device_unsupported', 'Для устройства нет поддерживаемого профиля слайсинга.')
+    if (device.profileId !== slice.printerId) throw new JobError('device_profile_mismatch', 'Профиль устройства не совпадает с профилем слайса.')
+    if (device.nozzleDiameter !== slice.settings.nozzleDiameter || !samePrintSettings(device.settings, slice.settings)) {
+      throw new JobError('device_settings_mismatch', 'Настройки принтера изменились после слайсинга. Переслайсьте модель для этого принтера.')
+    }
+    const amsSlotIndex = device.slots.find((slot) => slot.status === 'loaded' && slot.materialId === slice.materialId && (project.materialColor ? slot.color?.toLowerCase() === project.materialColor.toLowerCase() : true))?.index ?? null
+    const gcodePath = this.projects.resolveProjectFile(project.id, slice.gcodePath)
+    const info = await stat(gcodePath)
+    const sha = await sha256File(gcodePath)
+    const model = project.models.find((item) => item.id === slice.modelId)
+    const job: PrintJob = {
+      id: randomUUID(),
+      projectId: project.id,
+      sliceId: slice.id,
+      modelId: slice.modelId,
+      modelName: model?.name ?? 'Модель',
+      deviceId: device.id,
+      profileId: slice.printerId,
+      deviceName: device.name,
+      amsSlotIndex,
+      materialId: slice.materialId,
+      gcodePath: slice.gcodePath,
+      gcodeSha256: sha,
+      gcodeSizeBytes: info.size,
+      status: 'prepared',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      remoteName: null,
+      uploadedAt: null,
+      startedAt: null,
+      completedAt: null,
+      error: null,
+      telemetryState: null
+    }
+    return await this.projects.saveJob(project.id, job)
+  }
+
+  async upload(jobId: string): Promise<PrintJob> {
+    const project = this.projects.getActive()
+    const job = project.jobs.find((item) => item.id === jobId)
+    if (!job) throw new JobError('job_not_found', 'Задание не найдено.')
+    if (!['prepared', 'attention', 'failed'].includes(job.status)) {
+      throw new JobError('job_not_uploadable', `Задание в состоянии ${job.status} нельзя загрузить повторно.`)
+    }
+    const device = this.devices.get(job.deviceId)
+    this.verifyBinding(job, device, project)
+    if (device.connection !== 'online') throw new JobError('device_offline', 'Принтер не подключён. Подключите его и повторите отправку.')
+    const abs = this.projects.resolveProjectFile(project.id, job.gcodePath)
+    const sha = await sha256File(abs)
+    if (sha !== job.gcodeSha256) {
+      throw new JobError('gcode_changed', 'G-code изменился после подготовки. Переслайсьте модель и создайте новое задание.')
+    }
+    const remoteName = `3dprintai-${job.id.slice(0, 8)}.gcode`
+    const uploaded = await this.devices.upload(job.deviceId, abs, remoteName)
+    const next: PrintJob = {
+      ...job,
+      status: 'uploaded',
+      remoteName: uploaded.remoteName,
+      uploadedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      error: null
+    }
+    await this.projects.saveJob(project.id, next)
+    this.onChanged()
+    return next
+  }
+
+  async prepareStart(jobId: string): Promise<JobStartPreview> {
+    const project = this.projects.getActive()
+    const job = project.jobs.find((item) => item.id === jobId)
+    if (!job) throw new JobError('job_not_found', 'Задание не найдено.')
+    const device = this.devices.get(job.deviceId)
+    this.verifyBinding(job, device, project)
+    if (device.connection !== 'online') throw new JobError('device_offline', 'Принтер не в сети — запуск невозможен.')
+    if (job.status !== 'uploaded') throw new JobError('job_not_uploaded', 'Сначала загрузите проверенный G-code на этот принтер.')
+    if (!job.remoteName) throw new JobError('remote_name_missing', 'Не известно имя файла на принтере.')
+    if (!job.gcodeSha256) throw new JobError('gcode_hash_missing', 'У задания нет контрольной суммы G-code.')
+    const slice = project.slices.find((item) => item.id === job.sliceId)
+    if (!slice || slice.status !== 'completed') throw new JobError('slice_not_ready', 'Слайс задания не найден или не завершён.')
+    if (slice.validation?.status !== 'valid') {
+      throw new JobError('gcode_not_valid', 'Перед запуском нужен G-code без ошибок и предупреждений. Проверьте слой, границы и команды.')
+    }
+    if (job.profileId !== device.profileId) throw new JobError('device_profile_mismatch', 'Профиль принтера не совпадает с G-code.')
+    if (job.materialId !== project.materialId) throw new JobError('job_material_stale', 'Материал проекта изменился после слайсинга. Переслайсьте модель, чтобы не печатать с чужими параметрами.')
+    const abs = this.projects.resolveProjectFile(project.id, job.gcodePath)
+    const sha = await sha256File(abs)
+    if (sha !== job.gcodeSha256) throw new JobError('gcode_changed', 'Файл G-code изменился. Запуск запрещён.')
+    const token = randomUUID()
+    const expiresAt = Date.now() + 2 * 60_000
+    this.tokens.set(token, {
+      jobId: job.id,
+      deviceId: job.deviceId,
+      gcodeSha256: job.gcodeSha256,
+      remoteName: job.remoteName,
+      expiresAt
+    })
+    const printer = getPrinter(slice.printerId)
+    const material = getMaterial(slice.materialId)
+    return {
+      token,
+      expiresAt: new Date(expiresAt).toISOString(),
+      job,
+      device,
+      safetySummary: [
+        `Устройство: ${device.name} (${device.model}), IP ${device.host ?? '—'}, серийный номер ${device.serial ?? '—'}.`,
+        `Принтер: ${printer.name}; материал: ${material.name} (${material.type}); цвет ${slice.materialColor ?? material.color}.`,
+        `Файл: ${job.remoteName}; размер ${(job.gcodeSizeBytes / 1024).toFixed(1)} КиБ; SHA-256 ${job.gcodeSha256.slice(0, 16)}…`,
+        `Проверка G-code: без ошибок; слоёв ${slice.stats?.layerCount ?? '—'}; оценка ${slice.stats?.timeSeconds != null ? Math.round(slice.stats.timeSeconds / 60) + ' мин' : '—'}.`,
+        'Это команда физического запуска печати. Приложение отправит project_file только указанному устройству.',
+        'Запуск выполняется как одиночный материал с внешней катушки (use_ams=false). Автоматический выбор слота AMS не выполняется; если материал заряжен только в AMS, запускайте через OrcaSlicer/принтер.',
+        'После отправки приложение ждёт подтверждения нового состояния PREPARE/RUNNING. Без подтверждения успех не заявляется.'
+      ]
+    }
+  }
+
+  async confirmStart(token: string, confirmationText: string): Promise<PrintJob> {
+    if (confirmationText.trim().toUpperCase() !== 'ПЕЧАТЬ') {
+      throw new JobError('confirmation_text_mismatch', 'Для запуска введите слово ПЕЧАТЬ заглавными буквами.')
+    }
+    const record = this.tokens.get(token)
+    if (!record) throw new JobError('approval_not_found', 'Подтверждение не найдено или уже использовано. Запросите запуск заново.')
+    this.tokens.delete(token)
+    if (Date.now() > record.expiresAt) throw new JobError('approval_expired', 'Подтверждение истекло. Запросите запуск заново.')
+    const project = this.projects.getActive()
+    const job = project.jobs.find((item) => item.id === record.jobId)
+    if (!job) throw new JobError('job_not_found', 'Задание не найдено.')
+    const device = this.devices.get(record.deviceId)
+    this.verifyBinding(job, device, project)
+    if (job.deviceId !== record.deviceId || job.gcodeSha256 !== record.gcodeSha256 || job.remoteName !== record.remoteName) {
+      throw new JobError('approval_binding_changed', 'Задание или устройство изменились после подтверждения. Запуск отменён.')
+    }
+    if (device.connection !== 'online') throw new JobError('device_offline', 'Принтер отключился до запуска.')
+    if (job.status !== 'uploaded') throw new JobError('job_not_uploaded', 'Задание не готово к запуску.')
+    const slice = project.slices.find((item) => item.id === job.sliceId)
+    if (!slice || slice.validation?.status !== 'valid') throw new JobError('gcode_not_valid', 'G-code не прошёл проверку.')
+    if (job.materialId !== project.materialId) throw new JobError('job_material_stale', 'Материал проекта изменился — запуск запрещён.')
+    const abs = this.projects.resolveProjectFile(project.id, job.gcodePath)
+    if ((await sha256File(abs)) !== job.gcodeSha256) throw new JobError('gcode_changed', 'G-code изменился — запуск запрещён.')
+
+    const previousState = device.telemetry?.gcodeState?.toUpperCase() ?? null
+    const starting: PrintJob = {
+      ...job,
+      status: 'starting',
+      updatedAt: new Date().toISOString(),
+      error: null
+    }
+    await this.projects.saveJob(project.id, starting)
+    this.onChanged()
+    try {
+      await this.devices.startPrint(device.id, record.remoteName, job.amsSlotIndex != null ? { useAms: true, amsMapping: [job.amsSlotIndex] } : { useAms: false, amsMapping: [] })
+    } catch (error) {
+      const failed: PrintJob = {
+        ...starting,
+        status: 'failed',
+        error: error instanceof Error ? error.message : String(error),
+        updatedAt: new Date().toISOString()
+      }
+      await this.projects.saveJob(project.id, failed)
+      this.onChanged()
+      throw new JobError('start_command_failed', failed.error || 'Принтер не принял команду запуска.')
+    }
+    const result = await this.devices.waitForPrintStart(device.id, previousState)
+    const next: PrintJob = {
+      ...starting,
+      status: result.started ? 'printing' : 'attention',
+      startedAt: result.started ? new Date().toISOString() : null,
+      telemetryState: result.state,
+      error: result.started ? null : 'Команда project_file отправлена, но принтер не подтвердил новое состояние PREPARE/RUNNING. Проверьте принтер вручную — печать могла не начаться.',
+      updatedAt: new Date().toISOString()
+    }
+    await this.projects.saveJob(project.id, next)
+    this.onChanged()
+    return next
+  }
+
+  async dispatch(sliceId: string, deviceIds: string[], upload = false): Promise<JobDispatchResult> {
+    let project = this.projects.getActive()
+    const slice = project.slices.find((item) => item.id === sliceId)
+    if (!slice || slice.status !== 'completed' || !slice.gcodePath) {
+      throw new JobError('slice_not_ready', 'Нужен завершённый слайсинг с G-code.')
+    }
+    const ids = [...new Set(deviceIds)].filter(Boolean).slice(0, 16)
+    if (ids.length === 0) throw new JobError('no_targets', 'Не выбрано ни одного принтера.')
+    const gcodePath = this.projects.resolveProjectFile(project.id, slice.gcodePath)
+    const gcodeInfo = await stat(gcodePath)
+    const gcodeSha = await sha256File(gcodePath)
+    const created: PrintJob[] = []
+    const uploaded: PrintJob[] = []
+    const skipped: JobDispatchResult['skipped'] = []
+    const errors: JobDispatchResult['errors'] = []
+    for (const deviceId of ids) {
+      let device: PrinterDevice
+      try { device = this.devices.get(deviceId) } catch {
+        skipped.push({ deviceId, deviceName: deviceId, reason: 'Устройство не найдено.' })
+        continue
+      }
+      if (device.source === 'profile') {
+        skipped.push({ deviceId, deviceName: device.name, reason: 'Это профиль, а не физическое устройство.' })
+        continue
+      }
+      if (device.virtual) {
+        skipped.push({ deviceId, deviceName: device.name, reason: 'Виртуальный AMS-принтер: только тест интерфейса, физическая печать запрещена.' })
+        continue
+      }
+      if (device.nozzleDiameter !== slice.settings.nozzleDiameter || !samePrintSettings(device.settings, slice.settings)) {
+        skipped.push({ deviceId, deviceName: device.name, reason: 'G-code собран с другими настройками или соплом. Сделайте отдельный слайс под этот принтер.' })
+        continue
+      }
+      if (!device.profileId || device.profileId !== slice.printerId) {
+        skipped.push({ deviceId, deviceName: device.name, reason: `G-code собран для профиля ${slice.printerId}; у устройства ${device.profileId ?? 'нет профиля'}. Нужен отдельный слайс для этого профиля.` })
+        continue
+      }
+      let job = project.jobs.find((item) => item.sliceId === slice.id && item.deviceId === device.id)
+      if (!job) {
+        const model = project.models.find((item) => item.id === slice.modelId)
+        job = {
+          id: randomUUID(),
+          projectId: project.id,
+          sliceId: slice.id,
+          modelId: slice.modelId,
+          modelName: model?.name ?? 'Модель',
+          deviceId: device.id,
+          profileId: slice.printerId,
+          deviceName: device.name,
+          amsSlotIndex: device.slots.find((slot) => slot.status === 'loaded' && slot.materialId === slice.materialId && (project.materialColor ? slot.color?.toLowerCase() === project.materialColor.toLowerCase() : true))?.index ?? null,
+          materialId: slice.materialId,
+          gcodePath: slice.gcodePath,
+          gcodeSha256: gcodeSha,
+          gcodeSizeBytes: gcodeInfo.size,
+          status: 'prepared',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          remoteName: null,
+          uploadedAt: null,
+          startedAt: null,
+          completedAt: null,
+          error: null,
+          telemetryState: null
+        }
+        project = await this.projects.saveJob(project.id, job)
+        created.push(job)
+      } else if (job.status === 'uploaded') {
+        skipped.push({ deviceId, deviceName: device.name, reason: 'G-code уже загружен на этот принтер.' })
+        uploaded.push(job)
+        continue
+      }
+      if (!upload) {
+        if (!created.some((item) => item.id === job!.id)) skipped.push({ deviceId, deviceName: device.name, reason: 'Задание уже существует для этого принтера.' })
+        continue
+      }
+      if (!['prepared', 'failed', 'attention'].includes(job.status)) {
+        skipped.push({ deviceId, deviceName: device.name, reason: `Задание в состоянии ${job.status} нельзя загрузить.` })
+        continue
+      }
+      if (device.connection !== 'online') {
+        errors.push({ deviceId, deviceName: device.name, message: 'Принтер не в сети; задание создано, но не загружено.' })
+        continue
+      }
+      try {
+        uploaded.push(await this.upload(job.id))
+      } catch (error) {
+        errors.push({ deviceId, deviceName: device.name, message: error instanceof Error ? error.message : String(error) })
+      }
+    }
+    this.onChanged()
+    return { created, uploaded, skipped, errors }
+  }
+
+  async delete(jobId: string): Promise<ProjectState> {
+    const project = this.projects.getActive()
+    const job = project.jobs.find((item) => item.id === jobId)
+    if (!job) throw new JobError('job_not_found', 'Задание не найдено.')
+    if (job.status === 'starting' || job.status === 'printing') {
+      throw new JobError('job_active', 'Нельзя удалить активную печать. Сначала остановите её и дождитесь подтверждения принтера.')
+    }
+    for (const [token, record] of this.tokens.entries()) {
+      if (record.jobId === jobId) this.tokens.delete(token)
+    }
+    const updated = await this.projects.removeJob(project.id, jobId)
+    this.onChanged()
+    return updated
+  }
+
+  async control(jobId: string, action: 'pause' | 'resume' | 'cancel', confirmationText?: string): Promise<PrintJob> {
+    const project = this.projects.getActive()
+    const job = project.jobs.find((item) => item.id === jobId)
+    if (!job) throw new JobError('job_not_found', 'Задание не найдено.')
+    const device = this.devices.get(job.deviceId)
+    this.verifyBinding(job, device, project, false)
+    if (device.connection !== 'online') throw new JobError('device_offline', 'Принтер не в сети.')
+    if (action === 'cancel' && confirmationText?.trim().toUpperCase() !== 'ОСТАНОВИТЬ') {
+      throw new JobError('confirmation_text_mismatch', 'Для остановки печати введите слово ОСТАНОВИТЬ.')
+    }
+    await this.devices.controlPrint(device.id, action)
+    const next: PrintJob = {
+      ...job,
+      status: action === 'cancel' ? 'cancelled' : job.status,
+      telemetryState: device.telemetry?.gcodeState ?? job.telemetryState,
+      updatedAt: new Date().toISOString(),
+      error: action === 'cancel' ? 'Остановка отправлена пользователем; подтверждение завершения придёт от принтера.' : job.error
+    }
+    await this.projects.saveJob(project.id, next)
+    this.onChanged()
+    return next
+  }
+
+  async syncFromDevice(device: PrinterDevice): Promise<void> {
+    const project = this.projects.getActive()
+    let changed = false
+    const jobs = project.jobs.map((job) => {
+      if (job.deviceId !== device.id || !['printing', 'starting', 'attention', 'uploaded'].includes(job.status)) return job
+      const state = device.telemetry?.gcodeState?.toUpperCase() ?? null
+      if (!state) return job
+      if (this.lastState.get(job.id) === state) return job
+      this.lastState.set(job.id, state)
+      changed = true
+      if (state === 'FINISH') {
+        return { ...job, status: 'completed', telemetryState: state, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), error: null }
+      }
+      if (state === 'FAILED' || state === 'CANCELLED') {
+        return { ...job, status: state === 'FAILED' ? 'failed' : 'cancelled', telemetryState: state, updatedAt: new Date().toISOString() }
+      }
+      if (state === 'RUNNING' || state === 'PAUSE' || state === 'PREPARE') {
+        return { ...job, status: state === 'RUNNING' || state === 'PAUSE' ? 'printing' : job.status, telemetryState: state, updatedAt: new Date().toISOString() }
+      }
+      return job
+    })
+    if (changed) await this.projects.save(project).then(() => this.onChanged()).catch(() => undefined)
+  }
+
+  private verifyBinding(job: PrintJob, device: PrinterDevice, project: ProjectState, checkSettings = true): void {
+    if (job.deviceId !== device.id) throw new JobError('wrong_device', 'Задание привязано к другому принтеру. Отправка отменена.')
+    if (!device.profileId || job.profileId !== device.profileId) throw new JobError('device_profile_mismatch', 'Профиль устройства не совпадает с G-code.')
+    if (!device.host) throw new JobError('host_missing', 'У устройства не задан сетевой адрес.')
+    const slice = project.slices.find((item) => item.id === job.sliceId)
+    if (checkSettings && (!slice || device.nozzleDiameter !== slice.settings.nozzleDiameter || !samePrintSettings(device.settings, slice.settings))) {
+      throw new JobError('device_settings_mismatch', 'Настройки этого принтера изменились после слайсинга. Переслайсьте модель для этого принтера.')
+    }
+  }
+}
+
+async function sha256File(path: string): Promise<string> {
+  const buffer = await readFile(path)
+  return createHash('sha256').update(buffer).digest('hex')
+}

@@ -1,0 +1,121 @@
+{
+  "type": "machine",
+  "name": "AI3D settings",
+  "printer_model": "Bambu Lab A1",
+  "printer_variant": "0.4",
+  "nozzle_diameter": [
+    "0.4"
+  ],
+  "printer_structure": "i3",
+  "gcode_flavor": "marlin2",
+  "use_relative_e_distances": "1",
+  "use_firmware_retraction": "0",
+  "machine_max_acceleration_x": [
+    "10000",
+    "10000"
+  ],
+  "machine_max_acceleration_y": [
+    "10000",
+    "10000"
+  ],
+  "machine_max_acceleration_z": [
+    "500",
+    "500"
+  ],
+  "machine_max_acceleration_e": [
+    "5000",
+    "5000"
+  ],
+  "machine_max_feedrate_x": [
+    "500",
+    "500"
+  ],
+  "machine_max_feedrate_y": [
+    "500",
+    "500"
+  ],
+  "machine_max_feedrate_z": [
+    "20",
+    "20"
+  ],
+  "machine_max_feedrate_e": [
+    "30",
+    "30"
+  ],
+  "machine_max_jerk_x": [
+    "9",
+    "9"
+  ],
+  "machine_max_jerk_y": [
+    "9",
+    "9"
+  ],
+  "machine_max_jerk_z": [
+    "0.4",
+    "0.4"
+  ],
+  "machine_max_jerk_e": [
+    "2.5",
+    "2.5"
+  ],
+  "curr_bed_type": "Textured PEI Plate",
+  "machine_start_gcode": "G28\nG1 Z5 F600\n",
+  "machine_end_gcode": "M104 S0\nM140 S0\nG28 X0 Y0\nM84\n",
+  "layer_gcode": "G92 E0",
+  "layer_change_gcode": "G92 E0",
+  "from": "user",
+  "version": "2.5.1",
+  "bed_shape": [
+    "0x0",
+    "256x0",
+    "256x256",
+    "0x256"
+  ],
+  "printable_area": [
+    "0x0",
+    "256x0",
+    "256x256",
+    "0x256"
+  ],
+  "printable_height": "256",
+  "max_print_height": "256",
+  "layer_height": "0.2",
+  "initial_layer_print_height": "0.2",
+  "line_width": "0.42",
+  "outer_wall_line_width": "0.42",
+  "inner_wall_line_width": "0.441",
+  "wall_loops": "3",
+  "top_shell_layers": "4",
+  "bottom_shell_layers": "3",
+  "sparse_infill_density": "15%",
+  "sparse_infill_pattern": "grid",
+  "outer_wall_speed": "60",
+  "inner_wall_speed": "80",
+  "initial_layer_speed": "30",
+  "sparse_infill_speed": "100",
+  "travel_speed": "200",
+  "default_acceleration": "3000",
+  "outer_wall_acceleration": "2000",
+  "initial_layer_acceleration": "500",
+  "brim_type": "outer_only",
+  "brim_width": "3",
+  "enable_support": "1",
+  "hot_plate_temp": [
+    "80"
+  ],
+  "hot_plate_temp_initial_layer": [
+    "80"
+  ],
+  "textured_plate_temp": [
+    "80"
+  ],
+  "textured_plate_temp_initial_layer": [
+    "80"
+  ],
+  "verbose_gcode": "1",
+  "gcode_comments": "1",
+  "support_type": "tree(auto)",
+  "support_threshold_angle": "40.0",
+  "support_top_z_distance": "0.2",
+  "bridge_speed": "25.0"
+}

@@ -1,0 +1,416 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  AlertCircle, ArrowUpRight, Box, Boxes, CheckCircle2, ChevronRight, Download, FileBox, FolderPlus,
+  History, Info, Layers3, LoaderCircle, Pencil, RotateCcw, Sparkles, Trash2, Upload, WandSparkles
+} from 'lucide-react'
+import type { BootstrapData, ModelRecord, ModelVersion, ProjectState } from '../../../shared/types'
+import { activeModel, activeVersion } from '../lib/project'
+import { formatDate, formatDimensions, formatVolumeMm3, plural } from '../lib/format'
+import { Viewer3D } from './Viewer3D'
+
+interface ModelsViewProps {
+  data: BootstrapData
+  project: ProjectState
+  onProject: (project: ProjectState) => void
+  onBootstrap: (data: BootstrapData) => void
+  notify: (tone: 'success' | 'error' | 'info', text: string) => void
+  onOpenViewer: () => void
+}
+
+export function ModelsView({ data, project, onProject, onBootstrap, notify, onOpenViewer }: ModelsViewProps) {
+  const model = activeModel(project)
+  const version = activeVersion(project)
+  const [selectedVersionId, setSelectedVersionId] = useState<string | undefined>(version?.id)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [transformOpen, setTransformOpen] = useState(false)
+  const [newProjectOpen, setNewProjectOpen] = useState(false)
+  const [newProjectName, setNewProjectName] = useState('')
+  const [projectDialog, setProjectDialog] = useState<'rename' | 'delete' | null>(null)
+  const [projectNameDraft, setProjectNameDraft] = useState(project.name)
+  const selectedVersion = useMemo(() => model?.versions.find((v) => v.id === selectedVersionId) ?? version, [model, selectedVersionId, version])
+
+  useEffect(() => {
+    if (version?.id) setSelectedVersionId(version.id)
+  }, [model?.id, model?.activeVersionId])
+
+  useEffect(() => {
+    setProjectNameDraft(project.name)
+  }, [project.name])
+
+  async function analyze(): Promise<void> {
+    if (!model) return
+    setBusy('analyze')
+    const result = await window.api.analyzeModel(model.id)
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data.project)
+      notify('success', result.data.summary)
+    } else notify('error', result.error ?? 'Не удалось проанализировать модель.')
+  }
+
+  async function repair(): Promise<void> {
+    if (!model) return
+    setBusy('repair')
+    const result = await window.api.repairModel(model.id)
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data.project)
+      setSelectedVersionId(result.data.project.models.find((m) => m.id === model.id)?.activeVersionId)
+      notify('success', result.data.summary)
+    }
+    else notify('error', result.error ?? 'Не удалось исправить модель.')
+  }
+
+  async function orient(): Promise<void> {
+    if (!model) return
+    setBusy('orient')
+    const result = await window.api.autoOrientModel(model.id)
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data.project)
+      setSelectedVersionId(result.data.project.models.find((m) => m.id === model.id)?.activeVersionId)
+      notify('success', result.data.summary)
+    }
+    else notify('error', result.error ?? 'Не удалось подобрать ориентацию.')
+  }
+
+  async function center(): Promise<void> {
+    if (!model) return
+    setBusy('center')
+    const result = await window.api.centerModel(model.id)
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data.project)
+      setSelectedVersionId(result.data.project.models.find((m) => m.id === model.id)?.activeVersionId)
+      notify('success', result.data.summary)
+    }
+    else notify('error', result.error ?? 'Не удалось центрировать модель.')
+  }
+
+  async function exportModel(): Promise<void> {
+    if (!model) return
+    const result = await window.api.exportModel(model.id)
+    if (result.ok && result.data) notify('success', `Модель сохранена: ${result.data.path}`)
+    else if (!result.ok) notify('error', result.error ?? 'Не удалось экспортировать модель.')
+  }
+
+  async function activateVersion(versionId: string): Promise<void> {
+    if (!model) return
+    setBusy(`version-${versionId}`)
+    const result = await window.api.activateVersion(model.id, versionId)
+    setBusy(null)
+    if (result.ok && result.data) { onProject(result.data); setSelectedVersionId(versionId); notify('success', 'Версия сделана активной.') }
+    else notify('error', result.error ?? 'Не удалось выбрать версию.')
+  }
+
+  async function deleteModel(): Promise<void> {
+    if (!model) return
+    if (!window.confirm(`Удалить модель «${model.name}» из проекта? Файлы версий останутся в папке проекта.`)) return
+    setBusy('delete')
+    const result = await window.api.deleteModel(model.id)
+    setBusy(null)
+    if (result.ok && result.data) { onProject(result.data); notify('success', 'Модель удалена из проекта.') }
+    else notify('error', result.error ?? 'Не удалось удалить модель.')
+  }
+
+  async function createProject(): Promise<void> {
+    const name = newProjectName.trim()
+    if (!name) return
+    const result = await window.api.createProject(name)
+    if (result.ok && result.data) {
+      onBootstrap(result.data)
+      setNewProjectOpen(false)
+      setNewProjectName('')
+      notify('success', 'Проект создан. Добавьте STL или 3MF.')
+    } else notify('error', result.error ?? 'Не удалось создать проект.')
+  }
+
+  async function switchProject(projectId: string): Promise<void> {
+    if (projectId === project.id) return
+    const result = await window.api.switchProject(projectId)
+    if (result.ok && result.data) { onBootstrap(result.data); notify('success', 'Проект открыт.') }
+    else notify('error', result.error ?? 'Не удалось открыть проект.')
+  }
+
+  async function importModel(): Promise<void> {
+    const result = await window.api.pickAndImportModels()
+    if (!result.ok) notify('error', result.error ?? 'Не удалось импортировать модель.')
+    else if (result.data) { onProject(result.data); notify('success', 'Модель импортирована и проанализирована.') }
+  }
+
+  async function selectModel(modelId: string): Promise<void> {
+    if (modelId === project.activeModelId) return
+    const result = await window.api.selectModel(modelId)
+    if (result.ok && result.data) { onProject(result.data); setSelectedVersionId(result.data.models.find((m) => m.id === modelId)?.activeVersionId); notify('success', 'Выбрана активная модель проекта.') }
+    else notify('error', result.error ?? 'Не удалось выбрать модель.')
+  }
+
+  async function renameActiveProject(): Promise<void> {
+    const name = projectNameDraft.trim()
+    if (!name) return
+    const result = await window.api.renameProject(project.id, name)
+    if (result.ok && result.data) { onBootstrap(result.data); setProjectDialog(null); notify('success', 'Проект переименован.') }
+    else notify('error', result.error ?? 'Не удалось переименовать проект.')
+  }
+
+  async function deleteActiveProject(): Promise<void> {
+    const result = await window.api.deleteProject(project.id)
+    if (result.ok && result.data) { onBootstrap(result.data); setProjectDialog(null); notify('success', 'Проект удалён.') }
+    else notify('error', result.error ?? 'Не удалось удалить проект.')
+  }
+
+  return (
+    <main className="page-view">
+      <header className="page-header">
+        <div>
+          <h1>Модели и подготовка</h1>
+          <p>Проекты, версии моделей и реальные операции с геометрией</p>
+        </div>
+        <div className="page-actions">
+          <button className="secondary-button" onClick={() => setNewProjectOpen(true)}><FolderPlus size={16} /> Новый проект</button>
+          <button className="primary-button" onClick={importModel}><Upload size={16} /> Импорт STL / 3MF</button>
+        </div>
+      </header>
+
+      <div className="models-grid">
+        <section className="models-main">
+          <div className="project-switcher">
+            <span className="eyebrow">Текущий проект</span>
+            <select value={project.id} onChange={(event) => void switchProject(event.target.value)}>
+              {data.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <span className="project-switcher-meta">{project.models.length} {plural(project.models.length, 'модель', 'модели', 'моделей')} · {project.slices.length} {plural(project.slices.length, 'слайс', 'слайса', 'слайсов')}</span>
+          </div>
+
+          {model && selectedVersion ? (
+            <>
+              <article className="model-hero">
+                <div className="model-hero-viewer">
+                  <Viewer3D modelId={model.id} versionId={selectedVersion.id} color={data.materials.find((m) => m.id === project.materialId)?.color} onExpand={onOpenViewer} />
+                </div>
+                <div className="model-hero-info">
+                  <div className="model-title-row">
+                    <span className="file-badge large"><FileBox size={18} /></span>
+                    <div><h2>{model.name}</h2><span>{model.format.toUpperCase()} · версия {selectedVersion.version} · {formatDate(selectedVersion.createdAt)}</span></div>
+                  </div>
+                  <div className="metric-grid">
+                    <Metric label="Размеры" value={`${formatDimensions(selectedVersion.analysis.dimensions)} мм`} />
+                    <Metric label="Объём" value={formatVolumeMm3(selectedVersion.analysis.volumeMm3)} />
+                    <Metric label="Треугольники" value={selectedVersion.analysis.triangleCount.toLocaleString('ru-RU')} />
+                    <Metric label="Оценка" value={`${selectedVersion.analysis.printabilityScore}/100`} tone={selectedVersion.analysis.printabilityScore >= 80 ? 'good' : 'warn'} />
+                  </div>
+                  <div className="model-health">
+                    {selectedVersion.analysis.watertight ? <span className="health-pill good"><CheckCircle2 size={14} /> Герметична</span> : <span className="health-pill bad"><AlertCircle size={14} /> Не герметична</span>}
+                    <span className="health-pill"><Layers3 size={14} /> {selectedVersion.analysis.shells} {plural(selectedVersion.analysis.shells, 'оболочка', 'оболочки', 'оболочек')}</span>
+                    <span className="health-pill"><Info size={14} /> Нависания {selectedVersion.analysis.overhangPercent.toFixed(1)}%</span>
+                  </div>
+                  <div className="model-actions">
+                    <button className="secondary-button" onClick={analyze} disabled={busy !== null}>{busy === 'analyze' ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />} Анализ</button>
+                    <button className="secondary-button" onClick={repair} disabled={busy !== null}>{busy === 'repair' ? <LoaderCircle size={16} className="spin" /> : <WandSparkles size={16} />} Исправить</button>
+                    <button className="secondary-button" onClick={orient} disabled={busy !== null}>{busy === 'orient' ? <LoaderCircle size={16} className="spin" /> : <RotateCcw size={16} />} Ориентация</button>
+                    <button className="secondary-button" onClick={() => setTransformOpen(true)} disabled={busy !== null}><ArrowUpRight size={16} /> Размер</button>
+                    <button className="secondary-button icon-only" title="Центрировать на столе" onClick={center} disabled={busy !== null}>{busy === 'center' ? <LoaderCircle size={16} className="spin" /> : <Box size={16} />}</button>
+                    <button className="secondary-button icon-only" title="Экспорт STL" onClick={exportModel}><Download size={16} /></button>
+                    <button className="secondary-button icon-only danger-icon" title="Удалить модель" onClick={deleteModel} disabled={busy !== null}><Trash2 size={16} /></button>
+                  </div>
+                </div>
+              </article>
+
+              <div className="model-detail-grid">
+                <article className="detail-card">
+                  <div className="card-heading"><div><h3>История версий</h3><p>Каждое изменение геометрии сохраняется отдельно</p></div><History size={19} /></div>
+                  <div className="version-list">
+                    {[...model.versions].sort((a, b) => b.version - a.version).map((item) => (
+                      <button key={item.id} className={`version-row ${item.id === model.activeVersionId ? 'active' : ''}`} onClick={() => setSelectedVersionId(item.id)}>
+                        <span className="version-number">v{item.version}</span>
+                        <span className="version-copy"><strong>{item.label}</strong><small>{formatDate(item.createdAt)} · {formatDimensions(item.analysis.dimensions)} мм</small></span>
+                        {item.id === model.activeVersionId ? <span className="active-version">активна</span> : <span className="version-open">просмотр <ChevronRight size={13} /></span>}
+                      </button>
+                    ))}
+                  </div>
+                  {selectedVersion.id !== model.activeVersionId && (
+                    <button className="primary-button small" onClick={() => activateVersion(selectedVersion.id)} disabled={busy !== null}>
+                      {busy === `version-${selectedVersion.id}` ? <LoaderCircle size={15} className="spin" /> : <CheckCircle2 size={15} />} Сделать v{selectedVersion.version} активной
+                    </button>
+                  )}
+                </article>
+
+                <article className="detail-card">
+                  <div className="card-heading"><div><h3>Диагностика</h3><p>Факты из треугольной сетки</p></div><Info size={19} /></div>
+                  <div className="diagnostic-list">
+                    <Diagnostic label="Граничных рёбер" value={selectedVersion.analysis.boundaryEdges} bad={selectedVersion.analysis.boundaryEdges > 0} />
+                    <Diagnostic label="Неманифолдных рёбер" value={selectedVersion.analysis.nonManifoldEdges} bad={selectedVersion.analysis.nonManifoldEdges > 0} />
+                    <Diagnostic label="Вырожденных граней" value={selectedVersion.analysis.degenerateTriangles} bad={selectedVersion.analysis.degenerateTriangles > 0} />
+                    <Diagnostic label="Площадь поверхности" value={`${(selectedVersion.analysis.surfaceAreaMm2 / 100).toFixed(1)} см²`} />
+                  </div>
+                  {selectedVersion.analysis.issues.length > 0 ? (
+                    <div className="issue-list">
+                      {selectedVersion.analysis.issues.map((issue) => (
+                        <div className={`issue-row ${issue.severity}`} key={issue.code}>
+                          <span>{issue.severity === 'error' ? <AlertCircle size={14} /> : <Info size={14} />}</span>
+                          <div><strong>{issue.title}</strong><small>{issue.description}</small></div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <div className="no-issues"><CheckCircle2 size={16} /> Явных проблем сетки не найдено</div>}
+                </article>
+              </div>
+            </>
+          ) : (
+            <div className="empty-project-state">
+              <span className="empty-project-icon"><Boxes size={34} /></span>
+              <h2>В проекте нет модели</h2>
+              <p>Добавьте STL или 3MF. 3dprintAI проверит геометрию и покажет реальные размеры и дефекты.</p>
+              <button className="primary-button" onClick={importModel}><Upload size={17} /> Выбрать файл</button>
+            </div>
+          )}
+        </section>
+
+        <aside className="models-side">
+          <div className="side-card">
+            <div className="card-heading"><div><h3>Модели проекта</h3><p>Активная модель используется AI</p></div></div>
+            {project.models.length > 0 ? (
+              <div className="models-list">
+                {project.models.map((item) => {
+                  const itemVersion = item.versions.find((v) => v.id === item.activeVersionId) ?? item.versions[item.versions.length - 1]
+                  return (
+                    <button key={item.id} className={`model-rail-row ${item.id === project.activeModelId ? 'active' : ''}`} onClick={() => void selectModel(item.id)}>
+                      <span className="model-rail-icon"><FileBox size={15} /></span>
+                      <span><strong>{item.name}</strong><small>{itemVersion ? `${formatDimensions(itemVersion.analysis.dimensions)} мм · v${itemVersion.version}` : 'Нет версии'}</small></span>
+                      {item.id === project.activeModelId && <span className="active-dot" />}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : <div className="side-empty">Добавьте STL или 3MF</div>}
+          </div>
+          <div className="side-card">
+            <div className="card-heading"><div><h3>Проекты</h3><p>Рабочие контексты AI</p></div></div>
+            <div className="projects-list">
+              {data.projects.map((p) => (
+                <button key={p.id} className={`project-row ${p.id === project.id ? 'active' : ''}`} onClick={() => void switchProject(p.id)}>
+                  <span className="project-folder"><Boxes size={16} /></span>
+                  <span><strong>{p.name}</strong><small>{p.modelName ?? 'Нет модели'} · {formatDate(p.updatedAt)}</small></span>
+                  {p.id === project.id && <span className="active-dot" />}
+                </button>
+              ))}
+            </div>
+            <div className="project-manage-actions">
+              <button onClick={() => setProjectDialog('rename')}><Pencil size={13} /> Переименовать</button>
+              <button className="danger-text" onClick={() => setProjectDialog('delete')} disabled={data.projects.length <= 1}><Trash2 size={13} /> Удалить</button>
+            </div>
+          </div>
+          <div className="side-card tip-card">
+            <div className="tip-icon"><Sparkles size={18} /></div>
+            <h3>Что дальше?</h3>
+            <p>Откройте AI-технолога и напишите обычным языком, что нужно сделать. Он сам выберет инструменты и выполнит подготовку.</p>
+          </div>
+        </aside>
+      </div>
+
+      {transformOpen && model && selectedVersion && (
+        <TransformDialog
+          onClose={() => setTransformOpen(false)}
+          onApply={async (values) => {
+            setBusy('transform')
+            const result = await window.api.transformModel(model.id, values)
+            setBusy(null)
+            if (result.ok && result.data) {
+              onProject(result.data.project)
+              setSelectedVersionId(result.data.project.models.find((m) => m.id === model.id)?.activeVersionId)
+              setTransformOpen(false)
+              notify('success', result.data.summary)
+            } else notify('error', result.error ?? 'Не удалось изменить модель.')
+          }}
+          busy={busy === 'transform'}
+          title={`Размеры: ${formatDimensions(selectedVersion.analysis.dimensions)} мм`}
+        />
+      )}
+
+      {newProjectOpen && (
+        <div className="modal-backdrop" onClick={() => setNewProjectOpen(false)}>
+          <div className="modal small-modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Новый проект</h2>
+            <p className="modal-sub">Создаст отдельный проект с собственной историей и контекстом AI.</p>
+            <label className="field-label">Название<input autoFocus value={newProjectName} onChange={(e) => setNewProjectName(e.target.value)} placeholder="Например, Держатель для кабеля" onKeyDown={(e) => { if (e.key === 'Enter') void createProject() }} /></label>
+            <div className="modal-actions"><button className="secondary-button" onClick={() => setNewProjectOpen(false)}>Отмена</button><button className="primary-button" onClick={createProject} disabled={!newProjectName.trim()}><FolderPlus size={16} /> Создать</button></div>
+          </div>
+        </div>
+      )}
+
+      {projectDialog === 'rename' && (
+        <div className="modal-backdrop" onClick={() => setProjectDialog(null)}>
+          <div className="modal small-modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Переименовать проект</h2>
+            <p className="modal-sub">Название видно только в 3dprintAI и не меняет файлы модели.</p>
+            <label className="field-label">Название<input autoFocus value={projectNameDraft} onChange={(e) => setProjectNameDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void renameActiveProject() }} /></label>
+            <div className="modal-actions"><button className="secondary-button" onClick={() => setProjectDialog(null)}>Отмена</button><button className="primary-button" onClick={renameActiveProject} disabled={!projectNameDraft.trim()}><Pencil size={16} /> Сохранить</button></div>
+          </div>
+        </div>
+      )}
+
+      {projectDialog === 'delete' && (
+        <div className="modal-backdrop" onClick={() => setProjectDialog(null)}>
+          <div className="modal small-modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Удалить проект?</h2>
+            <p className="modal-sub">Проект «{project.name}» будет перемещён в корзину внутри папки приложения. Это действие нельзя отменить из интерфейса.</p>
+            <div className="modal-actions"><button className="secondary-button" onClick={() => setProjectDialog(null)}>Отмена</button><button className="danger-button" onClick={deleteActiveProject}><Trash2 size={16} /> Удалить проект</button></div>
+          </div>
+        </div>
+      )}
+    </main>
+  )
+}
+
+function Metric({ label, value, tone }: { label: string; value: string; tone?: 'good' | 'warn' }) {
+  return <div className={`metric ${tone ?? ''}`}><span>{label}</span><strong>{value}</strong></div>
+}
+
+function Diagnostic({ label, value, bad }: { label: string; value: number | string; bad?: boolean }) {
+  return <div className="diagnostic-row"><span>{label}</span><strong className={bad ? 'bad-text' : ''}>{value}</strong></div>
+}
+
+function TransformDialog({ onClose, onApply, busy, title }: { onClose: () => void; onApply: (values: any) => void; busy: boolean; title: string }) {
+  const [scaleX, setScaleX] = useState(100)
+  const [scaleY, setScaleY] = useState(100)
+  const [scaleZ, setScaleZ] = useState(100)
+  const [rotateX, setRotateX] = useState(0)
+  const [rotateY, setRotateY] = useState(0)
+  const [rotateZ, setRotateZ] = useState(0)
+  const [moveX, setMoveX] = useState(0)
+  const [moveY, setMoveY] = useState(0)
+  const [moveZ, setMoveZ] = useState(0)
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <h2>Изменить модель</h2>
+        <p className="modal-sub">{title}. Будет создана новая версия; исходная сохранится. Модель автоматически опускается на стол.</p>
+        <div className="transform-section">
+          <span className="form-section-title">Масштаб, %</span>
+          <div className="transform-fields three">
+            <label className="field-label">X<input type="number" min={5} max={2000} value={scaleX} onChange={(e) => setScaleX(Number(e.target.value))} /></label>
+            <label className="field-label">Y<input type="number" min={5} max={2000} value={scaleY} onChange={(e) => setScaleY(Number(e.target.value))} /></label>
+            <label className="field-label">Z<input type="number" min={5} max={2000} value={scaleZ} onChange={(e) => setScaleZ(Number(e.target.value))} /></label>
+          </div>
+        </div>
+        <div className="transform-section">
+          <span className="form-section-title">Поворот, °</span>
+          <div className="transform-fields three">
+            <label className="field-label">X<input type="number" min={-3600} max={3600} value={rotateX} onChange={(e) => setRotateX(Number(e.target.value))} /></label>
+            <label className="field-label">Y<input type="number" min={-3600} max={3600} value={rotateY} onChange={(e) => setRotateY(Number(e.target.value))} /></label>
+            <label className="field-label">Z<input type="number" min={-3600} max={3600} value={rotateZ} onChange={(e) => setRotateZ(Number(e.target.value))} /></label>
+          </div>
+        </div>
+        <div className="transform-section">
+          <span className="form-section-title">Смещение, мм</span>
+          <div className="transform-fields three">
+            <label className="field-label">X<input type="number" min={-1000} max={1000} value={moveX} onChange={(e) => setMoveX(Number(e.target.value))} /></label>
+            <label className="field-label">Y<input type="number" min={-1000} max={1000} value={moveY} onChange={(e) => setMoveY(Number(e.target.value))} /></label>
+            <label className="field-label">Z<input type="number" min={-1000} max={1000} value={moveZ} onChange={(e) => setMoveZ(Number(e.target.value))} /></label>
+          </div>
+        </div>
+        <div className="modal-actions"><button className="secondary-button" onClick={onClose}>Отмена</button><button className="primary-button" disabled={busy} onClick={() => onApply({ scalePercent: { x: scaleX, y: scaleY, z: scaleZ }, rotateDeg: { x: rotateX, y: rotateY, z: rotateZ }, moveMm: { x: moveX, y: moveY, z: moveZ } })}>{busy ? <LoaderCircle size={16} className="spin" /> : <Pencil size={16} />} Применить</button></div>
+      </div>
+    </div>
+  )
+}

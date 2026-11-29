@@ -1,0 +1,205 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  AlertCircle, CheckCircle2, ChevronLeft, Clock3, FileCode2, Layers3, LoaderCircle, Pause, Play,
+  RefreshCw, Scale, ShieldCheck, Sparkles, SquareArrowOutUpRight, Trash2
+} from 'lucide-react'
+import type { BootstrapData, GcodePreview, ProjectState, SliceRecord } from '../../../shared/types'
+import { formatDate, formatDuration, formatGrams, formatNumber, featureLabel, validationTone } from '../lib/format'
+import { GcodeViewer3D } from './GcodeViewer3D'
+
+interface GCodeViewProps {
+  data: BootstrapData
+  project: ProjectState
+  onProject: (project: ProjectState) => void
+  onPrepare: () => void
+  notify: (tone: 'success' | 'error' | 'info', text: string) => void
+  busy: boolean
+}
+
+export function GCodeView({ data, project, onProject, onPrepare, notify, busy }: GCodeViewProps) {
+  const sorted = useMemo(() => [...project.slices].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [project.slices])
+  const [selectedId, setSelectedId] = useState<string | null>(sorted[0]?.id ?? null)
+  const slice = sorted.find((s) => s.id === selectedId) ?? sorted[0] ?? null
+  const [preview, setPreview] = useState<GcodePreview | null>(null)
+  const [layerIndex, setLayerIndex] = useState(0)
+  const [loading, setLoading] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [validating, setValidating] = useState(false)
+
+  useEffect(() => {
+    if (!selectedId && sorted[0]) setSelectedId(sorted[0].id)
+  }, [sorted, selectedId])
+
+  useEffect(() => {
+    if (!slice?.gcodePath) { setPreview(null); return }
+    let canceled = false
+    setLoading(true)
+    window.api.getGcodePreview(slice.id).then((data) => {
+      if (canceled) return
+      setPreview(data)
+      setLayerIndex(Math.max(0, data.layers.length - 1))
+      setLoading(false)
+    }).catch((error) => {
+      if (!canceled) {
+        setPreview(null)
+        setLoading(false)
+        notify('error', error instanceof Error ? error.message : String(error))
+      }
+    })
+    return () => { canceled = true }
+  }, [slice?.id, slice?.gcodePath])
+
+  useEffect(() => {
+    if (!playing || !preview) return
+    const timer = setInterval(() => {
+      setLayerIndex((current) => {
+        if (current >= preview.layers.length - 1) { setPlaying(false); return current }
+        return current + 1
+      })
+    }, 380)
+    return () => clearInterval(timer)
+  }, [playing, preview])
+
+  const validation = slice?.validation
+  const layer = preview?.layers[layerIndex]
+  const tone = validationTone(validation?.status ?? slice?.status)
+
+  async function validateAgain(): Promise<void> {
+    if (!slice) return
+    setValidating(true)
+    const result = await window.api.validateSlice(slice.id)
+    setValidating(false)
+    if (result.ok) notify('success', 'G-code проверен повторно.')
+    else notify('error', result.error ?? 'Не удалось проверить G-code.')
+  }
+
+  async function deleteCurrentSlice(id: string): Promise<void> {
+    const target = project.slices.find((item) => item.id === id)
+    if (!target) return
+    const message = `Удалить слайс ${formatDate(target.createdAt)}? G-code, статистика и связанные задания будут удалены; активную печать удалить нельзя.`
+    if (!window.confirm(message)) return
+    const result = await window.api.deleteSlice(id)
+    if (!result.ok || !result.data) {
+      notify('error', result.error ?? 'Не удалось удалить слайс.')
+      return
+    }
+    onProject(result.data)
+    setSelectedId(null)
+    notify('success', 'Слайс удалён.')
+  }
+
+  if (!slice) {
+    return (
+      <main className="page-view gcode-page">
+        <header className="page-header">
+          <div><h1>G-code</h1><p>Слои, траектории и реальная проверка подготовки</p></div>
+          <div className="page-actions"><button className="primary-button" onClick={onPrepare} disabled={busy}><Sparkles size={16} /> {busy ? 'Подготовка…' : 'Подготовить G-code'}</button></div>
+        </header>
+        <div className="empty-gcode">
+          <span className="empty-gcode-art"><FileCode2 size={40} /></span>
+          <h2>G-code ещё не создан</h2>
+          <p>Выполните слайсинг через AI-технолога или кнопку подготовки. Здесь появятся реальные слои, траектории, время и расход материала.</p>
+          <button className="primary-button" onClick={onPrepare} disabled={busy}><Sparkles size={16} /> Подготовить модель</button>
+        </div>
+      </main>
+    )
+  }
+
+  return (
+    <main className="page-view gcode-page">
+      <header className="page-header">
+        <div><h1>G-code</h1><p>Траектории из OrcaSlicer и проверка перед печатью</p></div>
+        <div className="page-actions">
+          <button className="secondary-button" onClick={() => void window.api.openGcode(slice.id)}><SquareArrowOutUpRight size={16} /> Открыть в OrcaSlicer</button>
+          <button className="primary-button" onClick={onPrepare} disabled={busy}><RefreshCw size={16} /> Переслайсить</button>
+        </div>
+      </header>
+
+      <div className="gcode-layout">
+        <aside className="slice-list-panel">
+          <div className="side-panel-head"><span>Слайсы проекта</span><span>{sorted.length}</span></div>
+          {sorted.map((item) => (
+            <div className="slice-item-wrap" key={item.id}>
+              <button className={`slice-item ${item.id === slice.id ? 'active' : ''}`} onClick={() => setSelectedId(item.id)}>
+                <span className={`slice-status-dot ${item.status}`} />
+                <span><strong>{formatDate(item.createdAt)}</strong><small>{item.stats ? `${formatDuration(item.stats.timeSeconds)} · ${formatGrams(item.stats.weightGrams)}` : item.status === 'failed' ? 'Ошибка' : 'Нет статистики'}</small></span>
+                {item.id === slice.id && <ChevronLeft size={14} className="slice-chevron" />}
+              </button>
+              <button className="slice-item-delete" onClick={() => void deleteCurrentSlice(item.id)} title="Удалить слайс" aria-label="Удалить слайс"><Trash2 size={12} /></button>
+            </div>
+          ))}
+          <div className="slice-list-note">Каждый запуск OrcaSlicer сохраняется отдельно.</div>
+        </aside>
+
+        <section className="gcode-center">
+          <div className="gcode-viewer-head">
+            <div>
+              <span className="eyebrow">Слой {layerIndex + 1} из {preview?.layers.length ?? '—'}</span>
+              <h2>Z = {formatNumber(layer?.z ?? 0, 2)} мм</h2>
+            </div>
+            <div className="layer-play">
+              <button className="icon-button" onClick={() => setPlaying((v) => !v)} title={playing ? 'Пауза' : 'Проиграть слои'}>{playing ? <Pause size={16} /> : <Play size={16} />}</button>
+              <button className="icon-button" onClick={() => setLayerIndex(0)} title="Первый слой"><ChevronLeft size={16} /></button>
+              <button className="icon-button" onClick={() => setLayerIndex(Math.max(0, (preview?.layers.length ?? 1) - 1))} title="Последний слой"><Layers3 size={16} /></button>
+            </div>
+          </div>
+          {loading ? <div className="gcode-loading"><LoaderCircle size={24} className="spin" /> Разбираю G-code…</div> : <GcodeViewer3D preview={preview} layerIndex={layerIndex} />}
+          <div className="layer-slider-wrap">
+            <input type="range" min={0} max={Math.max(0, (preview?.layers.length ?? 1) - 1)} value={layerIndex} onChange={(e) => { setPlaying(false); setLayerIndex(Number(e.target.value)) }} />
+            <div className="layer-slider-labels"><span>слой 1</span><span>{preview?.segmentCount ? `${preview.segmentCount.toLocaleString('ru-RU')} сегментов` : '—'}</span><span>слой {preview?.layers.length ?? 0}</span></div>
+          </div>
+          {preview?.parserLimitations.length ? <div className="parser-note"><AlertCircle size={14} /> {preview.parserLimitations.join(' ')}</div> : null}
+          <div className="feature-legend">
+            {preview && Object.entries(preview.featureTotals).map(([name, item]) => (
+              <span key={name}><i style={{ background: item.color }} /> {featureLabel(name)} <small>{item.segments.toLocaleString('ru-RU')}</small></span>
+            ))}
+          </div>
+        </section>
+
+        <aside className="gcode-stats-panel">
+          <div className={`validation-hero ${tone}`}>
+            {tone === 'good' ? <CheckCircle2 size={23} /> : tone === 'bad' ? <AlertCircle size={23} /> : <ShieldCheck size={23} />}
+            <div><span>Проверка G-code</span><strong>{validation ? (validation.status === 'valid' ? 'Ошибок не найдено' : validation.status === 'warning' ? 'Есть предупреждения' : 'Есть ошибки') : 'Не выполнялась'}</strong></div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card-title">Прогноз OrcaSlicer</span>
+            <div className="big-stat"><Clock3 size={19} /><div><strong>{formatDuration(slice.stats?.timeSeconds)}</strong><span>время печати</span></div></div>
+            <div className="stat-pair"><div><Scale size={15} /><strong>{formatGrams(slice.stats?.weightGrams)}</strong><span>материал</span></div><div><Layers3 size={15} /><strong>{slice.stats?.layerCount ?? '—'}</strong><span>слоёв</span></div></div>
+            <span className="data-source">расчёт OrcaSlicer по G-code</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card-title">Параметры</span>
+            <div className="param-row"><span>Слой</span><strong>{slice.settings.layerHeight.toFixed(2)} мм</strong></div>
+            <div className="param-row"><span>Заполнение</span><strong>{slice.settings.infillPercent}%</strong></div>
+            <div className="param-row"><span>Стенки</span><strong>{slice.settings.walls}</strong></div>
+            <div className="param-row"><span>Поддержки</span><strong>{slice.settings.supports === 'off' ? 'выкл.' : slice.settings.supports === 'tree' ? 'tree' : 'обычные'}</strong></div>
+            <div className="param-row"><span>Скорость</span><strong>{slice.settings.speedMmS} мм/с</strong></div>
+          </div>
+          {slice.settingsVerification && slice.settingsVerification.length > 0 && (
+            <div className={`stat-card settings-verification ${slice.settingsVerification.some((item) => !item.applied) ? 'warning' : 'confirmed'}`}>
+              <span className="stat-card-title">Применение в Orca</span>
+              <div className="settings-verification-line">
+                {slice.settingsVerification.some((item) => !item.applied) ? <AlertCircle size={14} /> : <CheckCircle2 size={14} />}
+                <strong>{slice.settingsVerification.filter((item) => item.applied).length} из {slice.settingsVerification.length} параметров подтверждены</strong>
+              </div>
+              {slice.settingsVerification.filter((item) => !item.applied).slice(0, 4).map((item) => (
+                <div className="settings-verification-row" key={item.key}>
+                  <span>{item.key}</span><small>ожидалось {String(item.requested)}, получено {String(item.actual)}</small>
+                </div>
+              ))}
+            </div>
+          )}
+          {validation?.issues.length ? (
+            <div className="stat-card issues-card">
+              <span className="stat-card-title">Замечания</span>
+              {validation.issues.map((issue) => (
+                <div className={`gcode-issue ${issue.severity}`} key={issue.code}><strong>{issue.title}</strong><span>{issue.description}</span></div>
+              ))}
+            </div>
+          ) : null}
+          <button className="secondary-button wide" onClick={validateAgain} disabled={validating}>{validating ? <LoaderCircle size={16} className="spin" /> : <ShieldCheck size={16} />} Проверить заново</button>
+        </aside>
+      </div>
+    </main>
+  )
+}

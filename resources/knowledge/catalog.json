@@ -1,0 +1,2201 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-28",
+  "procedures": [
+    {
+      "id": "a1-belt-tension",
+      "title": "Натяжение ремней Bambu Lab A1",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная процедура Bambu Lab для ремней X, Y и Z. Выполняется при уводе размеров, овальных окружностях, ошибках вибрационной калибровки или по указанию HMS. Не перетягивайте ремни.",
+      "source": {
+        "title": "A1 Belt Tensioning",
+        "url": "https://wiki.bambulab.com/en/a1/maintenance/belt_tension",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Перед работой выключите принтер и отсоедините кабель питания.",
+        "Дайте соплу и столу остыть; не касайтесь горячих узлов.",
+        "Ослабляйте винты только на один оборот и не выкручивайте их полностью: можно разобрать натяжитель.",
+        "Не перетягивайте ремень: чрезмерное натяжение вредит подшипникам и не улучшает печать."
+      ],
+      "tools": [
+        "Шестигранный ключ H2.0"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "prepare",
+          "title": "Подготовка",
+          "body": "Выключите принтер и отсоедините питание. Поднимите X-ось примерно на середину хода Z, чтобы при перемещении инструмента не поцарапать стол.",
+          "check": "Принтер выключен, кабель питания отсоединён, сопло холодное.",
+          "images": [
+            {
+              "path": "a1-belt/belt.jpg",
+              "caption": "Расположение ремней A1 по официальной иллюстрации Bambu Lab.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/belt_tension"
+            }
+          ]
+        },
+        {
+          "id": "x-belt",
+          "title": "Ремень X",
+          "body": "Ослабьте натяжной винт на обратной стороне инструментальной головки ключом H2.0 на один оборот. Вручную переместите головку по X-оси три раза, затем затяните винт обратно. Не выкручивайте винт полностью.",
+          "check": "Головка перемещается плавно, винт затянут, ремень не провисает.",
+          "safety": [
+            "Не тяните головку через усилие и не ударяйте ею по концам оси."
+          ],
+          "images": [
+            {
+              "path": "a1-belt/x_screw.jpg",
+              "caption": "Положение натяжного винта X-ремня.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/belt_tension"
+            },
+            {
+              "path": "a1-belt/raise_x.jpg",
+              "caption": "Поднятие X-оси перед обслуживанием.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/belt_tension"
+            }
+          ]
+        },
+        {
+          "id": "y-belt",
+          "title": "Ремень Y",
+          "body": "Передвиньте стол назад, снимите защитный колпачок и ослабьте два натяжных винта ключом H2.0 на один оборот. Вручную переместите стол по Y три раза и затяните винты. Не выкручивайте винты полностью: натяжитель может разобраться.",
+          "check": "Стол ходит без люфта и рывков, крышка установлена на место.",
+          "safety": [
+            "Не вынимайте натяжитель Y и не тяните стол за пределы хода."
+          ],
+          "images": [
+            {
+              "path": "a1-belt/y_tensioner.jpg",
+              "caption": "Расположение натяжителя Y-ремня.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/belt_tension"
+            },
+            {
+              "path": "a1-belt/y_cover.jpg",
+              "caption": "Защитная крышка натяжителя Y.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/belt_tension"
+            }
+          ]
+        },
+        {
+          "id": "z-belt",
+          "title": "Ремень Z",
+          "body": "Передвиньте стол вперёд, чтобы открыть доступ к натяжителю Z у правой стойки. Ослабьте два винта на один оборот. В меню управления выполните Homing, затем один раз переместите X-ось вверх и вниз по Z, не допуская удара сопла о стол. Затяните винты.",
+          "check": "Ось Z двигается ровно, винты затянуты, стол не задет.",
+          "safety": [
+            "Следите за зазором между соплом и столом при движении Z."
+          ],
+          "images": [
+            {
+              "path": "a1-belt/z_tension.jpg",
+              "caption": "Положение натяжения Z-ремня.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/belt_tension"
+            }
+          ]
+        },
+        {
+          "id": "calibration",
+          "title": "Калибровка после натяжения",
+          "body": "Включите принтер, откройте меню калибровки и выполните Vibration Compensation. После изменения натяжения ремней эта калибровка обязательна для корректной компенсации вибраций.",
+          "check": "Калибровка завершена без ошибок; пробная печать не показывает смещения слоёв.",
+          "images": [
+            {
+              "path": "a1-belt/calibrate.jpg",
+              "caption": "Официальная иллюстрация калибровки после натяжения ремней.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/belt_tension"
+            }
+          ]
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1-y-lubrication",
+      "title": "Смазка Y-направляющей Bambu Lab A1",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная процедура очистки и смазки Y-направляющей A1. Устраняет сухость, скрип и повышенное сопротивление стола. Используйте масло, а не густую смазку, если производитель не указал иное.",
+      "source": {
+        "title": "Guide on how to lubricate the A1 Y-axis guide rail",
+        "url": "https://wiki.bambulab.com/en/a1/maintenance/lubricate-y-axis",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Перед доступом к механике выключите принтер и отсоедините питание.",
+        "Не наносите масло на горячие поверхности и не допускайте попадания на ремни.",
+        "Работайте в перчатках; масло не должно попадать на кожу и глаза."
+      ],
+      "tools": [
+        "Безворсовая салфетка",
+        "Масло для направляющих",
+        "Перчатки"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "open",
+          "title": "Откройте доступ",
+          "body": "Передвиньте стол вперёд к экрану и снимите крышку Y-направляющей, как показано в официальной инструкции.",
+          "check": "Крышка снята, направляющая доступна, принтер выключен.",
+          "images": [
+            {
+              "path": "a1-y/cover.png",
+              "caption": "Снятие крышки Y-направляющей A1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/lubricate-y-axis"
+            }
+          ]
+        },
+        {
+          "id": "wipe",
+          "title": "Очистите направляющую",
+          "body": "Безворсовой салфеткой уберите остатки старой смазки, пыль и загрязнения со стального вала и вокруг него. Не используйте абразивные материалы.",
+          "check": "На валу нет комков старой смазки и пыли.",
+          "images": [
+            {
+              "path": "a1-y/wipe.png",
+              "caption": "Очистка Y-направляющей перед смазкой.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/lubricate-y-axis"
+            }
+          ]
+        },
+        {
+          "id": "apply",
+          "title": "Нанесите масло",
+          "body": "Нанесите небольшое количество масла вдоль верхней кромки стального вала и распределите его по изогнутой поверхности. Не заливайте направляющую: излишки собирают пыль.",
+          "check": "Масло распределено тонким слоем, излишков нет.",
+          "images": [
+            {
+              "path": "a1-y/apply.png",
+              "caption": "Нанесение масла на Y-направляющую.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/lubricate-y-axis"
+            }
+          ]
+        },
+        {
+          "id": "distribute",
+          "title": "Распределите движение",
+          "body": "Переместите стол назад и вперёд несколько раз, чтобы масло покрыло рабочую поверхность. Верните стол в переднее положение и установите крышку.",
+          "check": "Стол движется плавно и тише; крышка закреплена.",
+          "images": [
+            {
+              "path": "a1-y/move.png",
+              "caption": "Перемещение стола для распределения масла.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/lubricate-y-axis"
+            }
+          ]
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1mini-rails",
+      "title": "Очистка и смазка направляющих Bambu Lab A1 mini",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная ежемесячная процедура для X, Y и Z-направляющих A1 mini. Используйте масло для направляющих, а не густую смазку. После смазки подвижные узлы нужно переместить.",
+      "source": {
+        "title": "A1 mini Maintenance Guidelines — Guide rail system",
+        "url": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Перед обслуживанием выключите принтер и отсоедините питание.",
+        "Не наносите смазку на ремни и шкивы.",
+        "После смазки Z-направляющей перемещайте ось только после Homing и под контролем."
+      ],
+      "tools": [
+        "Безворсовая салфетка",
+        "Пинцет",
+        "Масло для направляющих",
+        "Перчатки"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "x",
+          "title": "X-направляющая",
+          "body": "Пинцетом удалите волокнистые загрязнения, салфеткой сотрите пыль и пятна. Нанесите масло на рельс и переместите инструментальную головку назад и вперёд, чтобы смазка распределилась.",
+          "check": "На рельсе нет комков, головка ходит плавно.",
+          "images": [
+            {
+              "path": "a1mini-rails/clean.jpg",
+              "caption": "Очистка направляющей A1 mini.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            },
+            {
+              "path": "a1mini-rails/x-lube.jpg",
+              "caption": "Смазка X-направляющей.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "y",
+          "title": "Y-направляющие",
+          "body": "Очистите обе Y-направляющие, нанесите масло и переместите стол назад и вперёд. Убедитесь, что масло распределено по всей длине.",
+          "check": "Стол движется без скрипа и рывков.",
+          "images": [
+            {
+              "path": "a1mini-rails/y-lube.jpg",
+              "caption": "Смазка Y-направляющих.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "z",
+          "title": "Z-направляющая",
+          "body": "Очистите Z-рельс и масляное отверстие в центре слайдера. Нанесите масло, включите принтер и выполните Homing, затем переместите Z-ось вверх и вниз для распределения смазки.",
+          "check": "Ось Z двигается плавно, посторонних звуков нет.",
+          "safety": [
+            "Не перемещайте Z вручную до Homing и не допускайте удара о стол."
+          ],
+          "images": [
+            {
+              "path": "a1mini-rails/z-lube.jpg",
+              "caption": "Смазка Z-направляющей.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1mini-belts",
+      "title": "Проверка и натяжение ремней Bambu Lab A1 mini",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "category": "maintenance",
+      "summary": "A1 mini контролирует натяжение ремней через вибрационную калибровку; при ослаблении выдаёт HMS. Официальная процедура использует автоматический натяжитель и ключ H2.",
+      "source": {
+        "title": "A1 mini Maintenance Guidelines — X Y timing belts",
+        "url": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание перед снятием крышки.",
+        "Не перетягивайте ремень и не выкручивайте винты полностью.",
+        "После регулировки выполните калибровку вибраций."
+      ],
+      "tools": [
+        "Шестигранный ключ H2"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "x",
+          "title": "Ремень X",
+          "body": "Ослабьте натяжной винт позади инструментальной головки, переместите головку вдоль X-рельса и снова затяните винт. Используйте ключ H2.",
+          "check": "Головка ходит свободно, ремень не провисает.",
+          "images": [
+            {
+              "path": "a1mini-belts/x-belt.png",
+              "caption": "Натяжитель X-ремня A1 mini.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "y",
+          "title": "Ремень Y",
+          "body": "Снимите заднюю крышку Y-оси, ослабьте натяжной винт, толкните натяжной блок вдоль Y два-три раза, чтобы он не заедал, затем затяните винт.",
+          "check": "Натяжной блок двигается, винт затянут, крышка установлена.",
+          "images": [
+            {
+              "path": "a1mini-belts/y-belt1.png",
+              "caption": "Задняя крышка и натяжитель Y.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            },
+            {
+              "path": "a1mini-belts/y-belt2.png",
+              "caption": "Натяжной винт Y-ремня.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            },
+            {
+              "path": "a1mini-belts/tensioner.jpg",
+              "caption": "Перемещение натяжного блока.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "calibrate",
+          "title": "Калибровка",
+          "body": "Включите принтер и выполните вибрационную калибровку. Если HMS повторно сообщает о ремне, проверьте износ и обратитесь к официальной странице замены ремня.",
+          "check": "Калибровка проходит без ошибки натяжения.",
+          "videoUrl": "https://public-cdn.bblmw.com/wiki/A1-mini/x_guide_rail_lubrication.mp4",
+          "videoSourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1mini-hotend",
+      "title": "Снятие, очистка и установка хотэнда A1 / A1 mini",
+      "printerModels": [
+        "bambu-a1",
+        "bambu-a1-mini"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная процедура для быстросъёмного хотэнда A1 series. Устраняет остатки пластика между соплом и нагревательным узлом. Включает опасный нагрев до 220 °C — при неуверенности обратитесь в сервис.",
+      "source": {
+        "title": "Nozzle stuck – hotend residue adhesion",
+        "url": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Перед работой выключите принтер и отсоедините питание; не работайте под напряжением.",
+        "Сопло и нагревательный узел могут быть горячими. Используйте термостойкие перчатки.",
+        "Официальная процедура допускает нагрев до 220 °C для снятия застывшего сопла. Это опасная операция: не выполняйте её без термозащиты и уверенности.",
+        "После установки обязательно верните силиконовую накладку, иначе возможны ошибки температуры."
+      ],
+      "tools": [
+        "Термостойкие перчатки",
+        "Пинцет",
+        "Бумажные полотенца"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "remove",
+          "title": "Снимите хотэнд",
+          "body": "Нажмите рычаг отрезчика, чтобы отрезать остаток филамента. Если сопло не снимается холодным, официальная инструкция допускает нагрев до 220 °C. После достижения температуры пинцетом откройте фиксирующую защёлку нагревательного узла и извлеките сопло.",
+          "check": "Питание отключено или работа выполняется строго по официальной процедуре с термозащитой.",
+          "safety": [
+            "Не касайтесь горячего сопла и нагревателя без перчаток."
+          ],
+          "images": [
+            {
+              "path": "a1mini-hotend/press-cutter.jpg",
+              "caption": "Отрезание филамента перед снятием хотэнда.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly"
+            },
+            {
+              "path": "a1mini-hotend/open-latch.jpg",
+              "caption": "Открытие фиксирующей защёлки.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly"
+            },
+            {
+              "path": "a1mini-hotend/remove.jpg",
+              "caption": "Извлечение сопла.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly"
+            }
+          ]
+        },
+        {
+          "id": "clean",
+          "title": "Очистите сопло и нагревательный узел",
+          "body": "В перчатках плотно протрите поверхность сопла бумажным полотенцем. Затем очистите основание нагревательного узла от видимых остатков. Не применяйте металлический скребок к соплу.",
+          "check": "На сопле и основании нет видимых комков пластика.",
+          "safety": [
+            "Горячие поверхности. Не вдыхайте пары и не используйте влажную салфетку на горячем узле."
+          ],
+          "images": [
+            {
+              "path": "a1mini-hotend/clean-nozzle.webp",
+              "caption": "Очистка сопла.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly"
+            },
+            {
+              "path": "a1mini-hotend/clean-heater.jpg",
+              "caption": "Очистка основания нагревательного узла.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly"
+            }
+          ]
+        },
+        {
+          "id": "install",
+          "title": "Установите хотэнд",
+          "body": "Дождитесь полного остывания сопла и нагревательного узла. Вставьте хотэнд в нагревательный узел, закройте защёлку и установите силиконовую накладку.",
+          "check": "Защёлка закрыта, накладка установлена, сопло не шатается.",
+          "images": [
+            {
+              "path": "a1mini-hotend/install.jpg",
+              "caption": "Установка хотэнда.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly"
+            },
+            {
+              "path": "a1mini-hotend/latch.jpg",
+              "caption": "Закрытие защёлки.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly"
+            },
+            {
+              "path": "a1mini-hotend/sock.jpg",
+              "caption": "Установка силиконовой накладки.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly"
+            }
+          ]
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1mini-fans",
+      "title": "Очистка вентиляторов Bambu Lab A1 mini",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная еженедельная проверка вентиляторов обдува, хотэнда и материнской платы. Пыль и обрывки пластика снижают охлаждение и вызывают дефекты.",
+      "source": {
+        "title": "A1 mini Maintenance Guidelines — Fans",
+        "url": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Перед очисткой выключите принтер и отсоедините питание.",
+        "Не вращайте крыльчатку струёй воздуха на высокой скорости и не допускайте её раскрутки.",
+        "Не повредите лопасти и проводку вентилятора."
+      ],
+      "tools": [
+        "Безворсовая салфетка",
+        "Пинцет",
+        "Сжатый воздух"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "cooling",
+          "title": "Вентиляторы обдува и хотэнда",
+          "body": "Проверьте воздуховоды и лопасти на пыль и обрывки пластика. Удалите загрязнения пинцетом или салфеткой. Для вентилятора хотэнда при необходимости снимите хотэнд по официальной процедуре.",
+          "check": "Лопасти чистые, воздуховод не забит.",
+          "images": [
+            {
+              "path": "a1mini-fans/fan1.png",
+              "caption": "Вентилятор A1 mini.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            },
+            {
+              "path": "a1mini-fans/fan2.png",
+              "caption": "Расположение вентилятора.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "mainboard",
+          "title": "Вентилятор материнской платы",
+          "body": "При ошибке HMS или заметном запылении продуйте вентилятор сжатым воздухом либо снимите нижнюю панель и аккуратно очистите его. Не направляйте воздух в разъёмы электроники.",
+          "check": "Вентилятор вращается свободно, пыли нет.",
+          "safety": [
+            "Не касайтесь платы и разъёмов металлическими инструментами."
+          ],
+          "videoUrl": "https://public-cdn.bblmw.com/wiki/A1-mini/fans_clean.mp4",
+          "videoSourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+          "images": [
+            {
+              "path": "a1mini-fans/fan3.png",
+              "caption": "Вентилятор материнской платы.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1mini-extruder",
+      "title": "Очистка экструдера Bambu Lab A1 mini",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная процедура очистки экструдера при недоподаче или засорении. Для обычных PLA/PETG рекомендуется проверять шестерни каждые 5 катушек, для CF-материалов — каждые 2.",
+      "source": {
+        "title": "A1 mini Maintenance Guidelines — Extruder",
+        "url": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Не тяните за кабель датчика и не выкручивайте крепёж с усилием.",
+        "Не сжимайте пинцетом шестерни и не повредите зубья."
+      ],
+      "tools": [
+        "Пинцет",
+        "Шестигранный ключ",
+        "Сжатый воздух"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "clean",
+          "title": "Очистите тракт подачи",
+          "body": "Снимите прижимной блок филамента, ослабьте рычаг отрезчика, пинцетом удалите волокнистые остатки внутри. Продуйте полость сжатым воздухом. При необходимости извлеките узел филамент-хаба и очистите его.",
+          "check": "В тракте нет обрывков, рычаг и прижимной блок встают на место.",
+          "images": [
+            {
+              "path": "a1mini-extruder/extruder1.png",
+              "caption": "Экструдер A1 mini.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            },
+            {
+              "path": "a1mini-extruder/extruder2.png",
+              "caption": "Доступ к тракту подачи.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "gears",
+          "title": "Проверьте шестерни",
+          "body": "При сохраняющейся недоподаче снимите переднюю крышку экструдера и осмотрите шестерни. Удалите пыль и остатки пластика. При явном износе зубьев замените узел.",
+          "check": "Зубья чистые, нет сколов и сильного износа.",
+          "videoUrl": "https://public-cdn.bblmw.com/wiki/A1-mini/extruder_clean.mp4",
+          "videoSourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+          "images": [
+            {
+              "path": "a1mini-extruder/gears.png",
+              "caption": "Шестерни экструдера.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "x1-carbon-rods",
+      "title": "Очистка карбоновых направляющих X-оси Bambu Lab X1",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная ежемесячная очистка карбоновых стержней X-оси X1. Не смазывайте карбон: смазка вызывает сопротивление и собирает пыль.",
+      "source": {
+        "title": "Bambu Lab X1 Maintenance Recommendation — X-axis Carbon Rods",
+        "url": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Не используйте смазку на карбоновых стержнях.",
+        "Не прилагайте боковую нагрузку к карбоновым стержням."
+      ],
+      "tools": [
+        "Изопропиловый спирт",
+        "Безворсовая салфетка"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "clean",
+          "title": "Очистите стержни",
+          "body": "Нанесите немного изопропилового спирта на безворсовую салфетку и аккуратно протрите карбоновые стержни, удаляя пыль и налёт. Не лейте спирт непосредственно на принтер.",
+          "check": "Стержни чистые, на них нет масла и комков пыли.",
+          "images": [
+            {
+              "path": "x1/carbon-rods.jpeg",
+              "caption": "Карбоновые направляющие X-оси X1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "move",
+          "title": "Проверьте ход",
+          "body": "Переместите инструментальную головку по X вручную (при выключенном принтере) и убедитесь, что нет рывков и постороннего сопротивления.",
+          "check": "Головка двигается плавно, без скрипа и заеданий.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "x1-lead-screws",
+      "title": "Смазка винтов Z-оси Bambu Lab X1",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная процедура смазки трёх винтов Z-оси X1 каждые три месяца. Смазка уменьшает шум и износ, обеспечивает плавный ход стола.",
+      "source": {
+        "title": "Bambu Lab X1 Maintenance Recommendation — Z-axis Lead Screws",
+        "url": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Не наносите смазку на электронику и ремни.",
+        "Не перемещайте стол вручную до Homing, если это не предусмотрено инструкцией."
+      ],
+      "tools": [
+        "Смазка для винтов",
+        "Безворсовая салфетка",
+        "Перчатки"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "clean",
+          "title": "Очистите винты",
+          "body": "Удалите пыль и частицы пластика с трёх винтов Z-оси салфеткой. Не используйте абразивы.",
+          "check": "Винты чистые, без комков старой смазки.",
+          "images": []
+        },
+        {
+          "id": "grease",
+          "title": "Нанесите смазку",
+          "body": "Нанесите тонкий слой смазки на винты. Опустите стол, нанесите ещё тонкий слой и выполните Homing. Повторите движение несколько раз, затем удалите излишки у гаек.",
+          "check": "Винты покрыты тонким слоем, стол двигается плавно и тише.",
+          "images": [
+            {
+              "path": "x1/lead-screw.jpeg",
+              "caption": "Винт Z-оси X1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance"
+            }
+          ]
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "x1-linear-rods",
+      "title": "Очистка линейных направляющих Bambu Lab X1",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная ежемесячная очистка линейных стержней Y/Z и антикоррозийная обработка раз в три месяца. Подшипники LU8 не требуют частой смазки.",
+      "source": {
+        "title": "Bambu Lab X1 Maintenance Recommendation — Y/Z linear rods",
+        "url": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Не снимайте заднюю панель без необходимости.",
+        "Не допускайте попадания спирта на электронику."
+      ],
+      "tools": [
+        "Изопропиловый спирт",
+        "Безворсовая салфетка",
+        "Антикоррозийное масло"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "clean",
+          "title": "Очистите стержни",
+          "body": "Смочите салфетку изопропиловым спиртом и протрите линейные стержни Y/Z, удаляя пыль и налёт.",
+          "check": "Стержни чистые, подшипники перемещаются плавно.",
+          "images": [
+            {
+              "path": "x1/linear-rods.jpg",
+              "caption": "Линейные направляющие X1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "rust",
+          "title": "Антикоррозийная обработка",
+          "body": "Раз в три месяца нанесите небольшое количество антикоррозийного масла на салфетку и протрите стержни. Не наносите масло на карбоновые стержни.",
+          "check": "На стержнях тонкий защитный слой, нет капель.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "x1-belt-tension",
+      "title": "Натяжение ремней Bambu Lab X1 / P1",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная полуавтоматическая процедура натяжения ремней X1. Выполняется при изменении резонансной частоты, уводе размеров или овальности окружностей.",
+      "source": {
+        "title": "X1/P1 Series Belt tensioning procedure",
+        "url": "https://wiki.bambulab.com/en/x1/maintenance/belt-tension",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Обязательно выключите принтер перед работой.",
+        "Не выкручивайте четыре винта натяжителя полностью.",
+        "Не перетягивайте винты: это повреждает механику и не улучшает печать."
+      ],
+      "tools": [
+        "Шестигранный ключ"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "tension",
+          "title": "Ослабьте и затяните натяжитель",
+          "body": "Выключите принтер. Ослабьте четыре винта натяжителя, но не вынимайте их. Плавно переместите инструментальную головку несколько раз назад и вперёд, затем в заднее положение. Затяните четыре винта без чрезмерного усилия.",
+          "check": "Винты затянуты, головка двигается свободно, ремень не провисает.",
+          "images": [
+            {
+              "path": "x1/belt.jpg",
+              "caption": "Натяжитель ремня X1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/belt-tension"
+            }
+          ]
+        },
+        {
+          "id": "calibrate",
+          "title": "Калибровка",
+          "body": "После натяжения выполните калибровку вибраций на экране X1 или через Bambu Studio, чтобы компенсация соответствовала новому натяжению.",
+          "check": "Калибровка завершена без ошибок.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "x1-extruder",
+      "title": "Очистка экструдера Bambu Lab X1",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная еженедельная проверка экструдера X1. Пыль на жёлтой шестерне и внутри узла приводит к недоподаче. Используйте сжатый воздух.",
+      "source": {
+        "title": "Bambu Lab X1 Maintenance Recommendation — Extruder Assembly",
+        "url": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Не направляйте сжатый воздух в лицо и не раскручивайте вентиляторы.",
+        "Не повредите проводку датчиков при снятии крышки."
+      ],
+      "tools": [
+        "Сжатый воздух",
+        "Пинцет",
+        "Безворсовая салфетка"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "inspect",
+          "title": "Осмотрите шестерни",
+          "body": "Снимите крышку экструдера и осмотрите жёлтую шестерню. Если видна пыль или мелкие частицы пластика, продуйте узел сжатым воздухом. При необходимости снимите хотэнд и продуйте снизу.",
+          "check": "Шестерня чистая, зубья не имеют явного износа.",
+          "images": [
+            {
+              "path": "x1/extruder-dust.jpeg",
+              "caption": "Пыль на шестернях экструдера X1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "check",
+          "title": "Проверьте подачу",
+          "body": "После очистки загрузите филамент и проверьте экструзию. Если недоподача сохраняется, проверьте сопло и при необходимости замените шестерни.",
+          "check": "Экструзия ровная, без проскальзывания.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "orca-flow-calibration",
+      "title": "Калибровка Flow Rate в OrcaSlicer",
+      "printerModels": [],
+      "category": "calibration",
+      "summary": "Проверка фактического расхода материала и корректировка flow ratio. Выполняется после проверки первого слоя, сухости филамента и состояния экструдера.",
+      "source": {
+        "title": "OrcaSlicer Calibration",
+        "url": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration",
+        "publisher": "OrcaSlicer Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Калибровочная печать — физическая работа принтера. Запускайте её только после подтверждения и проверки стола.",
+        "Не меняйте flow ratio на основании одного измерения без повторной проверки."
+      ],
+      "tools": [
+        "Калибровочная модель Orca",
+        "Штангенциркуль/микроскоп по инструкции",
+        "Сухой филамент"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "prepare",
+          "title": "Подготовка",
+          "body": "Убедитесь, что филамент сухой, сопло не изношено, первый слой стабилен. В OrcaSlicer выберите Calibration → Flow Rate и профиль выбранного принтера.",
+          "check": "Материал и профиль совпадают, стол чистый.",
+          "images": []
+        },
+        {
+          "id": "test",
+          "title": "Печать и измерение",
+          "body": "Напечатайте тест по инструкции Orca. Измерьте стенки в указанных местах и введите полученные значения в калькулятор Orca. Не подгоняйте результат под ожидаемое число.",
+          "check": "Измерения записаны, есть исходные значения и расчёт.",
+          "images": []
+        },
+        {
+          "id": "save",
+          "title": "Сохранение",
+          "body": "Сохраните подтверждённый flow ratio в профиле материала. Выполните контрольную печать и сравните результат с исходной.",
+          "check": "Значение сохранено в профиле, контрольная печать не имеет прежнего дефекта.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "orca-pressure-advance",
+      "title": "Калибровка Pressure Advance в OrcaSlicer",
+      "printerModels": [],
+      "category": "calibration",
+      "summary": "Подбор Pressure Advance для компенсации запаздывания экструзии. Требует стабильной подачи и сухого материала; результат проверяется печатью углов и линий.",
+      "source": {
+        "title": "OrcaSlicer Pressure Advance",
+        "url": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Pressure-Advance",
+        "publisher": "OrcaSlicer Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Физическая калибровочная печать выполняется только с подтверждением пользователя.",
+        "Не меняйте PA при нестабильной подаче — сначала устраните засор или износ сопла."
+      ],
+      "tools": [
+        "Калибровочная модель Orca",
+        "Сухой филамент"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "prepare",
+          "title": "Проверьте базу",
+          "body": "Убедитесь, что flow rate, ретракты и подача стабильны. Выберите тест PA в OrcaSlicer для своего материала и принтера.",
+          "check": "Нет недоподачи, сопло чистое.",
+          "images": []
+        },
+        {
+          "id": "test",
+          "title": "Напечатайте тест",
+          "body": "Напечатайте тест и оцените углы/линии по официальной шкале Orca. Выберите значение, при котором нет утолщений и провалов на переходах.",
+          "check": "Выбранное значение подтверждено визуально.",
+          "images": []
+        },
+        {
+          "id": "save",
+          "title": "Сохраните и проверьте",
+          "body": "Внесите PA в профиль материала и выполните контрольную печать. Если дефект вернулся, повторите тест, а не подбирайте значение наугад.",
+          "check": "Значение сохранено и проверено контрольной печатью.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "orca-temperature-tower",
+      "title": "Температурная башня OrcaSlicer",
+      "printerModels": [],
+      "category": "calibration",
+      "summary": "Определение лучшей температуры сопла для конкретной катушки. Учитывайте прочность, поверхность, стринг и мосты; не выбирайте только по минимальному stringing.",
+      "source": {
+        "title": "OrcaSlicer Calibration — Temperature",
+        "url": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration",
+        "publisher": "OrcaSlicer Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Не превышайте температурный диапазон производителя материала.",
+        "Физическая печать — только после подтверждения."
+      ],
+      "tools": [
+        "Температурная башня Orca"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "range",
+          "title": "Выберите диапазон",
+          "body": "Возьмите рекомендованный диапазон производителя катушки. Не используйте усреднённые значения, если есть TDS. Настройте башню в Orca.",
+          "check": "Диапазон соответствует TDS/профилю материала.",
+          "images": []
+        },
+        {
+          "id": "evaluate",
+          "title": "Оцените результат",
+          "body": "Сравните слои по прочности, расслоению, поверхности, стринг и мостам. Выберите компромисс, а не только самый чистый верх.",
+          "check": "Выбор обоснован несколькими критериями.",
+          "images": []
+        },
+        {
+          "id": "save",
+          "title": "Сохраните температуру",
+          "body": "Внесите подтверждённую температуру в профиль материала и проверьте контрольной печатью.",
+          "check": "Температура сохранена и проверена.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1mini-lead-screw",
+      "title": "Смазка винта Z-оси Bambu Lab A1 mini",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная процедура смазки единственного винта Z-оси A1 mini каждые три месяца. Уменьшает шум и износ привода.",
+      "source": {
+        "title": "A1 mini Maintenance Guidelines — Lead screw",
+        "url": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Не наносите смазку на электронику и ремни.",
+        "После смазки перемещайте Z только после Homing и под контролем."
+      ],
+      "tools": [
+        "Смазка или масло для винтов",
+        "Безворсовая салфетка",
+        "Перчатки"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "clean",
+          "title": "Очистите винт",
+          "body": "Удалите пыль и остатки пластика с рабочей части винта Z-оси салфеткой.",
+          "check": "Винт чистый, без комков старой смазки.",
+          "images": [
+            {
+              "path": "a1mini-lead-screw/z_screw.png",
+              "caption": "Винт Z-оси A1 mini.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "grease",
+          "title": "Нанесите смазку",
+          "body": "Нанесите смазку на рабочую зону винта и нижний подшипник. Включите принтер и переместите X-ось вверх и вниз по Z, чтобы смазка распределилась по всей рабочей длине. При необходимости наклоните принтер и нанесите масло на винт.",
+          "check": "Винт покрыт тонким слоем, ось Z двигается плавно и тише.",
+          "images": [
+            {
+              "path": "a1mini-lead-screw/z_screw.png",
+              "caption": "Зона смазки винта Z.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+            }
+          ],
+          "videoUrl": "https://public-cdn.bblmw.com/wiki/A1-mini/lead_screw_maintenance.mp4",
+          "videoSourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance"
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "orca-max-volumetric",
+      "title": "Калибровка максимального объёмного потока OrcaSlicer",
+      "printerModels": [],
+      "category": "calibration",
+      "summary": "Определение предела объёмного потока для конкретного материала и сопла. Выполняется после flow/PA и проверки подачи; не подменяйте предел TDS материала.",
+      "source": {
+        "title": "OrcaSlicer Calibration",
+        "url": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration",
+        "publisher": "OrcaSlicer Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Не превышайте температурный диапазон и допустимый поток материала.",
+        "Физическая печать выполняется только пользователем после подтверждения."
+      ],
+      "tools": [
+        "Калибровочная модель Orca",
+        "Сухой филамент"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "prepare",
+          "title": "Подготовка",
+          "body": "Проверьте сухость материала, отсутствие засора и стабильную подачу. Выполните Flow Ratio и Pressure Advance, если они не подтверждены.",
+          "check": "Подача стабильна, flow/PA подтверждены.",
+          "images": []
+        },
+        {
+          "id": "test",
+          "title": "Проверка потока",
+          "body": "Напечатайте тест с повышением объёмного потока по инструкции Orca. Найдите момент, когда появляются пропуски, недоподача или ухудшение поверхности.",
+          "check": "Найден реальный предел, а не ожидаемое число.",
+          "images": []
+        },
+        {
+          "id": "save",
+          "title": "Сохранение",
+          "body": "Установите подтверждённый предел в профиль материала. Не ставьте значение выше TDS производителя. Выполните контрольную печать.",
+          "check": "Значение сохранено и проверено контрольной печатью.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1mini-ptfe",
+      "title": "Замена PTFE-трубки A1 / A1 mini",
+      "printerModels": [
+        "bambu-a1",
+        "bambu-a1-mini"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная процедура снятия и установки PTFE-трубки A1 series. Выполняется при повреждении трубки, плохой подаче или невозможности закрепить её в разъёме.",
+      "source": {
+        "title": "PTFE tube replacement for A1 series",
+        "url": "https://wiki.bambulab.com/en/a1-mini/maintenance/ptfe-tube",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Не тяните трубку силой: сначала нажмите на разъём.",
+        "Не допускайте попадания обрезков PTFE внутрь филамент-хаба."
+      ],
+      "tools": [
+        "Пинцет",
+        "Запасная PTFE-трубка",
+        "Напечатанный PTFE-инструмент (по желанию)"
+      ],
+      "parts": [
+        "PTFE-трубка"
+      ],
+      "steps": [
+        {
+          "id": "disconnect",
+          "title": "Отсоедините трубку от хаба",
+          "body": "Нажмите на фитинговый разъём и аккуратно выньте PTFE-трубку из филамент-хаба. Не тяните без нажатия на защёлку.",
+          "check": "Трубка освобождена без повреждения разъёма.",
+          "images": [
+            {
+              "path": "a1mini-ptfe/connector.jpg",
+              "caption": "Нажатие на фитинговый разъём.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/ptfe-tube"
+            },
+            {
+              "path": "a1mini-ptfe/assembly.png",
+              "caption": "Расположение PTFE в узле подачи.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/ptfe-tube"
+            }
+          ]
+        },
+        {
+          "id": "remove",
+          "title": "Извлеките трубку",
+          "body": "Пинцетом или напечатанным PTFE-инструментом извлеките трубку из канала. Не проталкивайте её глубже и не оставляйте обрезки внутри.",
+          "check": "Канал свободен, обрезков нет.",
+          "images": [
+            {
+              "path": "a1mini-ptfe/remove.jpg",
+              "caption": "Извлечение PTFE-трубки.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/ptfe-tube"
+            },
+            {
+              "path": "a1mini-ptfe/tool.jpg",
+              "caption": "Официальный печатный инструмент для PTFE.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/ptfe-tube"
+            }
+          ]
+        },
+        {
+          "id": "install",
+          "title": "Установите новую трубку",
+          "body": "Вставьте новую PTFE-трубку до упора в фитинговый разъём. Убедитесь, что она зафиксирована и не выходит при лёгком натяжении.",
+          "check": "Трубка зафиксирована, подача не пережата.",
+          "images": [
+            {
+              "path": "a1mini-ptfe/tube.png",
+              "caption": "PTFE-трубка A1 series.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/ptfe-tube"
+            }
+          ]
+        },
+        {
+          "id": "test",
+          "title": "Проверьте подачу",
+          "body": "Включите принтер, загрузите филамент и проверьте подачу без печати. При необходимости выполните загрузку/выгрузку через меню.",
+          "check": "Филамент проходит без сопротивления и ложных срабатываний датчика.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "x1-hotend",
+      "title": "Замена/обслуживание хотэнда X1 (сопло, нагреватель, термистор, вентилятор)",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная процедура X1 для снятия полного хотэнд-узла и замены сопла/керамического нагревателя/термистора/вентилятора. Включает синхронизацию информации о сопле.",
+      "source": {
+        "title": "Hotend with Nozzle / Complete Hotend Assembly",
+        "url": "https://wiki.bambulab.com/en/x1/maintenance/replace-hotend",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Дайте хотэнду остыть; не работайте с горячим узлом.",
+        "Не прилагайте усилие к разъёмам нагревателя и термистора.",
+        "После замены синхронизируйте информацию о сопле, иначе возможны ошибки."
+      ],
+      "tools": [
+        "Шестигранные ключи",
+        "Пинцет",
+        "Термостойкие перчатки",
+        "Запасной хотэнд/сопло"
+      ],
+      "parts": [
+        "Хотэнд",
+        "Сопло",
+        "Нагреватель",
+        "Термистор",
+        "Вентилятор хотэнда"
+      ],
+      "steps": [
+        {
+          "id": "safety",
+          "title": "Подготовка",
+          "body": "Выключите принтер и отсоедините питание. Дождитесь остывания сопла. Подготовьте заменяемый узел и инструменты по официальной странице.",
+          "check": "Питание отключено, узел холодный.",
+          "images": [
+            {
+              "path": "x1-hotend/complete.jpg",
+              "caption": "Полный хотэнд-узел X1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/replace-hotend"
+            }
+          ]
+        },
+        {
+          "id": "remove",
+          "title": "Снимите хотэнд",
+          "body": "Снимите полный хотэнд-узел по официальной последовательности: отсоедините разъёмы, освободите крепление и извлеките узел. Не тяните за провода.",
+          "check": "Разъёмы отсоединены, узел снят без повреждения проводки.",
+          "safety": [
+            "Не повредите разъёмы и проводку вентилятора/термистора."
+          ],
+          "images": [
+            {
+              "path": "x1-hotend/ntc.png",
+              "caption": "Термистор/проводка хотэнда.",
+              "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/replace-hotend"
+            }
+          ]
+        },
+        {
+          "id": "replace",
+          "title": "Замените компонент",
+          "body": "Замените сопло, керамический нагреватель, термистор или вентилятор в соответствии с официальным видео и маркировкой. Не перепутайте разъёмы.",
+          "check": "Компонент установлен, разъёмы соответствуют маркировке.",
+          "images": [
+            {
+              "path": "x1-hotend/complete.jpg",
+              "caption": "Хотэнд-узел X1 (официальная иллюстрация).",
+              "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/replace-hotend"
+            }
+          ]
+        },
+        {
+          "id": "install",
+          "title": "Соберите и установите",
+          "body": "Установите хотэнд, подключите разъёмы и закрепите узел. Установите силиконовую накладку, если она предусмотрена. Синхронизируйте информацию о сопле в Bambu Studio/на принтере.",
+          "check": "Накладка на месте, разъёмы подключены, информация о сопле синхронизирована.",
+          "images": []
+        },
+        {
+          "id": "verify",
+          "title": "Проверка",
+          "body": "Включите принтер, проверьте нагрев и показания термистора, затем выполните калибровку/тестовую печать по официальной инструкции.",
+          "check": "Температура стабильна, ошибок нет, экструзия корректна.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "x1-fans",
+      "title": "Очистка вентиляторов Bambu Lab X1",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная еженедельная проверка вентиляторов X1: вентилятор хотэнда, фронтальный, камеры и auxiliary. Пыль и обрывки снижают охлаждение.",
+      "source": {
+        "title": "Bambu Lab X1 Maintenance Recommendation — Part cooling fans",
+        "url": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Не раскручивайте лопасти струёй воздуха и не повредите проводку."
+      ],
+      "tools": [
+        "Сжатый воздух",
+        "Безворсовая салфетка",
+        "Пинцет"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "clean",
+          "title": "Очистите вентиляторы",
+          "body": "С выключенным питанием проверьте вентилятор хотэнда, фронтальный, камеры и auxiliary. Удалите пыль сжатым воздухом, придерживая лопасти; удалите обрывки пластика пинцетом.",
+          "check": "Лопасти чистые, вращаются свободно, воздуховоды не забиты.",
+          "images": [
+            {
+              "path": "x1-fans/part-cooling.jpg",
+              "caption": "Вентиляторы охлаждения X1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance"
+            }
+          ]
+        },
+        {
+          "id": "check",
+          "title": "Проверьте работу",
+          "body": "Включите принтер и проверьте работу вентиляторов. При ошибке/HMS или нехарактерном шуме проверьте разъём и при необходимости замените вентилятор по официальной инструкции.",
+          "check": "Вентиляторы работают без ошибок и постороннего шума.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "orca-retraction",
+      "title": "Калибровка ретракта OrcaSlicer",
+      "printerModels": [],
+      "category": "calibration",
+      "summary": "Подбор длины/скорости ретракта для устранения stringing и засоров. Сначала проверьте сухость материала и температуру; не увеличивайте ретракт до экстремальных значений.",
+      "source": {
+        "title": "OrcaSlicer Calibration",
+        "url": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration",
+        "publisher": "OrcaSlicer Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Не превышайте разумные пределы ретракта и не допускайте засорения.",
+        "Физическая печать выполняется только пользователем после подтверждения."
+      ],
+      "tools": [
+        "Калибровочная модель ретракта Orca",
+        "Сухой филамент"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "prepare",
+          "title": "Подготовка",
+          "body": "Убедитесь, что материал сухой, сопло чистое, температура и flow подтверждены. Выберите тест ретракта в OrcaSlicer.",
+          "check": "Стринг не объясняется влагой или засором.",
+          "images": []
+        },
+        {
+          "id": "test",
+          "title": "Тест",
+          "body": "Напечатайте тест с несколькими значениями длины/скорости ретракта. Оцените нити и отсутствие пропусков после ретракта.",
+          "check": "Выбрано значение без stringing и без недоподачи.",
+          "images": []
+        },
+        {
+          "id": "save",
+          "title": "Сохранение",
+          "body": "Внесите подтверждённые длину/скорость ретракта в настройки и выполните контрольную печать.",
+          "check": "Значение сохранено и проверено.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1-bed-tramming",
+      "title": "Ручная трамбовка стола Bambu Lab A1",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная процедура выравнивания стола A1 при ошибке автоуровня, после транспортировки или разборки. Требует официальный G-code трамбовки и ручной регулировки винтов.",
+      "source": {
+        "title": "A1 Bed Tramming",
+        "url": "https://wiki.bambulab.com/en/a1/maintenance/manual-bed-tramming",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер перед снятием/установкой MicroSD и обслуживанием.",
+        "Сопло и стол могут быть горячими; дождитесь остывания.",
+        "Не перетягивайте винты и не допускайте удара сопла о стол.",
+        "SD-карта A1 не поддерживает горячую замену."
+      ],
+      "tools": [
+        "Чистое сопло без нагара",
+        "Шестигранный ключ",
+        "MicroSD-карта",
+        "Официальный G-code трамбовки"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "prepare",
+          "title": "Подготовка",
+          "body": "Снимите силиконовую накладку с хотэнда, очистите сопло от филамента. Ослабьте два фиксирующих винта стола снизу. Снимите PEI-пластину и очистите поверхность стола. Закрутите три винта выравнивания на один оборот или до упора в нижний кронштейн.",
+          "check": "Сопло чистое, фиксирующие винты ослаблены, пластина снята.",
+          "images": [
+            {
+              "path": "a1-bed/clean.jpg",
+              "caption": "Очистка сопла перед трамбовкой.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/manual-bed-tramming"
+            },
+            {
+              "path": "a1-bed/screws.jpg",
+              "caption": "Фиксирующие винты стола.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/manual-bed-tramming"
+            },
+            {
+              "path": "a1-bed/adjust.jpg",
+              "caption": "Винты выравнивания.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/manual-bed-tramming"
+            }
+          ]
+        },
+        {
+          "id": "run",
+          "title": "Запустите официальный G-code",
+          "body": "Запишите официальный G-code трамбовки на MicroSD при выключенном принтере, включите его и запустите файл. Принтер выполнит Homing и будет останавливаться в углах. В каждом положении аккуратно регулируйте соответствующий винт, пока сопло едва касается поверхности. Не давите соплом на стол.",
+          "check": "В каждом углу сопло слегка касается стола, без зазора и без давления.",
+          "safety": [
+            "Не держите ключ под движущейся головкой.",
+            "Остановите регулировку, если сопло начинает активно подниматься."
+          ],
+          "images": [
+            {
+              "path": "a1-bed/position.jpg",
+              "caption": "Положение регулировки.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/manual-bed-tramming"
+            },
+            {
+              "path": "a1-bed/too-high.jpg",
+              "caption": "Слишком высоко.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/manual-bed-tramming"
+            },
+            {
+              "path": "a1-bed/correct.jpg",
+              "caption": "Правильный контакт.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/manual-bed-tramming"
+            },
+            {
+              "path": "a1-bed/too-low.jpg",
+              "caption": "Слишком низко.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/manual-bed-tramming"
+            }
+          ]
+        },
+        {
+          "id": "lock",
+          "title": "Зафиксируйте и откалибруйте",
+          "body": "После завершения G-code затяните два фиксирующих винта стола. Установите PEI-пластину и запустите калибровку через экран принтера. Убедитесь, что нет ошибок автоуровня.",
+          "check": "Винты затянуты, калибровка проходит без ошибок.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "dimensional-check",
+      "title": "Проверка размерной точности по OrcaCube v2",
+      "printerModels": [],
+      "category": "calibration",
+      "summary": "Печать OrcaCube v2 и сравнение фактических размеров с моделью. Проверяет масштаб, ремни, flow и механику; не является CAD-редактором.",
+      "source": {
+        "title": "OrcaCube v2 — калибровочная модель 3dprintAI",
+        "url": "https://github.com/p2476141-lang/3DprintAI",
+        "publisher": "3dprintAI / OrcaSlicer sample",
+        "official": false,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Физическую печать OrcaCube выполняет пользователь после подтверждения.",
+        "Не меняйте масштаб модели, пока не проверены ремни и flow."
+      ],
+      "tools": [
+        "OrcaCube v2",
+        "Штангенциркуль"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "print",
+          "title": "Подготовьте и напечатайте",
+          "body": "Импортируйте OrcaCube v2 из раздела «Калибровки», выберите профиль принтера и материала, подготовьте G-code. Печать запускает пользователь отдельно.",
+          "check": "OrcaCube напечатан на исправном принтере.",
+          "images": []
+        },
+        {
+          "id": "measure",
+          "title": "Измерьте",
+          "body": "Измерьте габариты/характерные элементы OrcaCube штангенциркулем. Сравните с размерами активной модели в 3dprintAI. Запишите фактические значения и расхождения.",
+          "check": "Измерения записаны без подгонки под ожидаемое.",
+          "images": []
+        },
+        {
+          "id": "diagnose",
+          "title": "Определите причину",
+          "body": "Если расхождение систематическое, проверьте натяжение ремней, люфты, flow и калибровку осей. Если размеры в допуске, не меняйте масштаб.",
+          "check": "Причина проверена по механике/flow, а не только по числу.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "a1-hotend-replace",
+      "title": "Замена хотэнда Bambu Lab A1",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "category": "maintenance",
+      "summary": "Официальная замена хотэнд-узла A1: снятие, установка, синхронизация информации о сопле и проверка. Относится к соплу/нагревателю/термистору в сборе.",
+      "source": {
+        "title": "A1 Hotend Replacement",
+        "url": "https://wiki.bambulab.com/en/a1/maintenance/replace-hotend",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание.",
+        "Дождитесь остывания сопла; используйте термостойкие перчатки.",
+        "Не прилагайте силу к разъёмам и проводам нагревателя/термистора."
+      ],
+      "tools": [
+        "Термостойкие перчатки",
+        "Пинцет",
+        "Салфетки",
+        "Новый хотэнд"
+      ],
+      "parts": [
+        "Хотэнд в сборе"
+      ],
+      "steps": [
+        {
+          "id": "remove",
+          "title": "Снимите старый хотэнд",
+          "body": "Откройте фиксатор быстросъёмного хотэнда, отсоедините разъём и аккуратно извлеките узел. Не тяните за провода.",
+          "check": "Разъём отсоединён, узел извлечён без повреждения.",
+          "images": [
+            {
+              "path": "a1-hotend-replace/hotend.jpg",
+              "caption": "Хотэнд A1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/replace-hotend"
+            },
+            {
+              "path": "a1-hotend-replace/remove.png",
+              "caption": "Снятие хотэнда A1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/replace-hotend"
+            }
+          ]
+        },
+        {
+          "id": "install",
+          "title": "Установите новый хотэнд",
+          "body": "Вставьте новый узел до фиксации, подключите разъём и закройте фиксатор. Убедитесь, что узел сидит ровно и не двигается.",
+          "check": "Узел зафиксирован, разъём подключён.",
+          "images": [
+            {
+              "path": "a1-hotend-replace/install.png",
+              "caption": "Установка хотэнда A1.",
+              "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/replace-hotend"
+            }
+          ]
+        },
+        {
+          "id": "sync",
+          "title": "Синхронизируйте сопло и проверьте",
+          "body": "Синхронизируйте информацию о сопле на экране/в Bambu Studio и выполните проверку нагрева/экструзии по официальной инструкции.",
+          "check": "Информация о сопле синхронизирована, нагрев стабилен, ошибок нет.",
+          "images": []
+        }
+      ],
+      "updatedAt": "2026-11-28"
+    }
+  ],
+  "articles": [
+    {
+      "id": "defect-first-layer",
+      "title": "Первый слой: плохая адгезия и деформация",
+      "category": "defect",
+      "printerModels": [],
+      "tags": [
+        "первый слой",
+        "адгезия",
+        "отслоение",
+        "z-offset",
+        "стол",
+        "brim"
+      ],
+      "summary": "Первый слой зависит от чистоты стола, z-offset, температуры стола, скорости и потока. Сначала проверяйте механику и чистоту, затем настройки.",
+      "body": "Проверьте: стол чистый и обезжирен; тип стола соответствует профилю; z-offset не слишком высокий; температура первого слоя в диапазоне материала; поток первого слоя не занижен; скорость первого слоя умеренная; край модели не остывает слишком быстро. Если адгезия плохая на всей площади — сначала калибровка первого слоя и чистота. Если только по углам — warping/охлаждение/усадка. Не лечите отслоение повышением температуры до выхода за TDS.",
+      "source": {
+        "title": "Внутренняя база 3dprintAI: диагностика FDM",
+        "url": "https://github.com/p2476141-lang/3DprintAI",
+        "publisher": "3dprintAI",
+        "official": false,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "defect-stringing",
+      "title": "Stringing и капли между элементами",
+      "category": "defect",
+      "printerModels": [],
+      "tags": [
+        "stringing",
+        "нити",
+        "ретракт",
+        "температура",
+        "влажность"
+      ],
+      "summary": "Нити чаще связаны с влажным филаментом, слишком высокой температурой, недостаточным ретрактом или перемещением.",
+      "body": "Проверьте сухость материала, температуру сопла относительно TDS, длину и скорость ретракта, Z-hop, скорость перемещений и толщину стенок. Не увеличивайте ретракт до экстремальных значений: это может вызвать засорение. Если нити появились после смены катушки — сначала сушка и температурная башня. Если после замены сопла — проверьте сборку и подачу.",
+      "source": {
+        "title": "Внутренняя база 3dprintAI: диагностика FDM",
+        "url": "https://github.com/p2476141-lang/3DprintAI",
+        "publisher": "3dprintAI",
+        "official": false,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "defect-ringing",
+      "title": "Ringing / ghosting и вибрации",
+      "category": "defect",
+      "printerModels": [],
+      "tags": [
+        "ringing",
+        "ghosting",
+        "вибрация",
+        "ремень",
+        "ускорение",
+        "механика"
+      ],
+      "summary": "Повторяющиеся волны после углов обычно связаны с вибрациями, натяжением ремней, ускорениями или ослабшим крепежом.",
+      "body": "Сначала проверьте ремни, крепёж, люфты и загрязнение направляющих. Затем уменьшите ускорения/скорости и выполните калибровку вибраций. Если волны появились после механического вмешательства — не меняйте слайсер вслепую, проверьте сборку. Внутренняя причина (подшипник, ремень) не подтверждается только по фото.",
+      "source": {
+        "title": "Внутренняя база 3dprintAI: диагностика FDM",
+        "url": "https://github.com/p2476141-lang/3DprintAI",
+        "publisher": "3dprintAI",
+        "official": false,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "defect-warping",
+      "title": "Коробление и усадка",
+      "category": "defect",
+      "printerModels": [],
+      "tags": [
+        "коробление",
+        "усадка",
+        "ABS",
+        "ASA",
+        "охлаждение",
+        "камера"
+      ],
+      "summary": "Коробление связано с усадкой материала, переохлаждением, геометрией и адгезией. Для ABS/ASA важны камера и стабильная температура.",
+      "body": "Проверьте материал и его усадку, температуру камеры/стола, сквозняки, обдув, brim/raft и геометрию тонких стенок. Не повышайте температуру стола выше TDS. Для крупных деталей из ABS/ASA рассмотрите камеру и уменьшение обдува; для PLA — наоборот, не перегревайте. Если деформация только у основания, сначала адгезия и первый слой.",
+      "source": {
+        "title": "Внутренняя база 3dprintAI: диагностика FDM",
+        "url": "https://github.com/p2476141-lang/3DprintAI",
+        "publisher": "3dprintAI",
+        "official": false,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "defect-under-extrusion",
+      "title": "Недоподача / пропуски экструзии",
+      "category": "defect",
+      "printerModels": [],
+      "tags": [
+        "недоподача",
+        "пропуски",
+        "экструдер",
+        "сопло",
+        "поток",
+        "засор"
+      ],
+      "summary": "Недоподача может быть настройкой (flow, температура, скорость) или оборудованием (засор, износ сопла, шестерни, PTFE).",
+      "body": "Сначала проверьте, не менялись ли профиль и материал. Затем оцените первый слой и равномерность линий. Если пропуски периодические или сопровождаются щелчками — вероятен засор/подача, а не flow. Проверьте сопло, экструдер, PTFE и натяжение. Не увеличивайте flow, пока не исключены механические причины. Если после замены сопла — проверьте посадку и температуру.",
+      "source": {
+        "title": "Внутренняя база 3dprintAI: диагностика FDM",
+        "url": "https://github.com/p2476141-lang/3DprintAI",
+        "publisher": "3dprintAI",
+        "official": false,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "defect-layer-shift",
+      "title": "Смещение слоёв",
+      "category": "defect",
+      "printerModels": [],
+      "tags": [
+        "смещение",
+        "слои",
+        "ремень",
+        "шкив",
+        "люфт",
+        "механика"
+      ],
+      "summary": "Смещение слоёв почти всегда механическое: ремень, шкив, люфт, заедание, удар сопла или потеря шагов. Настройки слайсера редко являются основной причиной.",
+      "body": "Проверьте натяжение ремней, крепление шкивов, люфт каретки, загрязнение направляющих, кабели и столкновения сопла с деталью/поддержкой. Если смещение происходит на одной высоте — проверьте Z-механику. Если после долгой печати — температуру драйверов/перегрев. Не компенсируйте смещение настройками, пока не найдена механика.",
+      "source": {
+        "title": "Внутренняя база 3dprintAI: диагностика FDM",
+        "url": "https://github.com/p2476141-lang/3DprintAI",
+        "publisher": "3dprintAI",
+        "official": false,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "updatedAt": "2026-11-28"
+    },
+    {
+      "id": "material-drying",
+      "title": "Сушка филамента: когда и как",
+      "category": "material",
+      "printerModels": [],
+      "tags": [
+        "сушка",
+        "влажность",
+        "PETG",
+        "TPU",
+        "PA",
+        "PC",
+        "PLA"
+      ],
+      "summary": "Гигроскопичные материалы (PA, TPU, PETG, PC) требуют сушки. Температуру и время берите из TDS производителя, а не из универсальной таблицы.",
+      "body": "Признаки влаги: стринг, пузырьки, потрескивание, нестабильная экструзия, потеря прочности. Сушите в сушилке/духовке с контролем температуры; не превышайте температуру стеклования/деформации катушки. PLA менее гигроскопичен, но также может набирать влагу. Храните в герметичном контейнере с осушителем. Для конкретной катушки используйте TDS производителя; если данных нет — сообщите об этом, не выдумывайте режим.",
+      "source": {
+        "title": "Внутренняя база 3dprintAI: материалы",
+        "url": "https://github.com/p2476141-lang/3DprintAI",
+        "publisher": "3dprintAI",
+        "official": false,
+        "lastChecked": "2026-11-28",
+        "revision": null
+      },
+      "updatedAt": "2026-11-28"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "a1-y-rail",
+      "title": "Очистка и смазка Y-направляющей A1",
+      "description": "Проверьте плавность хода стола; очистите и смажьте Y-направляющую. Регламент A1 series; периодичность указана как рекомендация, если производитель не задал жёсткий интервал.",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "procedureId": "a1-y-lubrication",
+      "kind": "recommended",
+      "interval": {
+        "months": 1,
+        "basis": "recommended",
+        "note": "Ежемесячная профилактика по официальной странице A1 series; уточняйте актуальность для ревизии."
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/lubricate-y-axis",
+      "sourceTitle": "Guide on how to lubricate the A1 Y-axis guide rail"
+    },
+    {
+      "id": "a1-belt",
+      "title": "Проверка и натяжение ремней A1",
+      "description": "Выполняется при уводе размеров, овальных окружностях, ошибке вибрационной калибровки или указании HMS.",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "procedureId": "a1-belt-tension",
+      "kind": "manufacturer",
+      "interval": null,
+      "condition": "По HMS, уводу размеров, овальным окружностям или ошибке вибрационной калибровки",
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/belt_tension",
+      "sourceTitle": "A1 Belt Tensioning"
+    },
+    {
+      "id": "a1-hotend",
+      "title": "Очистка хотэнда A1",
+      "description": "Очистка быстросъёмного хотэнда A1 series от остатков пластика и проверка силиконовой накладки.",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "procedureId": "a1mini-hotend",
+      "kind": "recommended",
+      "interval": {
+        "months": 1,
+        "basis": "recommended",
+        "note": "Официальная страница описывает процедуру; интервал — профилактическая рекомендация 3dprintAI."
+      },
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly",
+      "sourceTitle": "Nozzle stuck – hotend residue adhesion (A1 series)"
+    },
+    {
+      "id": "a1mini-rails",
+      "title": "Смазка направляющих X/Y/Z A1 mini",
+      "description": "Ежемесячная очистка и смазка направляющих. Официальная периодичность Bambu Lab.",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "procedureId": "a1mini-rails",
+      "kind": "manufacturer",
+      "interval": {
+        "months": 1,
+        "basis": "manufacturer"
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+      "sourceTitle": "A1 mini Maintenance Guidelines — Guide rail system"
+    },
+    {
+      "id": "a1mini-lead-screw",
+      "title": "Смазка винта Z A1 mini",
+      "description": "Смазка единственного винта Z-оси каждые три месяца. Официальная периодичность Bambu Lab.",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "procedureId": "a1mini-lead-screw",
+      "kind": "manufacturer",
+      "interval": {
+        "months": 3,
+        "basis": "manufacturer"
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+      "sourceTitle": "A1 mini Maintenance Guidelines — Lead screw"
+    },
+    {
+      "id": "a1mini-hotend",
+      "title": "Очистка хотэнда A1 mini",
+      "description": "Ежемесячная очистка быстросъёмного хотэнда; при износе или утечке — замена по официальной инструкции.",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "procedureId": "a1mini-hotend",
+      "kind": "manufacturer",
+      "interval": {
+        "months": 1,
+        "basis": "manufacturer"
+      },
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+      "sourceTitle": "A1 mini Maintenance Guidelines — Hotend"
+    },
+    {
+      "id": "a1mini-fans",
+      "title": "Проверка вентиляторов A1 mini",
+      "description": "Еженедельная проверка и очистка вентиляторов обдува, хотэнда и материнской платы.",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "procedureId": "a1mini-fans",
+      "kind": "manufacturer",
+      "interval": {
+        "basis": "manufacturer",
+        "days": 7
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+      "sourceTitle": "A1 mini Maintenance Guidelines — Fans"
+    },
+    {
+      "id": "a1mini-extruder",
+      "title": "Очистка экструдера и шестерён A1 mini",
+      "description": "При недоподаче/засорении; для обычных материалов проверять шестерни каждые 5 катушек, для CF — каждые 2.",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "procedureId": "a1mini-extruder",
+      "kind": "manufacturer",
+      "interval": {
+        "spools": 5,
+        "basis": "manufacturer",
+        "note": "Для CF-материалов — каждые 2 катушки."
+      },
+      "condition": "Недоподача, засорение, пыль на шестернях",
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+      "sourceTitle": "A1 mini Maintenance Guidelines — Extruder"
+    },
+    {
+      "id": "a1mini-belts",
+      "title": "Проверка ремней A1 mini",
+      "description": "При указании HMS или изменении вибрационной калибровки. Используйте автоматический натяжитель.",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "procedureId": "a1mini-belts",
+      "kind": "manufacturer",
+      "interval": null,
+      "condition": "HMS, ошибка вибрационной калибровки или увод размеров",
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/period-maintenance",
+      "sourceTitle": "A1 mini Maintenance Guidelines — X Y timing belts"
+    },
+    {
+      "id": "x1-carbon-rods",
+      "title": "Очистка карбоновых стержней X1",
+      "description": "Ежемесячная очистка от пыли; для ABS/ASA — дополнительно каждые 5 катушек. Не смазывать.",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "procedureId": "x1-carbon-rods",
+      "kind": "manufacturer",
+      "interval": {
+        "months": 1,
+        "basis": "manufacturer",
+        "note": "Для ABS/ASA — каждые 5 катушек."
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+      "sourceTitle": "Bambu Lab X1 Maintenance Recommendation — X-axis Carbon Rods"
+    },
+    {
+      "id": "x1-lead-screws",
+      "title": "Смазка винтов Z X1",
+      "description": "Очистка и смазка трёх винтов Z каждые три месяца.",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "procedureId": "x1-lead-screws",
+      "kind": "manufacturer",
+      "interval": {
+        "months": 3,
+        "basis": "manufacturer"
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+      "sourceTitle": "Bambu Lab X1 Maintenance Recommendation — Z-axis Lead Screws"
+    },
+    {
+      "id": "x1-linear-rods",
+      "title": "Очистка линейных стержней X1",
+      "description": "Ежемесячная очистка Y/Z-стержней; антикоррозийная обработка раз в три месяца.",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "procedureId": "x1-linear-rods",
+      "kind": "manufacturer",
+      "interval": {
+        "months": 1,
+        "basis": "manufacturer"
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+      "sourceTitle": "Bambu Lab X1 Maintenance Recommendation — Linear rods"
+    },
+    {
+      "id": "x1-extruder",
+      "title": "Очистка экструдера X1",
+      "description": "Еженедельная проверка пыли на шестернях и очистка сжатым воздухом.",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "procedureId": "x1-extruder",
+      "kind": "manufacturer",
+      "interval": {
+        "basis": "manufacturer",
+        "days": 7
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+      "sourceTitle": "Bambu Lab X1 Maintenance Recommendation — Extruder"
+    },
+    {
+      "id": "x1-belt",
+      "title": "Натяжение ремней X1",
+      "description": "При изменении резонанса, уводе размеров или овальности окружностей. Полуавтоматическая процедура.",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "procedureId": "x1-belt-tension",
+      "kind": "manufacturer",
+      "interval": null,
+      "condition": "Изменение резонанса, увод размеров, овальные окружности",
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/belt-tension",
+      "sourceTitle": "X1/P1 Series Belt tensioning procedure"
+    },
+    {
+      "id": "cal-flow",
+      "title": "Калибровка Flow Rate",
+      "description": "Проверка фактического расхода после смены материала/сопла или при расхождении размеров. Официальная процедура OrcaSlicer.",
+      "printerModels": [
+        "bambu-a1",
+        "bambu-a1-mini",
+        "bambu-x1c"
+      ],
+      "procedureId": "orca-flow-calibration",
+      "kind": "recommended",
+      "interval": null,
+      "condition": "После смены материала, сопла или при расхождении размеров",
+      "priority": "normal",
+      "sourceUrl": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration",
+      "sourceTitle": "OrcaSlicer Calibration"
+    },
+    {
+      "id": "cal-pa",
+      "title": "Калибровка Pressure Advance",
+      "description": "Подбор PA после проверки подачи и flow. Официальная процедура OrcaSlicer.",
+      "printerModels": [
+        "bambu-a1",
+        "bambu-a1-mini",
+        "bambu-x1c"
+      ],
+      "procedureId": "orca-pressure-advance",
+      "kind": "recommended",
+      "interval": null,
+      "condition": "После смены материала/сопла или при дефектах на углах",
+      "priority": "normal",
+      "sourceUrl": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Pressure-Advance",
+      "sourceTitle": "OrcaSlicer Pressure Advance"
+    },
+    {
+      "id": "cal-temp",
+      "title": "Температурная башня",
+      "description": "Определение температуры сопла для конкретной катушки. Официальная процедура OrcaSlicer.",
+      "printerModels": [
+        "bambu-a1",
+        "bambu-a1-mini",
+        "bambu-x1c"
+      ],
+      "procedureId": "orca-temperature-tower",
+      "kind": "recommended",
+      "interval": null,
+      "condition": "После смены катушки/материала или при стринг/расслоении",
+      "priority": "normal",
+      "sourceUrl": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration",
+      "sourceTitle": "OrcaSlicer Calibration — Temperature"
+    },
+    {
+      "id": "cal-max-flow",
+      "title": "Калибровка максимального потока",
+      "description": "Проверка предела объёмного потока после смены сопла/материала или при пропусках на высокой скорости. Официальная процедура OrcaSlicer.",
+      "printerModels": [
+        "bambu-a1",
+        "bambu-a1-mini",
+        "bambu-x1c"
+      ],
+      "procedureId": "orca-max-volumetric",
+      "kind": "recommended",
+      "interval": null,
+      "condition": "После смены сопла/материала или при пропусках на высокой скорости",
+      "priority": "normal",
+      "sourceUrl": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration",
+      "sourceTitle": "OrcaSlicer Calibration — Max Volumetric Speed"
+    },
+    {
+      "id": "a1-ptfe",
+      "title": "Проверка/замена PTFE-трубки A1",
+      "description": "При повреждении трубки, плохой подаче или невозможности закрепить её в разъёме.",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "procedureId": "a1mini-ptfe",
+      "kind": "manufacturer",
+      "interval": null,
+      "condition": "Повреждение PTFE, плохая подача или разъём не фиксирует трубку",
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/ptfe-tube",
+      "sourceTitle": "PTFE tube replacement for A1 series"
+    },
+    {
+      "id": "a1mini-ptfe",
+      "title": "Проверка/замена PTFE-трубки A1 mini",
+      "description": "При повреждении трубки, плохой подаче или невозможности закрепить её в разъёме.",
+      "printerModels": [
+        "bambu-a1-mini"
+      ],
+      "procedureId": "a1mini-ptfe",
+      "kind": "manufacturer",
+      "interval": null,
+      "condition": "Повреждение PTFE, плохая подача или разъём не фиксирует трубку",
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/ptfe-tube",
+      "sourceTitle": "PTFE tube replacement for A1 series"
+    },
+    {
+      "id": "x1-hotend",
+      "title": "Обслуживание/замена хотэнда X1",
+      "description": "При недоподаче, засоре, износе сопла, ошибке нагревателя/термистора или вентилятора.",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "procedureId": "x1-hotend",
+      "kind": "manufacturer",
+      "interval": null,
+      "condition": "Засор, износ сопла, ошибка нагревателя/термистора/вентилятора",
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/replace-hotend",
+      "sourceTitle": "Hotend with Nozzle / Complete Hotend Assembly"
+    },
+    {
+      "id": "x1-fans",
+      "title": "Проверка вентиляторов X1",
+      "description": "Еженедельная проверка вентиляторов на пыль и обрывки пластика.",
+      "printerModels": [
+        "bambu-x1c"
+      ],
+      "procedureId": "x1-fans",
+      "kind": "manufacturer",
+      "interval": {
+        "days": 7,
+        "basis": "manufacturer"
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/x1/maintenance/basic-maintenance",
+      "sourceTitle": "Bambu Lab X1 Maintenance Recommendation — Part cooling fans"
+    },
+    {
+      "id": "cal-retraction",
+      "title": "Калибровка ретракта",
+      "description": "Подбор длины ретракта при stringing/каплях, после проверки сухости и температуры.",
+      "printerModels": [
+        "bambu-a1",
+        "bambu-a1-mini",
+        "bambu-x1c"
+      ],
+      "procedureId": "orca-retraction",
+      "kind": "recommended",
+      "interval": null,
+      "condition": "Stringing/капли, после смены материала или сопла",
+      "priority": "normal",
+      "sourceUrl": "https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration",
+      "sourceTitle": "OrcaSlicer Calibration — Retraction"
+    },
+    {
+      "id": "a1-first-layer",
+      "title": "Проверка первого слоя / трамбовка A1",
+      "description": "При неравномерном первом слое, ошибке автоуровня или после разборки стола. Требует официальный G-code трамбовки.",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "procedureId": "a1-bed-tramming",
+      "kind": "manufacturer",
+      "interval": null,
+      "condition": "Неравномерный первый слой или ошибка автоуровня",
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/manual-bed-tramming",
+      "sourceTitle": "A1 Bed Tramming"
+    },
+    {
+      "id": "cal-dimensional",
+      "title": "Проверка размерной точности",
+      "description": "OrcaCube v2, сравнение размеров с моделью после ремонта, смены ремней или при подозрении на неточность.",
+      "printerModels": [
+        "bambu-a1",
+        "bambu-a1-mini",
+        "bambu-x1c"
+      ],
+      "procedureId": "dimensional-check",
+      "kind": "recommended",
+      "interval": null,
+      "condition": "После ремонта/смены ремней или при подозрении на неточность",
+      "priority": "normal",
+      "sourceUrl": "https://github.com/p2476141-lang/3DprintAI",
+      "sourceTitle": "OrcaCube v2 — калибровочная модель 3dprintAI"
+    },
+    {
+      "id": "a1-hotend-replace",
+      "title": "Замена хотэнда A1",
+      "description": "При засоре, износе/повреждении сопла, нагревателя или термистора в сборе.",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "procedureId": "a1-hotend-replace",
+      "kind": "manufacturer",
+      "interval": null,
+      "condition": "Засор/повреждение сопла, нагревателя или термистора",
+      "priority": "high",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/replace-hotend",
+      "sourceTitle": "A1 Hotend Replacement"
+    }
+  ]
+}

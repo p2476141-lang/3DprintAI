@@ -1,0 +1,234 @@
+import { unzipSync } from 'fflate'
+import { XMLParser } from 'fast-xml-parser'
+
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  removeNSPrefix: true,
+  allowBooleanAttributes: true,
+  parseAttributeValue: false,
+  parseTagValue: false,
+  trimValues: true
+})
+
+type Matrix = number[]
+
+const IDENTITY: Matrix = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
+
+function asArray<T>(value: T | T[] | undefined | null): T[] {
+  if (value === undefined || value === null) return []
+  return Array.isArray(value) ? value : [value]
+}
+
+function attr(node: any, name: string): string {
+  if (!node || typeof node !== 'object') return ''
+  return String(node[`@_${name}`] ?? node[`@_p:${name}`] ?? '')
+}
+
+function unitScale(unit: string | undefined): number {
+  switch ((unit ?? 'millimeter').toLowerCase()) {
+    case 'micron': return 0.001
+    case 'inch': return 25.4
+    case 'foot': return 304.8
+    case 'meter': return 1000
+    case 'centimeter': return 10
+    default: return 1
+  }
+}
+
+function parseMatrix(raw: string | undefined): Matrix {
+  if (!raw) return IDENTITY
+  const v = raw.trim().split(/\s+/).map(Number)
+  if (v.length !== 12 || v.some((n) => !Number.isFinite(n))) return IDENTITY
+  return v
+}
+
+/** 3MF matrices are 4x3 row-vector affine matrices. */
+function transformPoint(m: Matrix, x: number, y: number, z: number): [number, number, number] {
+  return [
+    x * m[0] + y * m[3] + z * m[6] + m[9],
+    x * m[1] + y * m[4] + z * m[7] + m[10],
+    x * m[2] + y * m[5] + z * m[8] + m[11]
+  ]
+}
+
+/** Result = child * parent, for row-vector matrices. */
+function multiplyMatrix(child: Matrix, parent: Matrix): Matrix {
+  const out = new Array<number>(12).fill(0)
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) {
+      out[row * 3 + col] =
+        child[row * 3] * parent[col] +
+        child[row * 3 + 1] * parent[3 + col] +
+        child[row * 3 + 2] * parent[6 + col]
+    }
+  }
+  out[9] = child[9] * parent[0] + child[10] * parent[3] + child[11] * parent[6] + parent[9]
+  out[10] = child[9] * parent[1] + child[10] * parent[4] + child[11] * parent[7] + parent[10]
+  out[11] = child[9] * parent[2] + child[10] * parent[5] + child[11] * parent[8] + parent[11]
+  return out
+}
+
+interface ParsedModel {
+  path: string
+  unit: string
+  objects: Map<string, any>
+}
+
+function resolveModelPath(target: string): string {
+  return target.replace(/^\/+/, '').replace(/\\/g, '/')
+}
+
+function findMainModel(entries: Record<string, Uint8Array>): string {
+  const rels = entries['_rels/.rels']
+  if (rels) {
+    try {
+      const parsed = parser.parse(new TextDecoder().decode(rels))
+      const relationships = asArray(parsed?.Relationships?.Relationship)
+      for (const rel of relationships) {
+        const type = attr(rel, 'Type')
+        const target = attr(rel, 'Target')
+        if (type && /3dmodel$/i.test(type) && target) return resolveModelPath(target)
+      }
+    } catch {
+      // fall through to the conventional path
+    }
+  }
+  if (entries['3D/3dmodel.model']) return '3D/3dmodel.model'
+  const candidate = Object.keys(entries).find((name) => name.toLowerCase().endsWith('.model') && !name.includes('/Objects/'))
+  if (candidate) return candidate
+  throw new Error('В 3MF-архиве не найден основной файл модели (3dmodel.model).')
+}
+
+function parseModel(path: string, data: Uint8Array): ParsedModel {
+  const xml = new TextDecoder().decode(data)
+  const root = parser.parse(xml)
+  const model = root?.model
+  if (!model) throw new Error(`Повреждённый 3MF: в ${path} нет элемента <model>.`)
+  const objects = new Map<string, any>()
+  for (const object of asArray(model.resources?.object)) {
+    const id = attr(object, 'id')
+    if (id) objects.set(id, object)
+  }
+  return { path, unit: attr(model, 'unit') || 'millimeter', objects }
+}
+
+export interface Parsed3MFObject {
+  name: string
+  positions: Float32Array
+}
+
+export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
+  let entries: Record<string, Uint8Array>
+  try {
+    entries = unzipSync(new Uint8Array(buffer))
+  } catch (error) {
+    throw new Error(`Не удалось открыть 3MF-архив: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const canonical = new Map<string, Uint8Array>()
+  for (const [key, value] of Object.entries(entries)) canonical.set(key.replace(/\\/g, '/'), value)
+
+  const mainPath = findMainModel(entries)
+  if (!canonical.has(mainPath)) throw new Error(`В 3MF не найден основной файл ${mainPath}.`)
+  const models = new Map<string, ParsedModel>()
+  const loadModel = (path: string): ParsedModel => {
+    const normalized = resolveModelPath(path)
+    const existing = models.get(normalized)
+    if (existing) return existing
+    const data = canonical.get(normalized)
+    if (!data) throw new Error(`В 3MF отсутствует зависимость ${normalized}.`)
+    const parsed = parseModel(normalized, data)
+    models.set(normalized, parsed)
+    return parsed
+  }
+
+  const main = loadModel(mainPath)
+  const scale = unitScale(main.unit)
+  const parts: Parsed3MFObject[] = []
+  let triangleCount = 0
+
+  const addObject = (objectId: string, modelPath: string, parentTransform: Matrix, depth: number, seen: Set<string>, target: number[]): void => {
+    if (depth > 24) throw new Error('Слишком глубокая вложенность компонентов 3MF.')
+    const model = loadModel(modelPath)
+    const object = model.objects.get(objectId)
+    if (!object) throw new Error(`В 3MF не найден объект ${objectId} (${modelPath}).`)
+    const key = `${modelPath}:${objectId}:${parentTransform.join(',')}`
+    if (seen.has(key)) return
+    seen.add(key)
+    const mesh = object.mesh
+    if (mesh) {
+      const vertices = asArray(mesh.vertices?.vertex).map((v: any) => [
+        Number(attr(v, 'x') || 0),
+        Number(attr(v, 'y') || 0),
+        Number(attr(v, 'z') || 0)
+      ])
+      for (const tri of asArray(mesh.triangles?.triangle)) {
+        const a = Number(attr(tri, 'v1'))
+        const b = Number(attr(tri, 'v2'))
+        const c = Number(attr(tri, 'v3'))
+        if (![a, b, c].every((n) => Number.isInteger(n) && n >= 0 && n < vertices.length)) continue
+        for (const index of [a, b, c]) {
+          const v = vertices[index]
+          const [x, y, z] = transformPoint(parentTransform, v[0], v[1], v[2])
+          target.push(x * scale, y * scale, z * scale)
+        }
+        triangleCount++
+      }
+    }
+    for (const component of asArray(object.components?.component)) {
+      const childId = attr(component, 'objectid')
+      if (!childId) continue
+      const childPath = attr(component, 'path') || modelPath
+      const local = parseMatrix(attr(component, 'transform'))
+      addObject(childId, resolveModelPath(childPath), multiplyMatrix(local, parentTransform), depth + 1, seen, target)
+    }
+  }
+
+  const rawRoot = parser.parse(new TextDecoder().decode(canonical.get(mainPath)!)).model
+  const items = asArray(rawRoot?.build?.item)
+  if (items.length > 0) {
+    for (const item of items) {
+      const objectId = attr(item, 'objectid')
+      if (!objectId) continue
+      const itemPath = resolveModelPath(attr(item, 'path') || mainPath)
+      const target: number[] = []
+      addObject(objectId, itemPath, parseMatrix(attr(item, 'transform')), 0, new Set(), target)
+      if (target.length === 0) continue
+      const rootObject = loadModel(itemPath).objects.get(objectId)
+      const name = attr(rootObject, 'name').trim() || `Часть ${parts.length + 1}`
+      parts.push({ name, positions: new Float32Array(target) })
+    }
+  } else {
+    for (const objectId of main.objects.keys()) {
+      const target: number[] = []
+      addObject(objectId, mainPath, IDENTITY, 0, new Set(), target)
+      if (target.length === 0) continue
+      const name = attr(main.objects.get(objectId), 'name').trim() || `Часть ${parts.length + 1}`
+      parts.push({ name, positions: new Float32Array(target) })
+    }
+  }
+
+  if (parts.length === 0 || triangleCount === 0) {
+    throw new Error('В 3MF не найдено ни одного объекта с треугольниками. Проверьте, что файл содержит сетку, а не только настройки.')
+  }
+  if (triangleCount > 5_000_000) {
+    throw new Error('3MF содержит более 5 млн треугольников и не может быть открыт в этой версии.')
+  }
+  return parts
+}
+
+export function parse3MF(buffer: Buffer): Float32Array {
+  const parts = parse3MFObjects(buffer)
+  const total = parts.reduce((sum, part) => sum + part.positions.length, 0)
+  const out = new Float32Array(total)
+  let offset = 0
+  for (const part of parts) {
+    out.set(part.positions, offset)
+    offset += part.positions.length
+  }
+  return out
+}
+
+export function is3MF(buffer: Buffer): boolean {
+  return buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4b
+}

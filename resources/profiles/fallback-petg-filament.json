@@ -1,0 +1,75 @@
+{
+  "type": "filament",
+  "name": "AI3D PETG",
+  "filament_type": [
+    "PETG"
+  ],
+  "filament_diameter": [
+    "1.75"
+  ],
+  "nozzle_temperature": [
+    "240"
+  ],
+  "nozzle_temperature_initial_layer": [
+    "240"
+  ],
+  "nozzle_temperature_range_low": [
+    "220"
+  ],
+  "nozzle_temperature_range_high": [
+    "260"
+  ],
+  "bed_temperature": [
+    "80"
+  ],
+  "bed_temperature_initial_layer": [
+    "80"
+  ],
+  "hot_plate_temp": [
+    "80"
+  ],
+  "hot_plate_temp_initial_layer": [
+    "80"
+  ],
+  "textured_plate_temp": [
+    "80"
+  ],
+  "textured_plate_temp_initial_layer": [
+    "80"
+  ],
+  "cool_plate_temp": [
+    "80"
+  ],
+  "cool_plate_temp_initial_layer": [
+    "80"
+  ],
+  "eng_plate_temp": [
+    "80"
+  ],
+  "eng_plate_temp_initial_layer": [
+    "80"
+  ],
+  "cooling": [
+    "1"
+  ],
+  "fan_min_speed": [
+    "30"
+  ],
+  "fan_max_speed": [
+    "60"
+  ],
+  "overhang_fan_speed": [
+    "80"
+  ],
+  "close_fan_the_first_x_layers": [
+    "2"
+  ],
+  "slow_down_layer_time": [
+    "8"
+  ],
+  "filament_retraction_length": [
+    "0.8"
+  ],
+  "from": "user",
+  "version": "2.5.1"
+}

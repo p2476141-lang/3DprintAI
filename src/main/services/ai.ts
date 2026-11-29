@@ -1,0 +1,706 @@
+import { randomUUID } from 'node:crypto'
+import type {
+  AiEvent, AiStatus, ChatAttachment, ChatMessage, ProjectState, SettingsVerification, ToolStep, VisionReport
+} from '../../shared/types'
+import type { SettingsService } from './settings'
+import type { ProjectService } from './projects'
+import type { OrcaService } from './slicer'
+import type { ToolRegistry } from './tools'
+import type { VisionService } from './vision'
+import { buildSystemPrompt } from './tools'
+import { getMaterial } from './catalog'
+
+interface ChatToolCall {
+  id?: string
+  function: {
+    name: string
+    arguments: unknown
+  }
+}
+
+interface ModelMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: string
+  tool_calls?: ChatToolCall[]
+  tool_call_id?: string
+  tool_name?: string
+}
+
+interface ActiveRun {
+  controller: AbortController
+  projectId: string
+}
+
+export interface AiCallbacks {
+  emit: (event: AiEvent) => void
+  projectUpdated: (project: ProjectState) => void
+}
+
+export class AIService {
+  private activeRuns = new Map<string, ActiveRun>()
+  private runningProject: string | null = null
+
+  constructor(
+    private readonly settings: SettingsService,
+    private readonly projects: ProjectService,
+    private readonly tools: ToolRegistry,
+    private readonly orca: OrcaService,
+    private readonly vision: VisionService,
+    private readonly callbacks: AiCallbacks
+  ) {}
+
+  async status(): Promise<AiStatus> {
+    const [text, vision] = await Promise.all([this.textStatus(), this.vision.status()])
+    return {
+      ...text,
+      visionModel: vision.model,
+      visionAvailable: vision.available,
+      visionMessage: vision.message
+    }
+  }
+
+  private async textStatus(): Promise<AiStatus> {
+    const config = this.settings.get().ai
+    try {
+      if (config.provider === 'ollama') {
+        const base = normalizeOllamaBase(config.endpoint)
+        const response = await fetch(`${base}/api/tags`, { signal: AbortSignal.timeout(3500) })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const data = await response.json() as { models?: Array<{ name: string }> }
+        const models = (data.models ?? []).map((m) => m.name).filter(Boolean)
+        if (!models.includes(config.model)) {
+          return {
+            available: false, provider: 'Ollama', model: config.model, models,
+            message: models.length === 0 ? 'В Ollama нет установленных моделей.' : `Модель ${config.model} не найдена. Доступны: ${models.slice(0, 4).join(', ')}.`
+          }
+        }
+        return { available: true, provider: 'Ollama', model: config.model, models, message: `Ollama · ${config.model}` }
+      }
+      if (!config.apiKey) {
+        return { available: false, provider: 'OpenAI-совместимый', model: config.model, models: [], message: 'Не указан API-ключ.' }
+      }
+      const base = normalizeOpenAiBase(config.endpoint)
+      const response = await fetch(`${base}/models`, {
+        headers: { Authorization: `Bearer ${config.apiKey}` },
+        signal: AbortSignal.timeout(4500)
+      })
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`)
+      }
+      const data = await response.json() as { data?: Array<{ id: string }> }
+      const models = (data.data ?? []).map((m) => m.id).filter(Boolean)
+      if (models.length > 0 && !models.includes(config.model)) {
+        return { available: false, provider: 'OpenAI-совместимый', model: config.model, models, message: `Модель ${config.model} не найдена в API. Доступны: ${models.slice(0, 4).join(', ')}.` }
+      }
+      return { available: true, provider: 'OpenAI-совместимый', model: config.model, models, message: `${config.model} · подключение проверено` }
+    } catch (error) {
+      return {
+        available: false, provider: config.provider === 'ollama' ? 'Ollama' : 'OpenAI-совместимый', model: config.model, models: [],
+        message: `AI недоступен: ${error instanceof Error ? error.message : String(error)}`
+      }
+    }
+  }
+
+  async listModels(): Promise<string[]> {
+    const config = this.settings.get().ai
+    if (config.provider === 'ollama') {
+      const base = normalizeOllamaBase(config.endpoint)
+      const response = await fetch(`${base}/api/tags`, { signal: AbortSignal.timeout(5000) })
+      if (!response.ok) throw new Error(`Ollama HTTP ${response.status}`)
+      const data = await response.json() as { models?: Array<{ name: string }> }
+      return (data.models ?? []).map((m) => m.name).filter(Boolean)
+    }
+    if (!config.apiKey) return []
+    const response = await fetch(`${normalizeOpenAiBase(config.endpoint)}/models`, {
+      headers: { Authorization: `Bearer ${config.apiKey}` },
+      signal: AbortSignal.timeout(8000)
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const data = await response.json() as { data?: Array<{ id: string }> }
+    return (data.data ?? []).map((m) => m.id).filter(Boolean)
+  }
+
+  async send(text: string, photoIds: string[] = []): Promise<{ runId: string }> {
+    if (this.runningProject) throw new Error('AI уже выполняет запрос. Дождитесь завершения или остановите его.')
+    const project = this.projects.getActive()
+    const status = await this.status()
+    if (!status.available) throw new Error(status.message)
+    const uniquePhotoIds = [...new Set(photoIds)].slice(0, 8)
+    const attachments = uniquePhotoIds.map((id) => this.projects.getAttachment(project.id, id))
+    if (attachments.length > 0) {
+      const visionStatus = await this.vision.status()
+      if (!visionStatus.available) throw new Error(visionStatus.message)
+    }
+    const active = this.projects.getActive()
+    const cleaned = text.trim()
+    const userText = cleaned || (attachments.length ? 'Проанализируй фотографии и найди видимые дефекты печати.' : '')
+    if (!userText) throw new Error('Введите запрос.')
+    const runId = randomUUID()
+    const messageId = randomUUID()
+    const userMessage: ChatMessage = {
+      id: randomUUID(),
+      role: 'user',
+      text: userText,
+      createdAt: new Date().toISOString(),
+      attachments
+    }
+    await this.projects.appendMessage(active.id, userMessage)
+    this.callbacks.projectUpdated(this.projects.getActive())
+    this.callbacks.emit({ type: 'run-start', runId, messageId, userMessage })
+    if (/(где|куда|как).{0,80}(добав|измен|смен|найти|выбрать).{0,40}(филамент|материал|катушк)|открой.{0,40}(филамент|материал|катушк)/i.test(userText)) {
+      this.callbacks.emit({ type: 'ui-action', action: 'open-material-catalog' })
+    }
+
+    const controller = new AbortController()
+    this.activeRuns.set(runId, { controller, projectId: active.id })
+    this.runningProject = active.id
+    void this.run(runId, messageId, active.id, userText, attachments, controller.signal)
+    return { runId }
+  }
+
+  cancel(runId: string): void {
+    const run = this.activeRuns.get(runId)
+    if (!run) return
+    run.controller.abort()
+  }
+
+  private async run(runId: string, messageId: string, projectId: string, userText: string, attachments: ChatAttachment[], signal: AbortSignal): Promise<void> {
+    const steps: ToolStep[] = []
+    let finalText = ''
+    let sliceId: string | undefined
+    let visionReport: VisionReport | undefined
+    let procedureInvite: ChatMessage['procedureInvite']
+    let settingsVerification: SettingsVerification[] = []
+    let pendingMaintenanceTitle: string | null = null
+    try {
+      const project = await this.projects.openProject(projectId)
+      const historyProject = project.messages.length > 0 && project.messages[project.messages.length - 1].role === 'user'
+        ? { ...project, messages: project.messages.slice(0, -1) }
+        : project
+      const history = historyProject.messages
+        .filter((message) => message.role === 'user' || message.role === 'assistant')
+        .slice(-24)
+      const conversation: ModelMessage[] = [{ role: 'system', content: buildSystemPrompt(project) }]
+      for (const message of history) {
+        let content = message.text
+        if (message.attachments?.length) {
+          content = `[К запросу приложено фотографий: ${message.attachments.length}]\n${content}`
+        }
+        if (message.visionReport) {
+          content += `\n[Vision-отчёт по тем фотографиям, только наблюдения и гипотезы]: ${message.visionReport.summary}`
+        }
+        if (content.trim()) conversation.push({ role: message.role, content })
+      }
+
+      if (attachments.length > 0) {
+        const step: ToolStep = {
+          id: randomUUID(),
+          name: 'vision_analysis',
+          label: 'Анализ фотографий',
+          status: 'running',
+          detail: `Проверяю ${attachments.length} фото${attachments.length === 1 ? '' : ' и сопоставляю с моделью'}`,
+          startedAt: new Date().toISOString()
+        }
+        steps.push(step)
+        this.callbacks.emit({ type: 'step', runId, step: { ...step } })
+        try {
+          const equipmentIntent = /(сопл|хотэнд|hotend|экструдер|ремен|натяж|направляющ|вентилятор|кабел|разъ[её]м|ptfe|датчик|hms|каретк|подшипник|нагрев|термистор|дисплей|шестерн|хот-энд|дюза)/i.test(userText)
+          const analysis = await this.vision.analyze(attachments, userText, { mode: equipmentIntent ? 'equipment' : 'part' })
+          visionReport = analysis.report
+          step.status = 'done'
+          step.detail = analysis.report.summary
+          step.finishedAt = new Date().toISOString()
+          this.callbacks.emit({ type: 'step', runId, step: { ...step } })
+          conversation.push({
+            role: 'system',
+            content: [
+              'РЕЗУЛЬТАТ РЕАЛЬНОГО VISION-АНАЛИЗА ФОТОГРАФИЙ.',
+              'Используй только эти наблюдения как визуальные факты. Поле confirmed=true — подтверждённое наблюдение; confirmed=false — предположение.',
+              'Сопоставь отчёт с исходной моделью, если она есть. Не утверждай, что причина дефекта доказана.',
+              'Если пользователь просит исправить, можешь применить допустимые изменения настроек или геометрии инструментами. Не запускай физическую печать.',
+              JSON.stringify(analysis.report).slice(0, 40_000)
+            ].join('\n')
+          })
+        } catch (error) {
+          step.status = 'error'
+          step.detail = error instanceof Error ? error.message : String(error)
+          step.finishedAt = new Date().toISOString()
+          this.callbacks.emit({ type: 'step', runId, step: { ...step } })
+          conversation.push({
+            role: 'system',
+            content: `Vision-анализ фотографий не выполнен: ${step.detail}. Не придумывай содержимое фотографий; сообщи об ошибке и честно предложи повторить после настройки Vision-модели.`
+          })
+        }
+      }
+
+      conversation.push({ role: 'user', content: userText })
+
+      const wantsProcedure = /(как|помог|инструкц|покаж|подтян|почист|замен|открой|проведи|пройди|научи)/i.test(userText)
+      const maintenanceIntent = /(обслуж|регламент|почист|смаз|натяж|ремен|сопл|хотэнд|hotend|экструдер|вентилятор|направляющ|калибров|flow rate|pressure advance|температурн|ремонт|замен)/i.test(userText)
+      if (wantsProcedure && maintenanceIntent && project.deviceId) {
+        const plannerStep: ToolStep = {
+          id: randomUUID(),
+          name: 'planner_maintenance',
+          label: 'Планирование обслуживания',
+          status: 'running',
+          detail: 'Ищу официальную процедуру для выбранного принтера',
+          startedAt: new Date().toISOString()
+        }
+        steps.push(plannerStep)
+        this.callbacks.emit({ type: 'step', runId, step: { ...plannerStep } })
+        try {
+          const search = await this.tools.execute('search_knowledge', { query: userText, device_id: project.deviceId }, {
+            projectId,
+            onProgress: () => undefined
+          })
+          const firstProcedure = Array.isArray((search.data as any).results)
+            ? (search.data as any).results.find((item: any) => item.kind === 'procedure')
+            : null
+          if (firstProcedure) {
+            const procedure = await this.tools.execute('get_maintenance_procedure', { procedure_id: firstProcedure.id, device_id: project.deviceId }, {
+              projectId,
+              onProgress: () => undefined
+            })
+            if (procedure.ui?.type === 'procedure') {
+              procedureInvite = {
+                deviceId: procedure.ui.deviceId,
+                procedureId: procedure.ui.procedureId,
+                title: procedure.ui.title,
+                sourceUrl: procedure.ui.sourceUrl
+              }
+            }
+            conversation.push({
+              role: 'system',
+              content: [
+                'PLANNER НАШЁЛ ОФИЦИАЛЬНУЮ ПРОЦЕДУРУ ДЛЯ ЭТОГО ПРИНТЕРА.',
+                'Используй её шаги, source и URL. Не говори, что инструкция не найдена.',
+                'Не добавляй шаги от другой модели. Не утверждай, что работа выполнена.',
+                JSON.stringify({ search: search.data, procedure: procedure.data }).slice(0, 24_000)
+              ].join('\n')
+            })
+            plannerStep.status = 'done'
+            plannerStep.detail = `Найдена официальная процедура: ${procedure.ui?.type === 'procedure' ? procedure.ui.title : firstProcedure.title}`
+          } else {
+            conversation.push({
+              role: 'system',
+              content: 'PLANNER: точной официальной процедуры для этой модели не найдено. Честно скажи об этом и не подменяй её инструкцией другой модели.'
+            })
+            plannerStep.status = 'done'
+            plannerStep.detail = 'Точной официальной процедуры для этой модели не найдено'
+          }
+        } catch (error) {
+          plannerStep.status = 'error'
+          plannerStep.detail = error instanceof Error ? error.message : String(error)
+          conversation.push({ role: 'system', content: `PLANNER: поиск процедуры не выполнен (${plannerStep.detail}). Не выдумывай инструкцию.` })
+        }
+        plannerStep.finishedAt = new Date().toISOString()
+        this.callbacks.emit({ type: 'step', runId, step: { ...plannerStep } })
+      }
+
+      const diagnosticIntent = /(дефект|шум|вибрац|полос|слой|недоподач|переподач|засор|струн|string|отсло|короб|трещ|люфт|неисправ|ошибк|hms|качеств|пропуск)/i.test(userText)
+      if (diagnosticIntent && project.deviceId) {
+        const diagnosticStep: ToolStep = {
+          id: randomUUID(),
+          name: 'planner_history',
+          label: 'Учёт технической истории',
+          status: 'running',
+          detail: 'Проверяю наработку, обслуживание и прошлые неисправности принтера',
+          startedAt: new Date().toISOString()
+        }
+        steps.push(diagnosticStep)
+        this.callbacks.emit({ type: 'step', runId, step: { ...diagnosticStep } })
+        try {
+          const status = await this.tools.execute('get_maintenance_status', { device_id: project.deviceId }, {
+            projectId,
+            onProgress: () => undefined
+          })
+          conversation.push({
+            role: 'system',
+            content: [
+              'ПЛАНИРОВЩИК ПРОВЕРИЛ ТЕХНИЧЕСКУЮ ИСТОРИЮ ПРИНТЕРА.',
+              'Учитывай её при диагностике, но не объявляй просроченное обслуживание доказанной причиной дефекта.',
+              JSON.stringify(status.data).slice(0, 16_000)
+            ].join('\n')
+          })
+          diagnosticStep.status = 'done'
+          diagnosticStep.detail = status.summary
+        } catch (error) {
+          diagnosticStep.status = 'error'
+          diagnosticStep.detail = error instanceof Error ? error.message : String(error)
+        }
+        diagnosticStep.finishedAt = new Date().toISOString()
+        this.callbacks.emit({ type: 'step', runId, step: { ...diagnosticStep } })
+      }
+
+      const config = this.settings.get().ai
+      for (let turn = 0; turn < 12; turn++) {
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+        const response = config.provider === 'ollama'
+          ? await this.callOllama(conversation as any, signal)
+          : await this.callOpenAI(conversation as any, signal)
+        const assistant = response.message
+        const toolCalls = normalizeToolCalls(assistant.tool_calls)
+        if (toolCalls.length === 0) {
+          finalText = (assistant.content || '').trim()
+          break
+        }
+        conversation.push({
+          role: 'assistant',
+          content: assistant.content || '',
+          tool_calls: toolCalls.map((call) => ({ id: call.id, function: { name: call.function.name, arguments: call.function.arguments } }))
+        } as ModelMessage)
+        for (const call of toolCalls) {
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+          const step: ToolStep = {
+            id: randomUUID(),
+            name: call.function.name,
+            label: this.tools.label(call.function.name),
+            status: 'running',
+            startedAt: new Date().toISOString()
+          }
+          steps.push(step)
+          this.callbacks.emit({ type: 'step', runId, step: { ...step } })
+          try {
+            const args = normalizeArguments(call.function.arguments)
+            const result = await this.tools.execute(call.function.name, args, {
+              projectId,
+              onProgress: (detail) => {
+                step.detail = detail
+                this.callbacks.emit({ type: 'step', runId, step: { ...step } })
+              }
+            })
+            step.status = 'done'
+            step.detail = result.summary
+            step.finishedAt = new Date().toISOString()
+            const slice = (result.data as any)?.slice_id
+            if (typeof slice === 'string') sliceId = slice
+            const verification = (result.data as any)?.settings_verification
+            if (Array.isArray(verification) && verification.length > 0) settingsVerification = verification as SettingsVerification[]
+            const pending = (result.data as any)?.pending
+            if (pending?.title) pendingMaintenanceTitle = String(pending.title)
+            if (result.ui?.type === 'material_catalog') {
+              this.callbacks.emit({ type: 'ui-action', action: 'open-material-catalog' })
+            }
+            if (result.ui?.type === 'procedure') {
+              procedureInvite = {
+                deviceId: result.ui.deviceId,
+                procedureId: result.ui.procedureId,
+                title: result.ui.title,
+                sourceUrl: result.ui.sourceUrl
+              }
+            }
+            conversation.push({
+              role: 'tool',
+              content: JSON.stringify(result.data).slice(0, 30_000),
+              tool_call_id: call.id,
+              tool_name: call.function.name
+            })
+            this.callbacks.projectUpdated(this.projects.getActive())
+            this.callbacks.emit({ type: 'step', runId, step: { ...step } })
+          } catch (error) {
+            step.status = 'error'
+            step.detail = error instanceof Error ? error.message : String(error)
+            step.finishedAt = new Date().toISOString()
+            conversation.push({
+              role: 'tool',
+              content: JSON.stringify({ error: step.detail }).slice(0, 10_000),
+              tool_call_id: call.id,
+              tool_name: call.function.name
+            })
+            this.callbacks.emit({ type: 'step', runId, step: { ...step } })
+          }
+        }
+      }
+      if (!finalText) {
+        try {
+          finalText = await this.summarize(conversation, signal)
+        } catch {
+          // The deterministic status summary below still reports actual tool results.
+        }
+      }
+      if (steps.length > 0) {
+        const verifiedProject = this.projects.getActive()
+        const criticalTools = new Set([
+          'analyze_model', 'repair_model', 'transform_model', 'resize_model', 'auto_orient',
+          'center_on_bed', 'update_print_settings', 'slice_model', 'validate_gcode',
+          'create_custom_material'
+        ])
+        const machineFactsChanged = steps.some((step) => step.status === 'done' && criticalTools.has(step.name))
+        if (!finalText || (machineFactsChanged && !numbersAreGrounded(finalText, verifiedProject))) {
+          finalText = factualSummary(verifiedProject, visionReport)
+        }
+      }
+      if (!finalText) {
+        finalText = fallbackSummary(steps)
+      }
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+      if (settingsVerification.length > 0) {
+        const failed = settingsVerification.filter((item) => !item.applied)
+        const note = failed.length > 0
+          ? `\n\n**Проверка Orca:** ${settingsVerification.length - failed.length} из ${settingsVerification.length} параметров подтверждены. Не применены: ${failed.map((item) => `${item.key} (ожидалось ${String(item.requested)}, получено ${String(item.actual)})`).join('; ')}.`
+          : `\n\n**Проверка Orca:** все ${settingsVerification.length} явно заданных параметров подтверждены в effective-settings.`
+        if (!/проверка orca|effective-settings|подтверждены/i.test(finalText)) finalText += note
+      }
+      if (pendingMaintenanceTitle && !/ожидает подтверждения/i.test(finalText)) {
+        finalText += `\n\nЗапись «${pendingMaintenanceTitle}» ожидает подтверждения в интерфейсе; в историю она ещё не внесена.`
+      }
+      const assistantMessage: ChatMessage = {
+        id: messageId,
+        role: 'assistant',
+        text: finalText,
+        createdAt: new Date().toISOString(),
+        steps,
+        kind: 'workflow',
+        sliceId,
+        visionReport,
+        procedureInvite
+      }
+      await this.projects.appendMessage(projectId, assistantMessage)
+      this.callbacks.projectUpdated(this.projects.getActive())
+      this.callbacks.emit({ type: 'run-complete', runId, message: assistantMessage })
+    } catch (error) {
+      const aborted = error instanceof DOMException && error.name === 'AbortError' || signal.aborted
+      const text = aborted ? 'Остановлено пользователем.' : `Не удалось завершить запрос: ${error instanceof Error ? error.message : String(error)}`
+      const assistantMessage: ChatMessage = {
+        id: messageId,
+        role: 'assistant',
+        text,
+        createdAt: new Date().toISOString(),
+        steps: steps.map((step) => step.status === 'running' ? { ...step, status: 'error', detail: 'Выполнение прервано', finishedAt: new Date().toISOString() } : step),
+        kind: 'workflow',
+        error: true,
+        visionReport
+      }
+      try {
+        await this.projects.appendMessage(projectId, assistantMessage)
+        this.callbacks.projectUpdated(this.projects.getActive())
+      } catch {
+        // Keep the original error visible even if persistence failed.
+      }
+      this.callbacks.emit({ type: 'run-error', runId, error: text, message: assistantMessage })
+    } finally {
+      this.activeRuns.delete(runId)
+      if (this.runningProject === projectId) this.runningProject = null
+    }
+  }
+
+  private async summarize(conversation: ModelMessage[], signal: AbortSignal): Promise<string> {
+    const summaryMessages: ModelMessage[] = [
+      ...conversation,
+      {
+        role: 'system',
+        content: 'Все необходимые инструменты уже выполнены. Не вызывай инструменты. Сформулируй пользователю короткий итог по-русски: что реально сделано, ключевые измеренные результаты, важные ограничения и следующий шаг. Не выдумывай данных.'
+      },
+      { role: 'user', content: 'Сформулируй итог выполнения для меня.' }
+    ]
+    const config = this.settings.get().ai
+    if (config.provider === 'ollama') {
+      const base = normalizeOllamaBase(config.endpoint)
+      const response = await fetch(`${base}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: config.model,
+          stream: false,
+          messages: summaryMessages,
+          options: { temperature: 0.2, num_ctx: 16384, num_predict: 900 }
+        }),
+        signal
+      })
+      if (!response.ok) throw new Error(`Ollama summary HTTP ${response.status}`)
+      const data = await response.json() as { message?: { content?: string } }
+      return (data.message?.content ?? '').trim()
+    }
+    const response = await fetch(`${normalizeOpenAiBase(config.endpoint)}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
+      body: JSON.stringify({ model: config.model, messages: summaryMessages, temperature: 0.2, max_tokens: 900 }),
+      signal
+    })
+    if (!response.ok) throw new Error(`AI summary HTTP ${response.status}`)
+    const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> }
+    return (data.choices?.[0]?.message?.content ?? '').trim()
+  }
+
+  private async callOllama(messages: ModelMessage[], signal: AbortSignal): Promise<{ message: { content: string; tool_calls?: unknown[] } }> {
+    const config = this.settings.get().ai
+    const base = normalizeOllamaBase(config.endpoint)
+    const response = await fetch(`${base}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: config.model,
+        stream: false,
+        messages,
+        tools: this.tools.definitions(),
+        options: { temperature: 0.15, num_ctx: 16384, num_predict: 2200 }
+      }),
+      signal
+    })
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 1000)
+      throw new Error(`Ollama HTTP ${response.status}: ${detail}`)
+    }
+    const data = await response.json() as { message?: { content?: string; tool_calls?: unknown[] } }
+    if (!data.message) throw new Error('Ollama вернул ответ без сообщения.')
+    return { message: { content: data.message.content ?? '', tool_calls: data.message.tool_calls } }
+  }
+
+  private async callOpenAI(messages: ModelMessage[], signal: AbortSignal): Promise<{ message: { content: string; tool_calls?: unknown[] } }> {
+    const config = this.settings.get().ai
+    const response = await fetch(`${normalizeOpenAiBase(config.endpoint)}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
+      body: JSON.stringify({
+        model: config.model,
+        messages,
+        tools: this.tools.definitions(),
+        temperature: 0.15,
+        max_tokens: 2200
+      }),
+      signal
+    })
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 1000)
+      throw new Error(`AI HTTP ${response.status}: ${detail}`)
+    }
+    const data = await response.json() as { choices?: Array<{ message?: { content?: string; tool_calls?: unknown[] } }> }
+    const message = data.choices?.[0]?.message
+    if (!message) throw new Error('AI вернул пустой ответ.')
+    return { message: { content: message.content ?? '', tool_calls: message.tool_calls } }
+  }
+}
+
+function normalizeToolCalls(raw: unknown): ChatToolCall[] {
+  if (!Array.isArray(raw)) return []
+  const result: ChatToolCall[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const call = item as any
+    const name = call.function?.name
+    if (typeof name !== 'string' || !name) continue
+    result.push({
+      id: typeof call.id === 'string' ? call.id : undefined,
+      function: { name, arguments: call.function?.arguments ?? {} }
+    })
+  }
+  return result
+}
+
+function normalizeArguments(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    } catch {
+      return {}
+    }
+  }
+  return {}
+}
+
+function fallbackSummary(steps: ToolStep[]): string {
+  if (steps.length === 0) return 'Запрос обработан, но результат пуст. Уточните задачу.'
+  const completed = steps.filter((step) => step.status === 'done')
+  if (completed.length === 0) return 'Не удалось выполнить действия. Проверьте сообщения об ошибках в шагах.'
+  return `Готово. Выполнено действий: ${completed.length}. ${completed.map((step) => `${step.label}: ${step.detail ?? 'выполнено'}`).join(' ')}`
+}
+
+function factNumbers(project: ProjectState): Set<string> {
+  const values = new Set<string>()
+  const add = (value: number | null | undefined, digits = 3): void => {
+    if (value == null || !Number.isFinite(value)) return
+    for (let d = 0; d <= digits; d++) values.add(String(Number(value.toFixed(d))))
+  }
+  const model = project.models.find((item) => item.id === project.activeModelId) ?? project.models[0]
+  const version = model?.versions.find((item) => item.id === model.activeVersionId) ?? model?.versions.at(-1)
+  if (version) {
+    add(version.analysis.dimensions.x); add(version.analysis.dimensions.y); add(version.analysis.dimensions.z)
+    add(version.analysis.volumeMm3 / 1000); add(version.analysis.triangleCount); add(version.analysis.printabilityScore)
+    add(version.analysis.overhangPercent); add(version.analysis.boundaryEdges); add(version.analysis.nonManifoldEdges)
+    add(version.analysis.degenerateTriangles); add(version.analysis.shells)
+  }
+  add(project.settings.layerHeight); add(project.settings.infillPercent); add(project.settings.walls)
+  add(project.settings.speedMmS); add(project.settings.brimWidth)
+  const material = getMaterial(project.materialId)
+  add(material.nozzleMin); add(material.nozzleMax); add(material.nozzleRecommended); add(material.bedTemp)
+  add(material.bedTempMin); add(material.bedTempMax); add(material.maxVolumetricSpeed); add(material.densityGPerCm3)
+  add(material.dryingTemperatureC); add(material.dryingHours)
+  const slice = [...project.slices].filter((item) => item.modelId === model?.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  if (slice?.stats) {
+    add(slice.stats.timeSeconds)
+    if (slice.stats.timeSeconds != null) {
+      add(slice.stats.timeSeconds / 60, 0)
+      add(slice.stats.timeSeconds / 60 < 1 ? 1 : Math.floor(slice.stats.timeSeconds / 60), 0)
+      add(slice.stats.timeSeconds / 3600, 0)
+      add(Math.floor((slice.stats.timeSeconds % 3600) / 60), 0)
+    }
+    add(slice.stats.weightGrams, 2)
+    add(slice.stats.layerCount)
+    add(slice.stats.volumeCm3, 2)
+  }
+  if (slice?.settings) {
+    add(slice.settings.layerHeight); add(slice.settings.infillPercent); add(slice.settings.walls); add(slice.settings.speedMmS)
+  }
+  return values
+}
+
+function numbersAreGrounded(text: string, project: ProjectState): boolean {
+  const allowed = factNumbers(project)
+  const normalized = text.replace(/\u00A0/g, ' ')
+  const matches = normalized.match(/(?<!\d)(?:\d{1,3}(?: \d{3})+|\d+(?:[.,]\d+)?)(?!\d)/g) ?? []
+  for (const token of matches) {
+    const clean = token.replace(/ /g, '').replace(',', '.')
+    const asNumber = Number(clean)
+    if (!Number.isFinite(asNumber)) continue
+    if (Number.isInteger(asNumber) && asNumber >= 0 && asNumber <= 10) continue
+    if (allowed.has(String(Number(clean)))) continue
+    return false
+  }
+  return true
+}
+
+function factualSummary(project: ProjectState, visionReport?: VisionReport): string {
+  const model = project.models.find((item) => item.id === project.activeModelId) ?? project.models[0]
+  const version = model?.versions.find((item) => item.id === model.activeVersionId) ?? model?.versions.at(-1)
+  const slice = [...project.slices].filter((item) => item.modelId === model?.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  const lines: string[] = []
+  if (visionReport) {
+    lines.push(`Фото: ${visionReport.summary}`)
+    if (visionReport.findings.length > 0) {
+      lines.push(`Видимые дефекты: ${visionReport.findings.map((item) => `${item.title} (${item.confirmed ? 'наблюдение' : 'предположение'})`).join('; ')}.`)
+    }
+    if (visionReport.assumptions.length > 0) {
+      lines.push(`Гипотезы: ${visionReport.assumptions.slice(0, 3).join('; ')}.`)
+    }
+  }
+  if (model) lines.push(`Модель «${model.name}» подготовлена.`)
+  const material = getMaterial(project.materialId)
+  lines.push(`Материал: ${material.name} (${material.type}${material.manufacturer ? `, ${material.manufacturer}` : ''}); профиль ${material.profileName}.`)
+  if (version) {
+    const a = version.analysis
+    lines.push(`Геометрия: ${a.dimensions.x.toFixed(1)}×${a.dimensions.y.toFixed(1)}×${a.dimensions.z.toFixed(1)} мм, объём ${(a.volumeMm3 / 1000).toFixed(2)} см³, треугольников ${a.triangleCount.toLocaleString('ru-RU')}.`)
+    lines.push(a.watertight ? 'Сетка герметична, явных дефектов не найдено.' : `Сетка негерметична: граничных рёбер ${a.boundaryEdges}, неманифолдных ${a.nonManifoldEdges}.`)
+  }
+  if (slice?.stats) {
+    const minutes = slice.stats.timeSeconds == null ? '—' : `${Math.round(slice.stats.timeSeconds / 60)} мин`
+    lines.push(`G-code создан и проверен. Расчётная оценка: ${minutes}, ${slice.stats.weightGrams?.toFixed(1) ?? '—'} г, ${slice.stats.layerCount ?? '—'} слоёв.`)
+  } else if (model) {
+    lines.push('G-code ещё не создавался. Для продолжения нужен слайсинг.')
+  }
+  lines.push('AI не запускал физическую печать. Отправка задания на принтер выполняется только вручную в разделе «Принтеры» после отдельного подтверждения.')
+  return lines.join('\n')
+}
+
+function normalizeOllamaBase(endpoint: string): string {
+  let base = (endpoint || 'http://127.0.0.1:11434').trim().replace(/\/+$/, '')
+  if (base.endsWith('/v1')) base = base.slice(0, -3)
+  return base
+}
+
+function normalizeOpenAiBase(endpoint: string): string {
+  let base = (endpoint || 'https://api.openai.com/v1').trim().replace(/\/+$/, '')
+  if (!/\/v1$/i.test(base)) base += '/v1'
+  return base
+}
