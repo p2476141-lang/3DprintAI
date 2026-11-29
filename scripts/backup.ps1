@@ -1,4 +1,4 @@
-param(
+﻿param(
   [switch]$Build
 )
 
@@ -22,16 +22,17 @@ $source = Join-Path $destination 'source'
 $artifacts = Join-Path $destination 'artifacts'
 New-Item -ItemType Directory -Force -Path $source, $artifacts | Out-Null
 
-robocopy $root $source /E /XD `
-  (Join-Path $root 'node_modules') `
-  (Join-Path $root 'out') `
-  (Join-Path $root 'release') `
-  (Join-Path $root '.git') `
-  (Join-Path $root 'screenshots') `
-  (Join-Path $root 'Бэкапы') `
-  (Join-Path $root '.tmp-cut-handoff') `
-  (Join-Path $root '.tmp-cut-handoff2') `
-  /XF *.log | Out-Null
+$excludeDirs = @(
+  (Join-Path $root 'node_modules'),
+  (Join-Path $root 'out'),
+  (Join-Path $root 'release'),
+  (Join-Path $root '.git'),
+  (Join-Path $root 'screenshots'),
+  (Join-Path $root 'Бэкапы'),
+  (Join-Path $root '.tmp-cut-handoff'),
+  (Join-Path $root '.tmp-cut-handoff2')
+)
+robocopy $root $source /E /XD $excludeDirs /XF *.log | Out-Null
 if ($LASTEXITCODE -gt 7) { throw "robocopy failed with exit code $LASTEXITCODE" }
 
 $setup = Join-Path $root "release\3dprintAI-$version-setup.exe"
@@ -46,19 +47,20 @@ foreach ($file in @($setup, $blockmap, $portable, $latest)) {
 $setupHash = if (Test-Path $setup) { (Get-FileHash $setup -Algorithm SHA256).Hash } else { 'not built' }
 $portableHash = if (Test-Path $portable) { (Get-FileHash $portable -Algorithm SHA256).Hash } else { 'not built' }
 $commit = git rev-parse --short HEAD
-$tag = git describe --tags --exact-match 2>$null
+$tag = (git tag --points-at HEAD | Select-Object -First 1)
 
-@"
-3dprintAI $version
-Backup date: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-Git commit: $commit
-Git tag: $tag
-
-Installer: 3dprintAI-$version-setup.exe
-SHA-256: $setupHash
-Portable: 3dprintAI-$version-portable.exe
-SHA-256: $portableHash
-"@ | Set-Content (Join-Path $destination 'VERSION.txt') -Encoding utf8
+$versionText = @(
+  "3dprintAI $version",
+  "Backup date: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
+  "Git commit: $commit",
+  "Git tag: $tag",
+  "",
+  "Installer: 3dprintAI-$version-setup.exe",
+  "SHA-256: $setupHash",
+  "Portable: 3dprintAI-$version-portable.exe",
+  "SHA-256: $portableHash"
+)
+$versionText | Set-Content (Join-Path $destination 'VERSION.txt') -Encoding utf8
 
 Write-Host "Backup created: $destination"
 Get-ChildItem $artifacts | Select-Object Name, Length | Format-Table -AutoSize
