@@ -95,7 +95,15 @@ export class DeviceManager {
 
   async initialize(): Promise<PrinterDevice[]> {
     await this.load()
-    if (this.devices.length === 0) {
+
+    // Older builds seeded one placeholder device per supported profile.
+    // Those entries look like real printers in the UI, so remove them.
+    const beforeCleanup = this.devices.length
+    this.devices = this.devices.filter((device) => !(device.source === 'profile' && !device.host && !device.serial && !device.accessCodeEncrypted))
+    if (this.devices.length !== beforeCleanup) await this.persist()
+
+    // Tests still need deterministic printer tiles; production starts clean.
+    if (this.devices.length === 0 && process.env.DSH_3DPRINT_SEED_PROFILE_DEVICES === '1') {
       for (const printer of PRINTERS) {
         this.devices.push({
           id: printer.id,

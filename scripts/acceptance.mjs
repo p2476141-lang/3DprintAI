@@ -9,6 +9,8 @@ const env = {
   ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
   DSH_3DPRINT_TEST_HIDDEN: '1',
   DSH_3DPRINT_NO_DISCOVERY: '1',
+  DSH_3DPRINT_SEED_PROFILE_DEVICES: '1',
+  DSH_3DPRINT_SEED_SAMPLE_PROJECT: '1',
   DSH_3DPRINT_USER_DATA: profile
 }
 delete env.ELECTRON_RUN_AS_NODE
@@ -20,7 +22,13 @@ const app = await electron.launch({ args: ['.', `--user-data-dir=${profile}`], c
 try {
   const page = await app.firstWindow()
   await page.waitForSelector('.ai-header', { timeout: 120000 })
-  const boot = await page.evaluate(() => window.api.getBootstrap())
+  let boot = await page.evaluate(() => window.api.getBootstrap())
+  if (!boot.maintenance) {
+    const seededDeviceId = boot.devices[0]?.id
+    assert(seededDeviceId, 'seeded profile device missing')
+    await page.evaluate((id) => window.api.selectDevice(id), seededDeviceId)
+    boot = await page.evaluate(() => window.api.getBootstrap())
+  }
   assert(boot.maintenance, 'maintenance dashboard missing')
   const deviceId = boot.maintenance.deviceId
   assert(boot.maintenance.tasks.length >= 8, `unexpected task count: ${boot.maintenance.tasks.length}`)

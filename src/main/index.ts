@@ -45,11 +45,13 @@ let updater: UpdaterService
 async function updateActivePrinterSettings(patch: Partial<PrintSettings>): Promise<ProjectState> {
   const project = projectService.getActive()
   if (project.deviceId) {
-    const device = await devices.updateDevice(project.deviceId, {
+    const device = devices.list().find((item) => item.id === project.deviceId)
+    if (!device) return projectService.updatePrintSettings(project.id, patch)
+    const updated = await devices.updateDevice(project.deviceId, {
       settings: patch,
       nozzleDiameter: patch.nozzleDiameter
     })
-    return projectService.updatePrintSettings(project.id, { ...device.settings, nozzleDiameter: device.nozzleDiameter })
+    return projectService.updatePrintSettings(project.id, { ...updated.settings, nozzleDiameter: updated.nozzleDiameter })
   }
   return projectService.updatePrintSettings(project.id, patch)
 }
@@ -57,7 +59,8 @@ async function updateActivePrinterSettings(patch: Partial<PrintSettings>): Promi
 async function syncActiveDeviceSettings(): Promise<void> {
   const project = projectService.getActive()
   if (!project.deviceId) return
-  const device = devices.get(project.deviceId)
+  const device = devices.list().find((item) => item.id === project.deviceId)
+  if (!device) return
   await projectService.updatePrintSettings(project.id, { ...device.settings, nozzleDiameter: device.nozzleDiameter })
 }
 
@@ -875,6 +878,7 @@ async function bootstrapServices(): Promise<void> {
     decrypt: (value) => safeStorage.decryptString(Buffer.from(value, 'base64'))
   }, profileRepo, (filamentCode) => materialRepo.byFilamentCode(filamentCode)?.id ?? null, () => projectService.getActive().settings)
   await devices.initialize()
+  await projectService.reconcileDevices(new Set(devices.list().map((device) => device.id)))
   await syncActiveDeviceSettings()
   jobs = new JobService(projectService, devices, () => {
     broadcastProject()

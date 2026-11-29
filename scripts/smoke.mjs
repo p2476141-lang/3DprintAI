@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const profile = join(tmpdir(), `3dprintai-smoke-${Date.now()}`)
-const env = { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true', DSH_3DPRINT_TEST_HIDDEN: '1', DSH_3DPRINT_USER_DATA: profile }
+const env = { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true', DSH_3DPRINT_TEST_HIDDEN: '1', DSH_3DPRINT_SEED_PROFILE_DEVICES: '1', DSH_3DPRINT_SEED_SAMPLE_PROJECT: '1', DSH_3DPRINT_USER_DATA: profile }
 delete env.ELECTRON_RUN_AS_NODE
 
 const packaged = 'release/win-unpacked/3dprintAI.exe'

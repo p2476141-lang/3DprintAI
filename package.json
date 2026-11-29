@@ -1,6 +1,6 @@
 {
   "name": "3dprintai",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "3dprintAI — AI-технолог для подготовки 3D-моделей к печати",
   "main": "out/main/index.js",
   "author": "3dprintAI",
@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "dist": "electron-vite build && electron-builder --win",
     "test:smoke": "node scripts/smoke.mjs",
+    "test:clean-profile": "node scripts/clean-profile-check.mjs",
     "test:knowledge": "tsx scripts/knowledge-test.ts",
     "test:acceptance": "node scripts/acceptance.mjs"
   },

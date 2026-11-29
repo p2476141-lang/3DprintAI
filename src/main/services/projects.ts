@@ -54,8 +54,9 @@ export class ProjectService {
     if (preferred && !available.some((p) => p.id === preferred)) preferred = null
     if (!preferred) preferred = available[0]?.id ?? null
     if (!preferred) {
-      const created = await this.createProject('Мой первый проект')
-      await this.importModel(created.id, this.samplePath())
+      const seedSample = process.env.DSH_3DPRINT_SEED_SAMPLE_PROJECT === '1'
+      const created = await this.createProject(seedSample ? 'Мой первый проект' : 'Новый проект')
+      if (seedSample) await this.importModel(created.id, this.samplePath())
       await this.setPreferredProjectId(created.id)
       return this.requireActive()
     }
@@ -103,7 +104,7 @@ export class ProjectService {
       models: [],
       activeModelId: null,
       printerId: PRINTERS[0].id,
-      deviceId: PRINTERS[0].id,
+      deviceId: null,
       materialId: defaultMaterial.id,
       materialColor: defaultMaterial.color,
       settings: { ...DEFAULT_PRINT_SETTINGS },
@@ -398,6 +399,22 @@ export class ProjectService {
     return structuredClone(project)
   }
 
+  async reconcileDevices(validIds: Set<string>): Promise<void> {
+    const summaries = await this.listProjects()
+    for (const summary of summaries) {
+      try {
+        const project = await this.loadProject(summary.id)
+        if (!project.deviceId || validIds.has(project.deviceId)) continue
+        project.deviceId = null
+        project.updatedAt = now()
+        await this.writeProject(project)
+        if (this.activeId === project.id) this.active = structuredClone(project)
+      } catch {
+        // A broken project is ignored here; the normal project UI still reports it.
+      }
+    }
+  }
+
   async appendAttachment(projectId: string, attachment: ChatAttachment): Promise<ProjectState> {
     const project = await this.loadProject(projectId)
     project.attachments.push(attachment)
@@ -647,7 +664,7 @@ export class ProjectService {
     parsed.messages ??= []
     parsed.jobs ??= []
     parsed.attachments ??= []
-    parsed.deviceId ??= parsed.printerId
+    parsed.deviceId ??= null
     parsed.materialColor ??= getMaterial(parsed.materialId).color
     parsed.settings = { ...DEFAULT_PRINT_SETTINGS, ...(parsed.settings ?? {}) }
     return parsed
