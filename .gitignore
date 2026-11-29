@@ -157,6 +157,7 @@ vite.config.ts.timestamp-*
 .nx/migrate-runs
 
 # 3dprintAI
+Бэкапы/
 release/
 out/
 .tmp-*

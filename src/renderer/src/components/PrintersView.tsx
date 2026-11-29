@@ -141,7 +141,6 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
   const [stoppingJob, setStoppingJob] = useState(false)
   const [dispatchSource, setDispatchSource] = useState<PrintJob | null | undefined>(undefined)
   const [pushedDevices, setPushedDevices] = useState<PrinterDevice[] | null>(null)
-  const [addingAms, setAddingAms] = useState(false)
   const [maintenanceByDevice, setMaintenanceByDevice] = useState<Record<string, MaintenanceDashboard | null>>({})
 
   const devices = pushedDevices ?? data.devices
@@ -392,21 +391,6 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
       notify('error', errorMessage(error))
     } finally {
       setScanning(false)
-    }
-  }
-
-  async function addVirtualAms(): Promise<void> {
-    setAddingAms(true)
-    try {
-      const result = await window.api.addVirtualAmsDevice()
-      if (!result.ok || !result.data) {
-        notify('error', result.error ?? 'Не удалось создать виртуальный AMS.')
-        return
-      }
-      onBootstrap(result.data)
-      notify('success', 'Виртуальный A1 с AMS Lite создан. Это тестовое устройство: физическая печать с него запрещена.')
-    } finally {
-      setAddingAms(false)
     }
   }
 
@@ -729,9 +713,6 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
           </button>
           <button className="secondary-button" onClick={() => void refreshDeviceState()} disabled={busy || refreshing || scanning} title={busy ? 'Дождитесь завершения текущей операции.' : undefined}>
             {refreshing ? <LoaderCircle size={16} className="spin" /> : <RefreshCw size={16} />} {refreshing ? 'Обновляю…' : 'Обновить'}
-          </button>
-          <button className="secondary-button" onClick={() => void addVirtualAms()} disabled={busy || scanning || addingAms} title="Тестовый A1 с четырьмя слотами AMS Lite">
-            {addingAms ? <LoaderCircle size={16} className="spin" /> : <Plus size={16} />} Виртуальный AMS
           </button>
           <button className="secondary-button" onClick={openManual} disabled={busy || scanning} title={busy ? 'Дождитесь завершения текущей операции.' : undefined}>
             <Plus size={16} /> Добавить вручную

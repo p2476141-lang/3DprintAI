@@ -18,6 +18,7 @@
     "dist": "electron-vite build && electron-builder --win",
     "test:smoke": "node scripts/smoke.mjs",
     "test:clean-profile": "node scripts/clean-profile-check.mjs",
+    "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1",
     "test:knowledge": "tsx scripts/knowledge-test.ts",
     "test:acceptance": "node scripts/acceptance.mjs"
   },
