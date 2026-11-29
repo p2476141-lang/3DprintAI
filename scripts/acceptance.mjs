@@ -88,6 +88,9 @@ try {
   const knowledge = await page.evaluate(() => window.api.searchKnowledge('PTFE', 'bambu-a1'))
   assert(knowledge.ok && Array.isArray(knowledge.data) && knowledge.data.length > 0, 'PTFE knowledge search empty')
 
+  const canSlice = boot.orcaStatus.available
+  let verification = []
+  if (canSlice) {
   const settings = await page.evaluate(() => window.api.updatePrintSettings({
     flowRatio: 0.98,
     nozzleTemp: 215,
@@ -127,7 +130,7 @@ try {
   assert(settings.ok, `settings update failed: ${settings.error}`)
   const slice = await page.evaluate(() => window.api.sliceCurrent())
   assert(slice.ok && slice.data, `slicing failed: ${slice.error}`)
-  const verification = slice.data.slice?.settingsVerification ?? []
+  verification = slice.data.slice?.settingsVerification ?? []
   assert(verification.length > 0, 'effective-settings verification missing')
   assert(verification.every((item) => item.applied), `not all settings applied: ${JSON.stringify(verification.filter((item) => !item.applied))}`)
 
@@ -137,8 +140,10 @@ try {
   const deleted = await page.evaluate((jobId) => window.api.deleteJob(jobId), deletable.id)
   assert(deleted.ok, `job delete failed: ${deleted.error}`)
   assert(!deleted.data.jobs.some((job) => job.id === deletable.id), 'deleted job still present')
+  }
 
-  console.log(`Acceptance OK: tasks=${boot.maintenance.tasks.length}, history=${confirmedCalibration.data.history.length}, procedure-steps=${procedure.data.steps.length}, settings=${verification.length}`)
+  if (!canSlice) console.log('Acceptance: OrcaSlicer not found — slicing checks skipped.')
+  console.log(`Acceptance OK: tasks=${boot.maintenance.tasks.length}, history=${confirmedCalibration.data.history.length}, procedure-steps=${procedure.data.steps.length}, settings=${canSlice ? verification.length : 'skipped'}`)
 } finally {
   await app.close()
   rmSync(profile, { recursive: true, force: true })
