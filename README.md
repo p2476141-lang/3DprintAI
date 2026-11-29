@@ -230,6 +230,14 @@ AI-технологом, сервисным инженером и специал
 - Калибровки: импорт реального `OrcaCube v2.3mf` из `resources/samples/`, а не
   генерация условного куба.
 
+### Обновления
+
+- NSIS-установщик для Windows 10/11 x64 и portable-сборка.
+- Автообновление через `electron-updater` и GitHub Releases.
+- Проверка при запуске и каждые 4 часа; кнопка «Проверить обновления» в разделе «О программе».
+- Обновление не устанавливается во время активной печати.
+- Portable-сборка не обновляется автоматически: новую версию нужно скачать с GitHub Releases.
+
 ## Требования
 
 - Windows 10/11 x64.
@@ -257,8 +265,10 @@ npm run dist
 ```
 
 - **Скачать:** [GitHub Releases](https://github.com/p2476141-lang/3DprintAI/releases/latest)
+- **Установщик:** `release/3dprintAI-1.7.0-setup.exe`
 - **Портативная сборка:** `release/3dprintAI-1.7.0-portable.exe`
-- **SHA-256:** `D12D4469217255144F2244EAE867C36F876BBC98A692C5FF6217A6E8F238776E`
+- **SHA-256 установщика:** `749CF3868EAE3A595B4B5E62C98124FBD3744E214B5578730AA6FA59AE0668CC`
+- **SHA-256 portable:** `C6E12C150588FD66059AE3BE63BE1B50BD82BD4DEF4CE13FF7B5484A84D4DDE4`
 
 ## Сообщество и поддержка
 

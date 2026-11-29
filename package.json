@@ -15,13 +15,14 @@
     "start": "electron-vite preview",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",
-    "dist": "electron-vite build && electron-builder --win portable",
+    "dist": "electron-vite build && electron-builder --win",
     "test:smoke": "node scripts/smoke.mjs",
     "test:knowledge": "tsx scripts/knowledge-test.ts",
     "test:acceptance": "node scripts/acceptance.mjs"
   },
   "dependencies": {
     "basic-ftp": "^6.2.6",
+    "electron-updater": "^6.8.11",
     "fast-xml-parser": "^5.2.5",
     "fflate": "^0.8.2",
     "lucide-react": "^0.468.0",
@@ -62,11 +63,37 @@
         "to": "resources"
       }
     ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "p2476141-lang",
+        "repo": "3DprintAI",
+        "releaseType": "draft"
+      }
+    ],
     "win": {
       "target": [
-        "portable"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "resources/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "3dprintAI-${version}-setup.${ext}"
     },
     "portable": {
       "artifactName": "3dprintAI-${version}-portable.exe"

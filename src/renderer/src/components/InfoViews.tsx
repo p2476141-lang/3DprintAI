@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  Box, Camera, CheckCircle2, ChevronRight, Cpu, ExternalLink, FileCode2, Github, Info, Layers3, LoaderCircle, Palette, Printer, Send, ShieldCheck,
+  Box, Camera, CheckCircle2, ChevronRight, Cpu, Download, ExternalLink, FileCode2, Github, Info, Layers3, LoaderCircle, Palette, Printer, RefreshCw, RotateCcw, Send, ShieldCheck,
   SlidersHorizontal, Sparkles, Star, Wrench
 } from 'lucide-react'
-import type { BootstrapData, CalibrationKind, PendingMaintenanceRecord, ProjectState } from '../../../shared/types'
+import type { BootstrapData, CalibrationKind, PendingMaintenanceRecord, ProjectState, UpdateStatus } from '../../../shared/types'
 import type { AppView } from './Sidebar'
 import telegramQr from '../assets/telegram-qr-styled.png'
 
@@ -173,7 +173,72 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   )
 }
 
+const RELEASES_URL = 'https://github.com/p2476141-lang/3DprintAI/releases/latest'
+
+function updateMessage(status: UpdateStatus, current: string): string {
+  switch (status.state) {
+    case 'idle':
+      return 'Проверка выполняется автоматически при запуске и каждые 4 часа. Можно проверить вручную.'
+    case 'checking':
+      return 'Проверяем обновления…'
+    case 'not-available':
+      return `У вас последняя версия ${status.version}.`
+    case 'available':
+      return `Доступна версия ${status.version}. Скачиваем обновление…`
+    case 'downloading':
+      return `Скачиваем обновление${status.version ? ` ${status.version}` : ''}: ${status.percent}%.`
+    case 'downloaded':
+      return `Версия ${status.version} скачана. Перезапустите приложение, чтобы установить её.`
+    case 'error':
+      return `Не удалось проверить обновления: ${status.message}`
+    case 'disabled':
+      return status.message
+    case 'portable':
+      return 'Portable-сборка не обновляется автоматически. Скачайте новую версию с GitHub Releases.'
+    default:
+      return `Версия ${current}.`
+  }
+}
+
 export function AboutView({ data }: { data: BootstrapData }) {
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ state: 'idle' })
+  const [checking, setChecking] = useState(false)
+  const [installing, setInstalling] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const remove = window.api.onUpdateStatus((status) => {
+      if (active) setUpdateStatus(status)
+    })
+    void window.api.getUpdateStatus().then((result) => {
+      if (active && result.ok && result.data) setUpdateStatus(result.data)
+    })
+    return () => {
+      active = false
+      remove()
+    }
+  }, [])
+
+  async function checkUpdates(): Promise<void> {
+    setChecking(true)
+    try {
+      const result = await window.api.checkForUpdates()
+      if (!result.ok || !result.data) setUpdateStatus({ state: 'error', message: result.error ?? 'Не удалось проверить обновления.' })
+      else setUpdateStatus(result.data)
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  async function installUpdate(): Promise<void> {
+    setInstalling(true)
+    const result = await window.api.installUpdate()
+    if (!result.ok) {
+      setInstalling(false)
+      setUpdateStatus({ state: 'error', message: result.error ?? 'Не удалось установить обновление.' })
+    }
+  }
+
   const capabilities = [
     { icon: <Box size={18} />, title: 'Импорт и 3D-просмотр', text: 'STL и 3MF, интерактивная камера, проверка геометрии.' },
     { icon: <Sparkles size={18} />, title: 'AI-технолог', text: `${data.aiStatus.provider} · ${data.aiStatus.model}; реальные вызовы инструментов.` },
@@ -196,6 +261,42 @@ export function AboutView({ data }: { data: BootstrapData }) {
           <div>
             <h2>3dprintAI</h2>
             <p>Единое рабочее пространство, в котором AI понимает задачу, вызывает реальные инструменты и объясняет результат простым языком.</p>
+          </div>
+        </section>
+        <section className="about-updates" aria-live="polite">
+          <div className="about-updates-copy">
+            <span className="eyebrow">Обновления</span>
+            <h3>{updateStatus.state === 'downloaded' ? `Версия ${updateStatus.version} готова` : `Версия ${data.appVersion}`}</h3>
+            <p>{updateMessage(updateStatus, data.appVersion)}</p>
+            {updateStatus.state === 'downloading' && (
+              <div className="update-progress" role="progressbar" aria-valuenow={updateStatus.percent} aria-valuemin={0} aria-valuemax={100}>
+                <span style={{ width: `${updateStatus.percent}%` }} />
+              </div>
+            )}
+          </div>
+          <div className="about-updates-actions">
+            {updateStatus.state === 'downloaded' ? (
+              <button className="primary-button" onClick={() => void installUpdate()} disabled={installing}>
+                {installing ? <LoaderCircle size={15} className="spin" /> : <RotateCcw size={15} />} Перезапустить и установить
+              </button>
+            ) : updateStatus.state === 'portable' ? (
+              <button className="primary-button" onClick={() => void window.api.openExternal(RELEASES_URL)}>
+                <Download size={15} /> Скачать новую версию
+              </button>
+            ) : (
+              <button
+                className="secondary-button"
+                onClick={() => void checkUpdates()}
+                disabled={checking || updateStatus.state === 'checking' || updateStatus.state === 'downloading' || updateStatus.state === 'disabled'}
+              >
+                {checking || updateStatus.state === 'checking' ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />} Проверить обновления
+              </button>
+            )}
+            {updateStatus.state === 'error' && (
+              <button className="secondary-button" onClick={() => void window.api.openExternal(RELEASES_URL)}>
+                <Download size={15} /> Скачать вручную
+              </button>
+            )}
           </div>
         </section>
         <section className="about-capabilities">

@@ -802,6 +802,17 @@ export interface OrcaStatus {
   message: string
 }
 
+export type UpdateStatus =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'not-available'; version: string }
+  | { state: 'available'; version: string }
+  | { state: 'downloading'; version?: string; percent: number }
+  | { state: 'downloaded'; version: string }
+  | { state: 'error'; message: string }
+  | { state: 'disabled'; message: string }
+  | { state: 'portable' }
+
 export interface BootstrapData {
   project: ProjectState
   projects: ProjectSummary[]
@@ -951,6 +962,10 @@ export type RendererApi = {
   updateSettings: (patch: { ai?: Partial<AppSettings['ai']>; orcaPath?: string }) => Promise<IpcResult<BootstrapData>>
   testAiConnection: () => Promise<IpcResult<AiStatus>>
   detectOrca: () => Promise<IpcResult<OrcaStatus>>
+  checkForUpdates: () => Promise<IpcResult<UpdateStatus>>
+  getUpdateStatus: () => Promise<IpcResult<UpdateStatus>>
+  installUpdate: () => Promise<IpcResult>
+  onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void
   listAiModels: () => Promise<IpcResult<string[]>>
   discoverDevices: () => Promise<IpcResult<DeviceDiscoveryResult>>
   addDiscoveredDevice: (input: AddDiscoveredDeviceInput) => Promise<IpcResult<PrinterDevice>>

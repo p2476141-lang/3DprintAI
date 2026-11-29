@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AiEvent, BootstrapData, PrinterDevice, ProjectState, RendererApi } from '../shared/types'
+import type { AiEvent, BootstrapData, PrinterDevice, ProjectState, RendererApi, UpdateStatus } from '../shared/types'
 
 const api: RendererApi = {
   getBootstrap: () => ipcRenderer.invoke('app:bootstrap'),
@@ -11,6 +11,7 @@ const api: RendererApi = {
   onBootstrapUpdated: (callback) => subscribe<BootstrapData>('bootstrap:updated', callback),
   onDevicesUpdated: (callback) => subscribe<PrinterDevice[]>('devices:updated', callback),
   onOperationProgress: (callback) => subscribe('operation:progress', callback),
+  onUpdateStatus: (callback) => subscribe<UpdateStatus>('update:status', callback),
   pickPhotos: () => ipcRenderer.invoke('photos:pick'),
   addPhotoPaths: (paths) => ipcRenderer.invoke('photos:add-paths', paths),
   getAttachmentPreview: (attachmentId) => ipcRenderer.invoke('photos:preview', attachmentId),
@@ -36,6 +37,9 @@ const api: RendererApi = {
   openExternal: (url) => ipcRenderer.invoke('external:open', url),
   updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
   testAiConnection: () => ipcRenderer.invoke('ai:status'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  getUpdateStatus: () => ipcRenderer.invoke('update:status'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
   detectOrca: () => ipcRenderer.invoke('settings:detect-orca'),
   listAiModels: () => ipcRenderer.invoke('ai:models'),
   discoverDevices: () => ipcRenderer.invoke('devices:discover'),

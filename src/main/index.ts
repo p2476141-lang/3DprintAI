@@ -21,6 +21,7 @@ import { MaintenanceService } from './services/maintenance'
 import { CalibrationService } from './services/calibration'
 import { CutService } from './services/cut'
 import { activeVersion } from './services/projects'
+import { UpdaterService } from './updater'
 
 let mainWindow: BrowserWindow | null = null
 let settingsService: SettingsService
@@ -39,6 +40,7 @@ let knowledge: KnowledgeRepository
 let maintenance: MaintenanceService
 let calibration: CalibrationService
 let ai: AIService
+let updater: UpdaterService
 
 async function updateActivePrinterSettings(patch: Partial<PrintSettings>): Promise<ProjectState> {
   const project = projectService.getActive()
@@ -57,6 +59,19 @@ async function syncActiveDeviceSettings(): Promise<void> {
   if (!project.deviceId) return
   const device = devices.get(project.deviceId)
   await projectService.updatePrintSettings(project.id, { ...device.settings, nozzleDiameter: device.nozzleDiameter })
+}
+
+function hasActivePrint(): boolean {
+  try {
+    const project = projectService.getActive()
+    if (project.jobs.some((job) => job.status === 'printing' || job.status === 'starting')) return true
+    return devices.list().some((device) => {
+      const state = device.telemetry?.gcodeState?.toUpperCase()
+      return state === 'PREPARE' || state === 'RUNNING' || state === 'PAUSE'
+    })
+  } catch {
+    return false
+  }
 }
 
 if (process.env.DSH_3DPRINT_USER_DATA) {
@@ -163,6 +178,19 @@ function createWindow(): void {
 function registerIpc(): void {
   ipcMain.handle('app:bootstrap', async () => makeBootstrap())
   ipcMain.handle('app:refresh-bootstrap', async () => makeBootstrap())
+
+  ipcMain.handle('update:check', async () => {
+    try { return { ok: true, data: await updater.check() } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  ipcMain.handle('update:status', async () => {
+    try { return { ok: true, data: updater.getStatus() } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  ipcMain.handle('update:install', async () => {
+    try { return await updater.install() }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
 
   ipcMain.handle('ai:send', async (_event, text: string, photoIds: string[] = []) => {
     try {
@@ -880,6 +908,10 @@ async function bootstrapServices(): Promise<void> {
     },
     projectUpdated: () => broadcastProject()
   })
+  updater = new UpdaterService({
+    send: (status) => send('update:status', status),
+    hasActivePrint
+  })
   devices.onChange((list) => {
     send('devices:updated', list)
     for (const device of list) {
@@ -908,6 +940,7 @@ app.whenReady().then(async () => {
     await bootstrapServices()
     registerIpc()
     createWindow()
+    updater.start()
     if (process.env.DSH_3DPRINT_TEST_HIDDEN !== '1' && process.env.DSH_3DPRINT_NO_DISCOVERY !== '1') {
       setTimeout(() => {
         void devices.autoConnectConfigured().catch(() => undefined)
@@ -929,5 +962,6 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  updater?.dispose()
   void devices?.shutdown().catch(() => undefined)
 })
