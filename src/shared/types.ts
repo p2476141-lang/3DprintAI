@@ -532,6 +532,31 @@ export interface VisionReport {
   photoIds: string[]
 }
 
+export type DefectKind = 'stringing' | 'warping' | 'layer_shift' | 'under_extrusion' | 'over_extrusion' | 'poor_bridging' | 'layer_adhesion' | 'unknown'
+
+export interface DefectFixChange {
+  key: keyof PrintSettings
+  from: number | string | boolean | null | undefined
+  to: number | string | boolean
+  reason: string
+}
+
+export interface DefectCalibration {
+  test: string
+  reason: string
+  url: string
+}
+
+export interface DefectFixPlan {
+  kind: DefectKind
+  label: string
+  confidence: 'low' | 'medium' | 'high'
+  changes: DefectFixChange[]
+  patches: Partial<PrintSettings>
+  calibration: DefectCalibration | null
+  notes: string[]
+}
+
 export type ChatRole = 'user' | 'assistant'
 
 export interface ToolStep {
@@ -557,6 +582,7 @@ export interface ChatMessage {
   error?: boolean
   attachments?: ChatAttachment[]
   visionReport?: VisionReport
+  defectFix?: DefectFixPlan
   procedureInvite?: {
     deviceId: string
     procedureId: string

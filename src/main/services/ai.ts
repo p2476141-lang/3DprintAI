@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type {
-  AiEvent, AiStatus, ChatAttachment, ChatMessage, ProjectState, SettingsVerification, ToolStep, VisionReport
+  AiEvent, AiStatus, ChatAttachment, ChatMessage, DefectFixPlan, ProjectState, SettingsVerification, ToolStep, VisionReport
 } from '../../shared/types'
 import type { SettingsService } from './settings'
 import type { ProjectService } from './projects'
@@ -8,7 +8,8 @@ import type { OrcaService } from './slicer'
 import type { ToolRegistry } from './tools'
 import type { VisionService } from './vision'
 import { buildSystemPrompt } from './tools'
-import { getMaterial } from './catalog'
+import { getMaterial, getPrinter } from './catalog'
+import { defectToolArgs, planDefectFix } from './defects'
 
 interface ChatToolCall {
   id?: string
@@ -169,6 +170,7 @@ export class AIService {
     let finalText = ''
     let sliceId: string | undefined
     let visionReport: VisionReport | undefined
+    let defectFix: DefectFixPlan | undefined
     let procedureInvite: ChatMessage['procedureInvite']
     let settingsVerification: SettingsVerification[] = []
     let pendingMaintenanceTitle: string | null = null
@@ -217,6 +219,7 @@ export class AIService {
               'РЕЗУЛЬТАТ РЕАЛЬНОГО VISION-АНАЛИЗА ФОТОГРАФИЙ.',
               'Используй только эти наблюдения как визуальные факты. Поле confirmed=true — подтверждённое наблюдение; confirmed=false — предположение.',
               'Сопоставь отчёт с исходной моделью, если она есть. Не утверждай, что причина дефекта доказана.',
+              'Если на фото другой объект, всё равно используй подтверждённые видимые дефекты печати. Несовпадение с моделью не отменяет диагноз по самому изделию.',
               'Если пользователь просит исправить, можешь применить допустимые изменения настроек или геометрии инструментами. Не запускай физическую печать.',
               JSON.stringify(analysis.report).slice(0, 40_000)
             ].join('\n')
@@ -229,6 +232,74 @@ export class AIService {
           conversation.push({
             role: 'system',
             content: `Vision-анализ фотографий не выполнен: ${step.detail}. Не придумывай содержимое фотографий; сообщи об ошибке и честно предложи повторить после настройки Vision-модели.`
+          })
+        }
+      }
+
+      const applyIntent = /(исправ|измен|примен|помен|настро|устрани|подбери|что делать|как убрать)/i.test(userText)
+      if (visionReport && applyIntent) {
+        const activeProject = this.projects.getActive()
+        const plan = planDefectFix(visionReport, activeProject.settings, getMaterial(activeProject.materialId), getPrinter(activeProject.printerId))
+        defectFix = plan
+
+        if (plan.changes.length > 0) {
+          const fixStep: ToolStep = {
+            id: randomUUID(),
+            name: 'apply_defect_fix',
+            label: 'Исправление дефекта',
+            status: 'running',
+            detail: `${plan.label}: применяю безопасные параметры`,
+            startedAt: new Date().toISOString()
+          }
+          steps.push(fixStep)
+          this.callbacks.emit({ type: 'step', runId, step: { ...fixStep } })
+          try {
+            const result = await this.tools.execute('update_print_settings', defectToolArgs(plan), {
+              projectId,
+              onProgress: (detail) => {
+                fixStep.detail = detail
+                this.callbacks.emit({ type: 'step', runId, step: { ...fixStep } })
+              }
+            })
+            fixStep.status = 'done'
+            fixStep.detail = result.summary
+            fixStep.finishedAt = new Date().toISOString()
+            const updated = this.projects.getActive()
+            this.callbacks.projectUpdated(updated)
+            conversation.push({
+              role: 'system',
+              content: [
+                'ПЛАН ИСПРАВЛЕНИЯ УЖЕ ПРИМЕНЁН К ПРОЕКТУ И СОХРАНЁН.',
+                'Не спрашивай разрешения и не предлагай «хотите, чтобы я изменил» — изменения уже внесены.',
+                'Объясни, что именно изменено и почему. Если нужна калибровка, предложи конкретный тест и дай ссылку только как обоснование, а не как обязательный шаг.',
+                JSON.stringify({
+                  label: plan.label,
+                  confidence: plan.confidence,
+                  changes: plan.changes,
+                  calibration: plan.calibration,
+                  notes: plan.notes
+                }).slice(0, 12_000)
+              ].join('\n')
+            })
+            this.callbacks.emit({ type: 'step', runId, step: { ...fixStep } })
+          } catch (error) {
+            fixStep.status = 'error'
+            fixStep.detail = error instanceof Error ? error.message : String(error)
+            fixStep.finishedAt = new Date().toISOString()
+            conversation.push({
+              role: 'system',
+              content: `ПЛАН ИСПРАВЛЕНИЯ НЕ ПРИМЕНЁН: ${fixStep.detail}. Не утверждай, что настройки изменены.`
+            })
+            this.callbacks.emit({ type: 'step', runId, step: { ...fixStep } })
+          }
+        } else if (plan.calibration) {
+          conversation.push({
+            role: 'system',
+            content: [
+              'ПО ФОТО НЕЛЬЗЯ УВЕРЕННО ПРИМЕНИТЬ ИЗМЕНЕНИЯ БЕЗ КАЛИБРОВКИ.',
+              'Предложи конкретный тест и объясни причину. Ссылку дай только как источник процедуры.',
+              JSON.stringify({ label: plan.label, confidence: plan.confidence, calibration: plan.calibration, notes: plan.notes }).slice(0, 8_000)
+            ].join('\n')
           })
         }
       }
@@ -444,6 +515,9 @@ export class AIService {
       if (pendingMaintenanceTitle && !/ожидает подтверждения/i.test(finalText)) {
         finalText += `\n\nЗапись «${pendingMaintenanceTitle}» ожидает подтверждения в интерфейсе; в историю она ещё не внесена.`
       }
+      if (defectFix?.calibration && !/калибров/i.test(finalText)) {
+        finalText += `\n\n**Калибровка:** ${defectFix.calibration.test} — ${defectFix.calibration.reason}\n${defectFix.calibration.url}`
+      }
       const assistantMessage: ChatMessage = {
         id: messageId,
         role: 'assistant',
@@ -453,6 +527,7 @@ export class AIService {
         kind: 'workflow',
         sliceId,
         visionReport,
+        defectFix,
         procedureInvite
       }
       await this.projects.appendMessage(projectId, assistantMessage)
