@@ -173,7 +173,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   )
 }
 
-const RELEASES_URL = 'https://github.com/p2476141-lang/3DprintAI/releases/latest'
+const RELEASES_URL = 'https://github.com/p2476141-lang/3DprintAI/releases'
 
 function updateMessage(status: UpdateStatus, current: string): string {
   switch (status.state) {
@@ -190,7 +190,7 @@ function updateMessage(status: UpdateStatus, current: string): string {
     case 'downloaded':
       return `Версия ${status.version} скачана. Перезапустите приложение, чтобы установить её.`
     case 'error':
-      return `Не удалось проверить обновления: ${status.message}`
+      return status.message
     case 'disabled':
       return status.message
     case 'portable':

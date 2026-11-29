@@ -11,7 +11,14 @@ type UpdaterOptions = {
 }
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  const message = error instanceof Error ? error.message : String(error)
+  if (/no published versions|404|not found/i.test(message)) {
+    return 'На GitHub пока нет опубликованных релизов. Для тестовой версии это нормально.'
+  }
+  if (/net::|ENOTFOUND|ECONN|ETIMEDOUT|network|internet/i.test(message)) {
+    return 'Не удалось связаться с GitHub. Проверьте интернет и попробуйте ещё раз.'
+  }
+  return `Не удалось проверить обновления: ${message}`
 }
 
 export class UpdaterService {
