@@ -433,6 +433,9 @@ export class AIService {
           this.callbacks.emit({ type: 'step', runId, step: { ...step } })
           try {
             const args = normalizeArguments(call.function.arguments)
+            if (defectFix && call.function.name === 'update_print_settings') {
+              throw new Error('Настройки уже применены автоматически по плану исправления. Повторное изменение запрещено, чтобы не перезаписать безопасные значения.')
+            }
             const result = await this.tools.execute(call.function.name, args, {
               projectId,
               onProgress: (detail) => {

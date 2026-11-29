@@ -78,7 +78,6 @@ function buildPlan(
       if (numberOr(settings.brimWidth, 0) < 5) {
         addChange(changes, settings, 'brimWidth', 5, 'Кайма увеличивает площадь контакта с столом.')
       }
-      addChange(changes, settings, 'firstLayerFan', 0, 'На первом слое обдув выключен, чтобы пластик не остывал слишком быстро.')
       calibration = {
         test: 'First layer + bed leveling',
         reason: 'Warping часто лечится уровнем стола, первым слоем и температурой стола, а не настройками экструзии.',
@@ -186,6 +185,7 @@ export function planDefectFix(report: VisionReport, settings: PrintSettings, mat
   const confirmed = report.findings.some((finding) => finding.confirmed)
   const confidence: DefectFixPlan['confidence'] = confirmed ? 'high' : report.findings.length > 0 ? 'medium' : 'low'
 
+  if (/(мост|bridge|провис)/i.test(text)) return buildPlan('poor_bridging', 'Плохие мосты', confidence, settings, material, printer)
   if (/(string|ните|паутин|волос|ooz)/i.test(text)) return buildPlan('stringing', 'Stringing / нити', confidence, settings, material, printer)
   if (/(warp|отсло|откле|деформ|загиб|угол|адгез)/i.test(text)) return buildPlan('warping', 'Warping / отрыв от стола', confidence, settings, material, printer)
   if (/(shift|сдвиг|смещен|смещён|слои.?сдвин)/i.test(text)) return buildPlan('layer_shift', 'Layer shift / сдвиг слоёв', confidence, settings, material, printer)
