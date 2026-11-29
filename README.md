@@ -2,7 +2,7 @@
 
 **ИИ-технолог для 3D-печати на Windows: проверка модели, подготовка G-code, управление Bambu Lab и разбор дефектов по фото — в одном окне.**
 
-[**Скачать установщик**](https://github.com/p2476141-lang/3DprintAI/releases/latest) · [Telegram](https://t.me/+JmL1YToRr2o3NDUy) · [GitHub](https://github.com/p2476141-lang/3DprintAI)
+[**Скачать установщик**](https://github.com/p2476141-lang/3DprintAI/releases/latest) · [Telegram](https://t.me/+JmL1YToRr2o3NDUy)
 
 ![Главное окно 3dprintAI](docs/images/01-ai.png)
 
