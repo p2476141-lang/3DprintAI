@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { clipboard, contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AiEvent, BootstrapData, PrinterDevice, ProjectState, RendererApi, UpdateStatus } from '../shared/types'
 
 const api: RendererApi = {
@@ -40,6 +40,8 @@ const api: RendererApi = {
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   getUpdateStatus: () => ipcRenderer.invoke('update:status'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
+  completeSetup: () => ipcRenderer.invoke('setup:complete'),
+  copyText: (text) => clipboard.writeText(text),
   detectOrca: () => ipcRenderer.invoke('settings:detect-orca'),
   listAiModels: () => ipcRenderer.invoke('ai:models'),
   discoverDevices: () => ipcRenderer.invoke('devices:discover'),

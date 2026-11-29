@@ -560,6 +560,40 @@ h1, h2, h3, p { margin: 0; }
 .modal h2 { font-size: 19px; color: #20364f; letter-spacing: -.3px; }
 .modal-sub { color: #8293a8; font-size: 11.5px; line-height: 1.45; margin-top: 6px; margin-bottom: 16px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 18px; }
+
+.setup-modal { width: 820px; max-height: min(92vh, 820px); overflow-y: auto; padding: 24px 26px; }
+.setup-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.setup-header h2 { font-size: 23px; letter-spacing: -.45px; }
+.setup-header p { color: #7c8ea5; font-size: 11px; line-height: 1.5; margin-top: 6px; max-width: 620px; }
+.setup-summary { display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 10px 12px; background: #f3f8ff; border: 1px solid #e0ecfa; border-radius: 10px; color: #647d99; font-size: 10.5px; }
+.setup-summary-count { font-weight: 760; color: #3a6ea8; font-variant-numeric: tabular-nums; }
+.setup-summary-count.ready { color: #1c8a5b; }
+.setup-steps { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.setup-step { display: flex; gap: 12px; padding: 14px; border: 1px solid #e4ecf7; border-radius: 12px; background: #fff; }
+.setup-step.ready { border-color: #ccebd9; background: #fbfffd; }
+.setup-step-icon { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; flex: 0 0 auto; background: #f1f6fd; color: #4b82c3; }
+.setup-step.ready .setup-step-icon { background: #eafaf1; color: #239766; }
+.setup-step-body { flex: 1; min-width: 0; }
+.setup-step-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.setup-step h3 { font-size: 12.5px; color: #2f4964; }
+.setup-step p { font-size: 10.5px; color: #7f91a6; line-height: 1.45; margin-top: 4px; }
+.setup-status { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 8px; font-size: 9px; font-weight: 650; white-space: nowrap; }
+.setup-status.ok { color: #1d8b5a; background: #eafaf1; }
+.setup-status.missing { color: #a56a16; background: #fff6e7; }
+.setup-path { display: block; margin-top: 6px; padding: 5px 7px; border-radius: 6px; background: #f4f8fd; border: 1px solid #e5eef9; color: #557492; font-size: 9.5px; overflow-wrap: anywhere; }
+.setup-note { margin-top: 6px; color: #a06a1f; font-size: 10px; line-height: 1.4; }
+.setup-step-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+.setup-step-actions .secondary-button { font-size: 10px; padding: 7px 10px; }
+.setup-model-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.setup-model-list span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 6px; background: #fff7e8; color: #9a6a26; font-size: 9.5px; }
+.setup-model-list span.ok { background: #eefaf3; color: #1d8b5a; }
+.setup-command { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 9px; border-radius: 9px; background: #0f172a; }
+.setup-command code { flex: 1; min-width: 0; background: transparent; border: 0; color: #e7eefc; font-size: 9.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.setup-command .secondary-button { flex: 0 0 auto; background: #1e293b; color: #e2e8f0; border-color: #334155; font-size: 9px; padding: 6px 8px; }
+.setup-hint { display: block; margin-top: 6px; color: #9aaabd; font-size: 9.5px; line-height: 1.4; }
+.setup-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #edf2f8; }
+.setup-footer-actions { display: flex; gap: 8px; }
+.setup-footnote { display: flex; align-items: center; gap: 5px; margin-top: 10px; color: #9aabbe; font-size: 9.5px; }
 .transform-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .transform-section { margin-top: 12px; }
 .form-section-title { display: block; font-size: 10px; font-weight: 700; color: #8395ab; letter-spacing: .3px; margin-bottom: 5px; text-transform: uppercase; }

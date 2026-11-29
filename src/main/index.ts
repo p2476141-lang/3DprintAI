@@ -130,7 +130,10 @@ async function makeBootstrap(): Promise<BootstrapData> {
     settings: settingsService.public(),
     aiStatus,
     orcaStatus,
-    appVersion: app.getVersion()
+    appVersion: app.getVersion(),
+    showSetup: !settingsService.get().setupCompleted
+      && process.env.DSH_3DPRINT_TEST_HIDDEN !== '1'
+      && process.env.DSH_3DPRINT_NO_SETUP !== '1'
   }
 }
 
@@ -178,6 +181,14 @@ function createWindow(): void {
 function registerIpc(): void {
   ipcMain.handle('app:bootstrap', async () => makeBootstrap())
   ipcMain.handle('app:refresh-bootstrap', async () => makeBootstrap())
+  ipcMain.handle('setup:complete', async () => {
+    try {
+      await settingsService.markSetupCompleted()
+      return { ok: true, data: await makeBootstrap() }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
 
   ipcMain.handle('update:check', async () => {
     try { return { ok: true, data: await updater.check() } }

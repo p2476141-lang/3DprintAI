@@ -12,6 +12,7 @@ import { MaintenanceDialog } from './components/MaintenanceDialog'
 import { PrinterSettingsDialog } from './components/PrinterSettingsDialog'
 import { SettingsView } from './components/SettingsView'
 import { CalibrationView, AboutView } from './components/InfoViews'
+import { SetupWizard } from './components/SetupWizard'
 import { Viewer3D } from './components/Viewer3D'
 import { activeModel, activeVersion } from './lib/project'
 
@@ -39,6 +40,7 @@ export default function App() {
   const [materialDialog, setMaterialDialog] = useState(false)
   const [maintenanceDialog, setMaintenanceDialog] = useState<{ initial: { deviceId: string; procedureId: string; title: string; sourceUrl: string } | null; deviceId?: string } | null>(null)
   const [printerSettingsDeviceId, setPrinterSettingsDeviceId] = useState<string | null>(null)
+  const [setupOpen, setSetupOpen] = useState(false)
 
   const project = data?.project ?? null
   const model = project ? activeModel(project) : null
@@ -74,6 +76,10 @@ export default function App() {
       removeAi()
     }
   }, [])
+
+  useEffect(() => {
+    if (data?.showSetup) setSetupOpen(true)
+  }, [data?.showSetup])
 
   useEffect(() => {
     function onKey(event: KeyboardEvent): void {
@@ -399,7 +405,7 @@ export default function App() {
             <CalibrationView data={data} project={project} onProject={updateProject} onBootstrap={setData} notify={notify} onNavigate={setView} />
           )}
           {view === 'settings' && (
-            <SettingsView data={data} project={project} onBootstrap={setData} onProject={updateProject} notify={notify} />
+            <SettingsView data={data} project={project} onBootstrap={setData} onProject={updateProject} notify={notify} onOpenSetup={() => setSetupOpen(true)} />
           )}
           {view === 'about' && <AboutView data={data} />}
         </div>
@@ -442,6 +448,16 @@ export default function App() {
           <span>{operation.message}</span>
           <span>{Math.round(operation.percent)}%</span>
         </div>
+      )}
+
+      {setupOpen && (
+        <SetupWizard
+          data={data}
+          onBootstrap={setData}
+          onClose={() => setSetupOpen(false)}
+          onOpenSettings={() => { setSetupOpen(false); setView('settings') }}
+          notify={notify}
+        />
       )}
 
       {toast && (

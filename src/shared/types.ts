@@ -771,6 +771,7 @@ export interface AppSettings {
   orcaPath: string
   activeProjectId: string | null
   seeded: boolean
+  setupCompleted: boolean
 }
 
 export interface PublicAppSettings {
@@ -824,6 +825,7 @@ export interface BootstrapData {
   aiStatus: AiStatus
   orcaStatus: OrcaStatus
   appVersion: string
+  showSetup: boolean
 }
 
 export interface GeometryPayload {
@@ -965,6 +967,8 @@ export type RendererApi = {
   checkForUpdates: () => Promise<IpcResult<UpdateStatus>>
   getUpdateStatus: () => Promise<IpcResult<UpdateStatus>>
   installUpdate: () => Promise<IpcResult>
+  completeSetup: () => Promise<IpcResult<BootstrapData>>
+  copyText: (text: string) => void
   onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void
   listAiModels: () => Promise<IpcResult<string[]>>
   discoverDevices: () => Promise<IpcResult<DeviceDiscoveryResult>>

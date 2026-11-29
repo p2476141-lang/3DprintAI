@@ -11,9 +11,10 @@ interface SettingsViewProps {
   onBootstrap: (data: BootstrapData) => void
   onProject: (project: ProjectState) => void
   notify: (tone: 'success' | 'error' | 'info', text: string) => void
+  onOpenSetup: () => void
 }
 
-export function SettingsView({ data, project, onBootstrap, onProject, notify }: SettingsViewProps) {
+export function SettingsView({ data, project, onBootstrap, onProject, notify, onOpenSetup }: SettingsViewProps) {
   const [provider, setProvider] = useState<'ollama' | 'openai'>(data.settings.ai.provider)
   const [endpoint, setEndpoint] = useState(data.settings.ai.endpoint)
   const [model, setModel] = useState(data.settings.ai.model)
@@ -109,6 +110,7 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify }: 
     <main className="page-view settings-page">
       <header className="page-header">
         <div><h1>Настройки</h1><p>AI-подключение, OrcaSlicer и параметры текущего проекта</p></div>
+        <button className="secondary-button" onClick={onOpenSetup}><Settings2 size={15} /> Проверить окружение</button>
       </header>
 
       <div className="settings-grid">

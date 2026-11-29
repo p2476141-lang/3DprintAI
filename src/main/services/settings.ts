@@ -14,7 +14,8 @@ const DEFAULTS: AppSettings = {
   },
   orcaPath: '',
   activeProjectId: null,
-  seeded: false
+  seeded: false,
+  setupCompleted: false
 }
 
 export class SettingsService {
@@ -71,6 +72,11 @@ export class SettingsService {
 
   async markSeeded(): Promise<void> {
     this.data.seeded = true
+    await this.save()
+  }
+
+  async markSetupCompleted(): Promise<void> {
+    this.data.setupCompleted = true
     await this.save()
   }
 
