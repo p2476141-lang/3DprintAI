@@ -43,7 +43,47 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Build and publish Windows release
-        run: npx electron-builder --win --publish always
+      - name: Build Windows packages
+        run: npx electron-builder --win --publish never
+
+      - name: Verify release assets
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $files = @(
+            "release/3dprintAI-$version-setup.exe",
+            "release/3dprintAI-$version-setup.exe.blockmap",
+            "release/3dprintAI-$version-portable.exe",
+            "release/latest.yml"
+          )
+          foreach ($file in $files) {
+            if (-not (Test-Path $file)) {
+              throw "Missing release asset: $file"
+            }
+          }
+
+      - name: Create draft release
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          gh release create "v$version" `
+            --draft `
+            --verify-tag `
+            --title "3dprintAI $version" `
+            --generate-notes
+
+      - name: Upload release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $files = @(
+            "release/3dprintAI-$version-setup.exe",
+            "release/3dprintAI-$version-setup.exe.blockmap",
+            "release/3dprintAI-$version-portable.exe",
+            "release/latest.yml"
+          )
+          gh release upload "v$version" $files --clobber
