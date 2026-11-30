@@ -1,5 +1,5 @@
 import { useState, type JSX } from 'react'
-import { LoaderCircle, Plug, RefreshCw, Trash2, Upload, Play, Pause, Square, FileCode2 } from 'lucide-react'
+import { Info, LoaderCircle, Network, Plug, RefreshCw, Trash2, Upload, Play, Pause, Square, FileCode2, Usb } from 'lucide-react'
 import type { BootstrapData, OctoPrintDevice } from '../../../shared/types'
 import './OctoPrintPanel.css'
 
@@ -110,6 +110,36 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
         </div>
         <button className="secondary-button" onClick={() => setOpen((value) => !value)}>{open ? 'Свернуть' : 'Добавить'}</button>
       </div>
+
+      <details className="other-printers-guide" open>
+        <summary><Info size={15} /> Как подключить принтер другого производителя</summary>
+        <div className="other-printers-guide-body">
+          <div className="other-printers-path">
+            <span className="other-printers-icon"><Usb size={17} /></span>
+            <div>
+              <strong>OctoPrint (USB или LAN)</strong>
+              <p>Подойдёт для Creality, Prusa, Anycubic и большинства Marlin-принтеров. Установите OctoPrint на Raspberry Pi/мини-ПК, подключите принтер по USB, создайте API-ключ в настройках OctoPrint и добавьте сюда URL и ключ.</p>
+            </div>
+          </div>
+          <div className="other-printers-path">
+            <span className="other-printers-icon"><Network size={17} /></span>
+            <div>
+              <strong>Moonraker / Klipper</strong>
+              <p>Для Klipper-принтеров с Mainsail/Fluidd. Укажите URL Moonraker (обычно порт 7125) и API-ключ, если он включён. Профиль слайсинга выбирается в проекте отдельно.</p>
+            </div>
+          </div>
+          <div className="other-printers-path">
+            <span className="other-printers-icon"><FileCode2 size={17} /></span>
+            <div>
+              <strong>Профили Creality / Prusa / Anycubic</strong>
+              <p>Эти профили уже есть в каталоге для нарезки. Они не заменяют локальный мост: для запуска нужен OctoPrint/Moonraker или ручная отправка готового файла. PrusaLink не поддерживается напрямую — используйте OctoPrint/Moonraker.</p>
+            </div>
+          </div>
+          <div className="other-printers-note">
+            <strong>Важно:</strong> приложение не находит эти принтеры автоматически — добавление идёт через URL. Если у принтера есть только облако производителя, локального API может не быть; тогда нужен отдельный хост (OctoPrint/Moonraker) или печать с SD-карты.
+          </div>
+        </div>
+      </details>
 
       {open && (
         <div className="octoprint-add">

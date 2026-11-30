@@ -29,3 +29,16 @@
   .octoprint-add { grid-template-columns: 1fr; }
   .octoprint-start { grid-template-columns: 1fr; }
 }
+/* Other printer connection guide */
+.other-printers-guide { margin: 10px 0 12px; border: 1px solid #dceaf6; border-radius: 10px; background: #f8fcff; overflow: hidden; }
+.other-printers-guide summary { display: flex; align-items: center; gap: 7px; padding: 10px 12px; color: #3e6787; font-size: 10px; font-weight: 700; cursor: pointer; list-style: none; }
+.other-printers-guide summary::-webkit-details-marker { display: none; }
+.other-printers-guide summary svg { color: #2d85c7; }
+.other-printers-guide-body { padding: 0 12px 11px; border-top: 1px solid #eaf3fa; }
+.other-printers-path { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #edf4fa; }
+.other-printers-path:last-of-type { border-bottom: 0; }
+.other-printers-icon { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 7px; background: #e7f4fe; color: #2d85c7; flex: 0 0 auto; }
+.other-printers-path strong { display: block; color: #3b5c78; font-size: 9px; }
+.other-printers-path p { margin: 2px 0 0; color: #7b93a8; font-size: 8.3px; line-height: 1.45; }
+.other-printers-note { margin-top: 8px; padding: 8px 9px; border-radius: 7px; background: #fff9eb; color: #8d6c2a; font-size: 8.2px; line-height: 1.45; }
+.other-printers-note strong { color: #7b5a1f; }
