@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  AlertCircle, ArrowUpRight, Box, Boxes, CheckCircle2, ChevronRight, Download, FileBox, FolderPlus,
+  AlertCircle, ArrowUpRight, Box, Boxes, CheckCircle2, ChevronRight, Download, FileBox, FileCode2, FolderPlus,
   History, Info, Layers3, LoaderCircle, Pencil, RotateCcw, Sparkles, Trash2, Upload, WandSparkles
 } from 'lucide-react'
 import type { BootstrapData, ModelRecord, ModelVersion, ProjectState } from '../../../shared/types'
@@ -15,9 +15,10 @@ interface ModelsViewProps {
   onBootstrap: (data: BootstrapData) => void
   notify: (tone: 'success' | 'error' | 'info', text: string) => void
   onOpenViewer: () => void
+  onOpenGcode: () => void
 }
 
-export function ModelsView({ data, project, onProject, onBootstrap, notify, onOpenViewer }: ModelsViewProps) {
+export function ModelsView({ data, project, onProject, onBootstrap, notify, onOpenViewer, onOpenGcode }: ModelsViewProps) {
   const model = activeModel(project)
   const version = activeVersion(project)
   const [selectedVersionId, setSelectedVersionId] = useState<string | undefined>(version?.id)
@@ -85,6 +86,19 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
       notify('success', result.data.summary)
     }
     else notify('error', result.error ?? 'Не удалось центрировать модель.')
+  }
+
+  async function sliceWithEmbeddedSettings(): Promise<void> {
+    setBusy('embedded-slice')
+    const result = await window.api.sliceEmbedded()
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data.project)
+      notify('success', `G-code создан с настройками из 3MF: ${result.data.slice.stats?.layerCount ?? '—'} слоёв.`)
+      onOpenGcode()
+    } else {
+      notify('error', result.error ?? 'Не удалось нарезать 3MF с встроенными настройками.')
+    }
   }
 
   async function exportModel(): Promise<void> {
@@ -203,6 +217,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                     {selectedVersion.analysis.watertight ? <span className="health-pill good"><CheckCircle2 size={14} /> Герметична</span> : <span className="health-pill bad"><AlertCircle size={14} /> Не герметична</span>}
                     <span className="health-pill"><Layers3 size={14} /> {selectedVersion.analysis.shells} {plural(selectedVersion.analysis.shells, 'оболочка', 'оболочки', 'оболочек')}</span>
                     <span className="health-pill"><Info size={14} /> Нависания {selectedVersion.analysis.overhangPercent.toFixed(1)}%</span>
+                    {selectedVersion.embeddedSettings && <span className="health-pill good"><FileCode2 size={14} /> Профиль 3MF: {selectedVersion.embeddedSettings.printerModel}</span>}
                   </div>
                   <div className="model-actions">
                     <button className="secondary-button" onClick={analyze} disabled={busy !== null}>{busy === 'analyze' ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />} Анализ</button>
@@ -210,6 +225,11 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                     <button className="secondary-button" onClick={orient} disabled={busy !== null}>{busy === 'orient' ? <LoaderCircle size={16} className="spin" /> : <RotateCcw size={16} />} Ориентация</button>
                     <button className="secondary-button" onClick={() => setTransformOpen(true)} disabled={busy !== null}><ArrowUpRight size={16} /> Размер</button>
                     <button className="secondary-button icon-only" title="Центрировать на столе" onClick={center} disabled={busy !== null}>{busy === 'center' ? <LoaderCircle size={16} className="spin" /> : <Box size={16} />}</button>
+                    {selectedVersion.embeddedSettings && (
+                      <button className="primary-button" onClick={() => { void sliceWithEmbeddedSettings() }} disabled={busy !== null} title="Нарезать исходный 3MF с профилем принтера, встроенным в файл">
+                        {busy === 'embedded-slice' ? <LoaderCircle size={16} className="spin" /> : <FileCode2 size={16} />} G-code из 3MF
+                      </button>
+                    )}
                     <button className="secondary-button icon-only" title="Экспорт STL" onClick={exportModel}><Download size={16} /></button>
                     <button className="secondary-button icon-only danger-icon" title="Удалить модель" onClick={deleteModel} disabled={busy !== null}><Trash2 size={16} /></button>
                   </div>

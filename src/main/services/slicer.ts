@@ -109,21 +109,20 @@ export class OrcaService {
     })
   }
 
-  async slice(input: { modelPath: string; outputDir: string; profilesDir: string; logPath: string; settingsPath: string; filamentPath: string; filamentPaths?: string[]; effectivePath: string }): Promise<{ ok: boolean; exitCode: number | null; stderr: string; stdout: string; gcodePath: string | null; statsPath: string | null; effectivePath: string | null; durationMs: number }> {
+  async slice(input: { modelPath: string; outputDir: string; profilesDir: string; logPath: string; settingsPath?: string; filamentPath?: string; filamentPaths?: string[]; effectivePath: string }): Promise<{ ok: boolean; exitCode: number | null; stderr: string; stdout: string; gcodePath: string | null; statsPath: string | null; effectivePath: string | null; durationMs: number }> {
     const exe = this.executable()
     if (!exe) throw new Error('OrcaSlicer не найден. Укажите путь к orca-slicer.exe в настройках.')
     await mkdir(input.outputDir, { recursive: true })
-    const filamentList = input.filamentPaths?.length ? input.filamentPaths.join(';') : input.filamentPath
     const args = [
       '--slice', '0',
       '--outputdir', input.outputDir,
       '--export-statistics',
-      '--export-settings', input.effectivePath,
-      '--load-settings', input.settingsPath,
-      '--load-filaments', filamentList,
-      '--logfile', input.logPath,
-      input.modelPath
+      '--export-settings', input.effectivePath
     ]
+    if (input.settingsPath) args.push('--load-settings', input.settingsPath)
+    const filamentList = input.filamentPaths?.length ? input.filamentPaths.join(';') : input.filamentPath
+    if (filamentList) args.push('--load-filaments', filamentList)
+    args.push('--logfile', input.logPath, input.modelPath)
     const started = Date.now()
     return new Promise((resolve, reject) => {
       const child = spawn(exe, args, { cwd: input.profilesDir, windowsHide: true })
@@ -392,6 +391,80 @@ export class SliceService {
     const withJob = await this.jobs.createPrepared(updated, slice)
     onProgress?.({ stage: 'done', percent: 100, message: 'G-code готов и проверен.' })
     return { slice, project: withJob, profiles: [prepared.settingsPath, prepared.filamentPath] }
+  }
+
+  async sliceEmbedded(onProgress?: (progress: SliceProgress) => void): Promise<SliceOutcome> {
+    const project = this.projects.getActive()
+    const modelId = project.activeModelId
+    if (!modelId) throw new Error('В проекте нет модели для слайсинга.')
+    const model = project.models.find((item) => item.id === modelId)
+    if (!model) throw new Error('Модель не найдена.')
+    const version = activeVersion(project, modelId)
+    if (!version?.embeddedSettings) throw new Error('В этом 3MF нет встроенных настроек принтера. Импортируйте 3MF, экспортированный из OrcaSlicer с профилем печати.')
+    const source = this.projects.resolveProjectFile(project.id, version.sourcePath)
+    if (!existsSync(source)) throw new Error('Исходный 3MF не найден. После поворота/масштаба/ремонта импортируйте 3MF заново.')
+    const dims = version.analysis.dimensions
+    if (dims.x > version.embeddedSettings.buildVolume.x + 0.01 || dims.y > version.embeddedSettings.buildVolume.y + 0.01 || dims.z > version.embeddedSettings.buildVolume.z + 0.01) {
+      throw new Error(`Модель ${dims.x}×${dims.y}×${dims.z} мм не помещается в профиль 3MF ${version.embeddedSettings.printerModel} (${version.embeddedSettings.buildVolume.x}×${version.embeddedSettings.buildVolume.y}×${version.embeddedSettings.buildVolume.z} мм).`)
+    }
+    const sliceId = crypto.randomUUID()
+    const sliceDir = join(this.projects.getActiveDir(), 'slices', sliceId)
+    await mkdir(sliceDir, { recursive: true })
+    const inputPath = join(sliceDir, 'input.3mf')
+    await writeFile(inputPath, await readFile(source))
+    const outputDir = join(sliceDir, 'sliced')
+    const logPath = join(sliceDir, 'orca.log')
+    const effectivePath = join(sliceDir, 'effective-settings.json')
+    const startedAt = new Date()
+    onProgress?.({ stage: 'slicing', percent: 30, message: `OrcaSlicer режет 3MF с профилем ${version.embeddedSettings.printerModel}…` })
+    let result: Awaited<ReturnType<OrcaService['slice']>>
+    try {
+      result = await this.orca.slice({
+        modelPath: inputPath,
+        outputDir,
+        profilesDir: sliceDir,
+        logPath,
+        effectivePath
+      })
+    } catch (error) {
+      throw error
+    }
+    let stats: SliceStats | null = null
+    if (result.statsPath) {
+      try { stats = parseSliceStats(JSON.parse(await readFile(result.statsPath, 'utf8'))) } catch { stats = null }
+    }
+    let purgeMatrix: PurgeMatrix | undefined
+    if (result.ok && result.gcodePath) {
+      try { purgeMatrix = await parsePurgeMatrix(result.gcodePath) } catch { /* optional metadata */ }
+    }
+    const errorText = !result.ok ? (result.stderr.trim() || `OrcaSlicer завершился с кодом ${result.exitCode ?? '—'} без G-code.`) : undefined
+    const slice: SliceRecord = {
+      id: sliceId,
+      modelId,
+      versionId: version.id,
+      printerId: 'embedded-3mf',
+      deviceId: project.deviceId ?? undefined,
+      materialId: project.materialId,
+      materialColor: project.materialColor ?? undefined,
+      settings: project.settings,
+      status: result.ok ? 'completed' : 'failed',
+      createdAt: startedAt.toISOString(),
+      durationMs: result.durationMs,
+      gcodePath: result.gcodePath ? this.projects.rel(project.id, result.gcodePath) : undefined,
+      statsPath: result.statsPath ? this.projects.rel(project.id, result.statsPath) : undefined,
+      settingsPath: this.projects.rel(project.id, effectivePath),
+      logPath: existsSync(logPath) ? this.projects.rel(project.id, logPath) : undefined,
+      profileNotes: [`Настройки взяты из 3MF: ${version.embeddedSettings.printerModel}, ${version.embeddedSettings.buildVolume.x}×${version.embeddedSettings.buildVolume.y}×${version.embeddedSettings.buildVolume.z} мм.`],
+      stats,
+      validation: null,
+      purgeMatrix,
+      embeddedSettings: true,
+      error: errorText
+    }
+    const updated = await this.projects.saveSlice(project.id, slice)
+    if (!result.ok) throw new Error(errorText || 'OrcaSlicer не создал G-code.')
+    onProgress?.({ stage: 'done', percent: 100, message: 'G-code создан с настройками из 3MF.' })
+    return { slice, project: updated }
   }
 
   async preview(sliceId: string): Promise<GcodePreview> {

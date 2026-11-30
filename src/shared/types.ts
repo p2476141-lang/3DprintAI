@@ -44,6 +44,12 @@ export interface ModelMaterialInfo {
   objects: Array<{ name: string; extruder: number }>
 }
 
+export interface EmbeddedModelSettings {
+  printerModel: string
+  buildVolume: Vec3
+  nozzleDiameter: number
+}
+
 export interface ModelVersion {
   id: string
   version: number
@@ -59,6 +65,8 @@ export interface ModelVersion {
   analysis: MeshAnalysis
   /** Present only for 3MF files that already contain per-object extruder assignments. */
   materials?: ModelMaterialInfo
+  /** Present when the 3MF carries a complete Orca project settings block. */
+  embeddedSettings?: EmbeddedModelSettings
 }
 
 export interface ModelRecord {
@@ -447,6 +455,7 @@ export interface SliceRecord {
   validation: GcodeValidation | null
   settingsVerification?: SettingsVerification[]
   purgeMatrix?: PurgeMatrix
+  embeddedSettings?: boolean
   error?: string
 }
 
@@ -1028,6 +1037,7 @@ export type RendererApi = {
   selectModel: (modelId: string) => Promise<IpcResult<ProjectState>>
   updatePrintSettings: (patch: Partial<PrintSettings>) => Promise<IpcResult<ProjectState>>
   sliceCurrent: (request?: SliceRequest) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
+  sliceEmbedded: () => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   prepareModel: (options?: { modelId?: string; printerId?: string; deviceId?: string; materialId?: string; settings?: Partial<PrintSettings> }) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   validateSlice: (sliceId: string) => Promise<IpcResult<GcodeValidation>>
   getGeometry: (modelId: string, versionId?: string) => Promise<GeometryPayload>

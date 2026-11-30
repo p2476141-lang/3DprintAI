@@ -27,6 +27,7 @@ const api: RendererApi = {
   selectModel: (modelId) => ipcRenderer.invoke('project:select-model', modelId),
   updatePrintSettings: (patch) => ipcRenderer.invoke('project:update-settings', patch),
   sliceCurrent: (request = {}) => ipcRenderer.invoke('slice:current', request),
+  sliceEmbedded: () => ipcRenderer.invoke('slice:embedded'),
   prepareModel: (options = {}) => ipcRenderer.invoke('slice:prepare', options),
   validateSlice: (sliceId) => ipcRenderer.invoke('slice:validate', sliceId),
   getGeometry: (modelId, versionId) => ipcRenderer.invoke('models:geometry', modelId, versionId),

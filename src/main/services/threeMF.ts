@@ -1,6 +1,6 @@
 import { unzipSync } from 'fflate'
 import { XMLParser } from 'fast-xml-parser'
-import type { ModelMaterialInfo } from '../../shared/types'
+import type { EmbeddedModelSettings, ModelMaterialInfo } from '../../shared/types'
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -216,6 +216,38 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
     throw new Error('3MF содержит более 5 млн треугольников и не может быть открыт в этой версии.')
   }
   return parts
+}
+
+export function parseEmbeddedSettings(buffer: Buffer): EmbeddedModelSettings | undefined {
+  let files: Record<string, Uint8Array>
+  try {
+    files = unzipSync(new Uint8Array(buffer))
+  } catch {
+    return undefined
+  }
+  const projectSettings = files['Metadata/project_settings.config']
+  if (!projectSettings) return undefined
+  let payload: Record<string, unknown>
+  try {
+    payload = JSON.parse(new TextDecoder().decode(projectSettings)) as Record<string, unknown>
+  } catch {
+    return undefined
+  }
+  const area = Array.isArray(payload.printable_area)
+    ? payload.printable_area
+    : Array.isArray(payload.bed_shape) ? payload.bed_shape : []
+  const points = area.map((value) => String(value).split('x').map(Number)).filter((pair) => pair.length === 2 && pair.every(Number.isFinite))
+  const height = Number(payload.printable_height)
+  const nozzle = Array.isArray(payload.nozzle_diameter) ? Number(payload.nozzle_diameter[0]) : Number(payload.nozzle_diameter)
+  if (points.length === 0 || !Number.isFinite(height) || height <= 0 || !Number.isFinite(nozzle) || nozzle <= 0) return undefined
+  const maxX = Math.max(...points.map((pair) => pair[0]))
+  const maxY = Math.max(...points.map((pair) => pair[1]))
+  if (maxX <= 0 || maxY <= 0) return undefined
+  return {
+    printerModel: String(payload.printer_model ?? '3MF project profile'),
+    buildVolume: { x: maxX, y: maxY, z: height },
+    nozzleDiameter: nozzle
+  }
 }
 
 export function parse3MFMaterialInfo(buffer: Buffer): ModelMaterialInfo | undefined {

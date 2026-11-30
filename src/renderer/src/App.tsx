@@ -377,6 +377,7 @@ export default function App() {
               onBootstrap={setData}
               notify={notify}
               onOpenViewer={openViewer}
+              onOpenGcode={() => setView('gcode')}
             />
           )}
           {view === 'gcode' && (

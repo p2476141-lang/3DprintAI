@@ -22,6 +22,7 @@
     "test:knowledge": "tsx scripts/knowledge-test.ts",
     "test:purge": "tsx scripts/purge-matrix-test.ts",
     "test:multicolor": "node scripts/multicolor-test.mjs",
+    "test:embedded": "node scripts/embedded-3mf-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",
     "test:moonraker": "tsx scripts/moonraker-test.ts",

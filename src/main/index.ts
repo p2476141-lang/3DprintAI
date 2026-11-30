@@ -523,6 +523,18 @@ function registerIpc(): void {
     }
   })
 
+  ipcMain.handle('slice:embedded', async () => {
+    try {
+      const outcome = await slices.sliceEmbedded((progress) => send('operation:progress', { ...progress, operation: 'slice' }))
+      broadcastProject()
+      void broadcastBootstrap()
+      return { ok: true, data: { project: outcome.project, slice: outcome.slice } }
+    } catch (error) {
+      broadcastProject()
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+
   ipcMain.handle('slice:prepare', async (_event, options: { modelId?: string; printerId?: string; materialId?: string; settings?: Partial<PrintSettings> } = {}) => {
     try {
       let project = projectService.getActive()
