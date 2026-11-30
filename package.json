@@ -26,6 +26,7 @@
     "test:embedded:ai": "node scripts/embedded-ai-test.mjs",
     "test:creality": "node scripts/creality-slice-test.mjs",
     "test:prusa": "node scripts/prusa-slice-test.mjs",
+    "test:printer-ai": "node scripts/printer-ai-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",
     "test:moonraker": "tsx scripts/moonraker-test.ts",
