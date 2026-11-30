@@ -204,7 +204,7 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
             {aiBusy ? (
               <button className="stop-link" onClick={onStop}><CircleStop size={13} /> Остановить</button>
             ) : (
-              <span className="composer-hint">Enter — отправить · Shift+Enter — новая строка</span>
+              <span className="composer-hint">Ctrl+V — скриншот · Enter — отправить · Shift+Enter — новая строка</span>
             )}
           </div>
         </div>

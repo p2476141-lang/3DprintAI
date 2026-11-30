@@ -32,6 +32,7 @@
     "test:bambu": "tsx scripts/bambu-protocol-test.ts",
     "test:lan-guide": "node scripts/bambu-lan-guide-test.mjs",
     "test:external-spool": "node scripts/external-spool-test.mjs",
+    "test:clipboard": "node scripts/clipboard-paste-test.mjs",
     "test:other-guide": "node scripts/other-printers-guide-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",

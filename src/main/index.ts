@@ -1,6 +1,6 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage, shell } from 'electron'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import type { AppSettings, BootstrapData, GeometryPayload, PrintSettings, ProjectState, SliceRequest } from '../shared/types'
 import { resourcesRoot, userDataRoot } from './paths'
@@ -244,6 +244,22 @@ function registerIpc(): void {
       return { ok: true, data: added }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  ipcMain.handle('photos:add-clipboard', async () => {
+    let tempPath: string | null = null
+    try {
+      const image = clipboard.readImage()
+      if (image.isEmpty()) return { ok: true, data: [] }
+      tempPath = join(app.getPath('temp'), `3dprintai-clipboard-${Date.now()}.png`)
+      await writeFile(tempPath, image.toPNG())
+      const added = await photos.addPhotos([tempPath])
+      broadcastProject()
+      return { ok: true, data: added }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    } finally {
+      if (tempPath) await rm(tempPath, { force: true }).catch(() => undefined)
     }
   })
   ipcMain.handle('photos:preview', async (_event, attachmentId: string) => {

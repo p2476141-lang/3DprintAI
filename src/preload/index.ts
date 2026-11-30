@@ -14,6 +14,7 @@ const api: RendererApi = {
   onUpdateStatus: (callback) => subscribe<UpdateStatus>('update:status', callback),
   pickPhotos: () => ipcRenderer.invoke('photos:pick'),
   addPhotoPaths: (paths) => ipcRenderer.invoke('photos:add-paths', paths),
+  addClipboardPhoto: () => ipcRenderer.invoke('photos:add-clipboard'),
   getAttachmentPreview: (attachmentId) => ipcRenderer.invoke('photos:preview', attachmentId),
   removeAttachment: (attachmentId) => ipcRenderer.invoke('photos:remove', attachmentId),
   pickAndImportModels: () => ipcRenderer.invoke('models:pick-and-import'),

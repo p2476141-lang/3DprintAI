@@ -262,6 +262,28 @@ export default function App() {
     }
   }
 
+  async function pastePhoto(): Promise<void> {
+    const result = await window.api.addClipboardPhoto()
+    if (!result.ok) { notify('error', result.error ?? 'Не удалось вставить изображение из буфера обмена.'); return }
+    if (result.data && result.data.length > 0) {
+      setPhotos((current) => [...current, ...result.data as ChatAttachment[]])
+      notify('success', 'Скриншот добавлен в чат.')
+    } else {
+      notify('info', 'В буфере обмена нет изображения.')
+    }
+  }
+
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent): void => {
+      const hasImage = Array.from(event.clipboardData?.items ?? []).some((item) => item.kind === 'file' && item.type.startsWith('image/'))
+      if (!hasImage) return
+      event.preventDefault()
+      void pastePhoto()
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
+
   async function removePhoto(photoId: string): Promise<void> {
     setPhotos((current) => current.filter((photo) => photo.id !== photoId))
     const result = await window.api.removeAttachment(photoId)

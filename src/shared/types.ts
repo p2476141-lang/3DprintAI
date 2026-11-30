@@ -1038,6 +1038,7 @@ export type RendererApi = {
   onOperationProgress: (callback: (progress: { stage: string; percent: number; message: string; operation: string }) => void) => () => void
   pickPhotos: () => Promise<IpcResult<ChatAttachment[]>>
   addPhotoPaths: (paths: string[]) => Promise<IpcResult<ChatAttachment[]>>
+  addClipboardPhoto: () => Promise<IpcResult<ChatAttachment[]>>
   getAttachmentPreview: (attachmentId: string) => Promise<IpcResult<{ dataUrl: string }>>
   removeAttachment: (attachmentId: string) => Promise<IpcResult>
   pickAndImportModels: () => Promise<IpcResult<ProjectState | null>>
