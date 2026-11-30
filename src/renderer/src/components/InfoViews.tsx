@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
-  Box, Camera, CheckCircle2, ChevronRight, Cpu, Download, ExternalLink, FileCode2, Github, Info, Layers3, LoaderCircle, Palette, Printer, RefreshCw, RotateCcw, Send, ShieldCheck,
-  SlidersHorizontal, Sparkles, Star, Wrench
+  Box, CheckCircle2, ChevronRight, Download, ExternalLink, Github, Info, Layers3, LoaderCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
+  SlidersHorizontal, Star, Wrench
 } from 'lucide-react'
 import type { BootstrapData, CalibrationKind, PendingMaintenanceRecord, ProjectState, UpdateStatus } from '../../../shared/types'
 import type { AppView } from './Sidebar'
@@ -178,7 +178,7 @@ const RELEASES_URL = 'https://github.com/p2476141-lang/3DprintAI/releases'
 function updateMessage(status: UpdateStatus, current: string): string {
   switch (status.state) {
     case 'idle':
-      return 'Проверка выполняется автоматически при запуске и каждые 4 часа. Можно проверить вручную.'
+      return 'Проверка выполняется автоматически при запуске приложения. Можно проверить вручную.'
     case 'checking':
       return 'Проверяем обновления…'
     case 'not-available':
@@ -239,16 +239,6 @@ export function AboutView({ data }: { data: BootstrapData }) {
     }
   }
 
-  const capabilities = [
-    { icon: <Box size={18} />, title: 'Импорт и 3D-просмотр', text: 'STL и 3MF, интерактивная камера, проверка геометрии.' },
-    { icon: <Sparkles size={18} />, title: 'AI-технолог', text: `${data.aiStatus.provider} · ${data.aiStatus.model}; реальные вызовы инструментов.` },
-    { icon: <Camera size={18} />, title: 'Vision-анализ фото', text: data.aiStatus.visionAvailable ? `${data.aiStatus.visionModel}: дефекты, причины, чтение этикеток.` : 'Vision-модель не подключена.' },
-    { icon: <Palette size={18} />, title: 'Материалы', text: `Каталог ${data.materials.length} профилей, собственные материалы и реальные температуры.` },
-    { icon: <Printer size={18} />, title: 'Принтеры', text: `${data.devices.length} устройств; Bambu LAN, SSDP, MQTT, AMS и безопасная отправка.` },
-    { icon: <Wrench size={18} />, title: 'Сервис и ремонт', text: 'Официальные процедуры Bambu Lab, фото узлов, история обслуживания и регламент по наработке.' },
-    { icon: <FileCode2 size={18} />, title: 'OrcaSlicer', text: data.orcaStatus.available ? `Подключён: ${data.orcaStatus.version ?? 'версия не определена'}` : 'Не найден — слайсинг недоступен.' },
-    { icon: <Layers3 size={18} />, title: 'G-code', text: 'Реальные слои, траектории, статистика и проверка команд.' }
-  ]
   return (
     <main className="page-view">
       <header className="page-header">
@@ -301,20 +291,6 @@ export function AboutView({ data }: { data: BootstrapData }) {
               <ExternalLink size={15} /> Все релизы
             </button>
           </div>
-        </section>
-        <section className="about-capabilities">
-          {capabilities.map((item) => (
-            <article key={item.title} className="about-capability">
-              <span>{item.icon}</span>
-              <div><h3>{item.title}</h3><p>{item.text}</p></div>
-            </article>
-          ))}
-        </section>
-        <section className="about-notes">
-          <h3>Принципы работы</h3>
-          <div className="about-note"><CheckCircle2 size={16} /><span>Только реальные результаты инструментов. Если операция не выполнена, программа не сообщает об успехе.</span></div>
-          <div className="about-note"><ShieldCheck size={16} /><span>Физический запуск принтера не выполняется AI: пользователь отдельно подтверждает задание словом ПЕЧАТЬ, а успех заявляется только после состояния принтера.</span></div>
-          <div className="about-note"><Cpu size={16} /><span>Локальные AI и Vision работают через Ollama; фотографии и модели не передаются в облако без явного выбора другого провайдера.</span></div>
         </section>
         <section className="about-community">
           <article className="about-community-card telegram">
