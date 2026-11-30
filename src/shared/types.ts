@@ -865,6 +865,7 @@ export interface OctoPrintDevice {
   id: string
   name: string
   baseUrl: string
+  protocol: 'octoprint' | 'moonraker' | null
   connection: OctoPrintConnection
   status: OctoPrintState
   rawState: string
@@ -884,6 +885,7 @@ export interface OctoPrintAddInput {
   name: string
   baseUrl: string
   apiKey: string
+  protocol?: 'auto' | 'octoprint' | 'moonraker'
 }
 
 export interface BootstrapData {

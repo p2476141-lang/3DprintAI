@@ -2,9 +2,9 @@
 .octoprint-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
 .octoprint-head h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 4px; font-size: 15px; color: #20334a; }
 .octoprint-head p { margin: 0; max-width: 720px; color: #71839a; font-size: 12px; line-height: 1.45; }
-.octoprint-add { display: grid; grid-template-columns: 1fr 1.3fr 1.3fr auto; gap: 10px; align-items: end; padding: 12px; margin-bottom: 14px; border-radius: 10px; background: #f7faff; border: 1px solid #e7eef8; }
+.octoprint-add { display: grid; grid-template-columns: 1fr 1.3fr 0.9fr 1.3fr auto; gap: 10px; align-items: end; padding: 12px; margin-bottom: 14px; border-radius: 10px; background: #f7faff; border: 1px solid #e7eef8; }
 .octoprint-add label { display: grid; gap: 4px; color: #5d7188; font-size: 11px; }
-.octoprint-add input, .octoprint-start input, .octoprint-actions input { width: 100%; border: 1px solid #d8e3ef; border-radius: 8px; padding: 8px 9px; font: inherit; font-size: 12px; background: #fff; color: #20334a; }
+.octoprint-add input, .octoprint-add select, .octoprint-start input, .octoprint-actions input { width: 100%; border: 1px solid #d8e3ef; border-radius: 8px; padding: 8px 9px; font: inherit; font-size: 12px; background: #fff; color: #20334a; }
 .octoprint-empty { padding: 16px; border: 1px dashed #d8e3ef; border-radius: 10px; color: #71839a; font-size: 12px; }
 .octoprint-list { display: grid; gap: 10px; }
 .octoprint-card { padding: 12px; border: 1px solid #e2eaf4; border-radius: 11px; background: #fbfdff; }

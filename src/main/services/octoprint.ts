@@ -4,18 +4,32 @@ import { dirname, join } from 'node:path'
 import type { OctoPrintAddInput, OctoPrintConnection, OctoPrintDevice, OctoPrintState } from '../../shared/types'
 import type { SecureStore } from './devices'
 import { OctoPrintClient, OctoPrintError, type OctoPrintSnapshot } from './octoprintClient'
+import { MoonrakerClient, MoonrakerError, type MoonrakerSnapshot } from './moonrakerClient'
+
+type HttpProtocol = 'octoprint' | 'moonraker'
+type HttpSnapshot = OctoPrintSnapshot | MoonrakerSnapshot
+
+interface HttpClient {
+  connect(): Promise<{ version: string; api: string; snapshot: HttpSnapshot }>
+  status(): Promise<HttpSnapshot>
+  upload(localPath: string, remoteName?: string): Promise<{ remoteName: string; size: number }>
+  start(remoteName: string): Promise<void>
+  control(action: 'pause' | 'resume' | 'cancel'): Promise<void>
+}
 
 interface StoredOctoPrint {
   id: string
   name: string
   baseUrl: string
   apiKeyEncrypted: string
+  protocol: HttpProtocol | null
   createdAt: string
 }
 
 interface Runtime {
-  client: OctoPrintClient | null
-  snapshot: OctoPrintSnapshot | null
+  client: HttpClient | null
+  protocol: HttpProtocol | null
+  snapshot: HttpSnapshot | null
   connection: OctoPrintConnection
   error: string | null
   timer: ReturnType<typeof setInterval> | null
@@ -33,13 +47,13 @@ export class OctoPrintManager {
     private readonly secure: SecureStore,
     private readonly onChange: () => void
   ) {
-    this.storePath = join(userDataRoot, 'octoprint.json')
+    this.storePath = join(userDataRoot, 'http-printers.json')
   }
 
   private runtimeFor(id: string): Runtime {
     let runtime = this.runtime.get(id)
     if (!runtime) {
-      runtime = { client: null, snapshot: null, connection: 'offline', error: null, timer: null, busy: false }
+      runtime = { client: null, protocol: null, snapshot: null, connection: 'offline', error: null, timer: null, busy: false }
       this.runtime.set(id, runtime)
     }
     return runtime
@@ -50,7 +64,7 @@ export class OctoPrintManager {
     this.loaded = true
     try {
       const payload = JSON.parse(await readFile(this.storePath, 'utf8')) as { devices?: StoredOctoPrint[] }
-      this.devices = Array.isArray(payload.devices) ? payload.devices : []
+      this.devices = Array.isArray(payload.devices) ? payload.devices.map((device) => ({ ...device, protocol: device.protocol ?? null })) : []
     } catch {
       this.devices = []
     }
@@ -68,6 +82,7 @@ export class OctoPrintManager {
       id: device.id,
       name: device.name,
       baseUrl: device.baseUrl,
+      protocol: runtime.protocol ?? device.protocol,
       connection: runtime.connection,
       status: (snapshot?.state ?? 'unknown') as OctoPrintState,
       rawState: snapshot?.rawState ?? '',
@@ -93,7 +108,7 @@ export class OctoPrintManager {
     await this.load()
     const name = input.name.trim().slice(0, 80)
     if (!name) throw new Error('Укажите имя принтера.')
-    if (input.apiKey.trim().length < 8) throw new Error('API-ключ OctoPrint слишком короткий.')
+    if (input.apiKey.trim().length < 8) throw new Error('API-ключ слишком короткий.')
     const normalized = new OctoPrintClient({ baseUrl: input.baseUrl, apiKey: input.apiKey })
     if (this.devices.some((device) => device.baseUrl === normalized.baseUrl)) {
       throw new Error('Принтер с таким адресом уже добавлен.')
@@ -103,6 +118,7 @@ export class OctoPrintManager {
       name,
       baseUrl: normalized.baseUrl,
       apiKeyEncrypted: this.secure.encrypt(input.apiKey.trim()),
+      protocol: input.protocol === 'octoprint' || input.protocol === 'moonraker' ? input.protocol : null,
       createdAt: new Date().toISOString()
     }
     this.devices.push(device)
@@ -119,15 +135,16 @@ export class OctoPrintManager {
     this.onChange()
   }
 
-  private clientFor(device: StoredOctoPrint): OctoPrintClient {
+  private createClient(device: StoredOctoPrint, protocol: HttpProtocol): HttpClient {
     const runtime = this.runtimeFor(device.id)
-    if (!runtime.client) {
-      runtime.client = new OctoPrintClient({
-        baseUrl: device.baseUrl,
-        apiKey: this.secure.decrypt(device.apiKeyEncrypted)
-      })
-    }
-    return runtime.client
+    if (runtime.client && runtime.protocol === protocol) return runtime.client
+    const apiKey = this.secure.decrypt(device.apiKeyEncrypted)
+    const client = protocol === 'moonraker'
+      ? new MoonrakerClient({ baseUrl: device.baseUrl, apiKey })
+      : new OctoPrintClient({ baseUrl: device.baseUrl, apiKey })
+    runtime.client = client
+    runtime.protocol = protocol
+    return client
   }
 
   private stop(deviceId: string): void {
@@ -139,26 +156,37 @@ export class OctoPrintManager {
   async connect(deviceId: string): Promise<OctoPrintDevice> {
     await this.load()
     const device = this.devices.find((item) => item.id === deviceId)
-    if (!device) throw new Error('OctoPrint-принтер не найден.')
+    if (!device) throw new Error('HTTP-принтер не найден.')
     const runtime = this.runtimeFor(deviceId)
     runtime.connection = 'connecting'
     runtime.error = null
     this.onChange()
-    try {
-      const client = this.clientFor(device)
-      const connected = await client.connect()
-      runtime.snapshot = connected.snapshot
-      runtime.connection = 'online'
-      this.stop(deviceId)
-      runtime.timer = setInterval(() => { void this.poll(deviceId) }, 3_000)
-      this.onChange()
-      return this.view(device)
-    } catch (error) {
-      runtime.connection = error instanceof OctoPrintError && error.auth ? 'auth_required' : 'error'
-      runtime.error = error instanceof Error ? error.message : String(error)
-      this.onChange()
-      throw error
+    const protocols: HttpProtocol[] = device.protocol ? [device.protocol] : ['octoprint', 'moonraker']
+    let lastError: unknown = null
+    for (const protocol of protocols) {
+      try {
+        const client = this.createClient(device, protocol)
+        const connected = await client.connect()
+        runtime.snapshot = connected.snapshot
+        runtime.connection = 'online'
+        device.protocol = protocol
+        await this.persist()
+        this.stop(deviceId)
+        runtime.timer = setInterval(() => { void this.poll(deviceId) }, 3_000)
+        this.onChange()
+        return this.view(device)
+      } catch (error) {
+        lastError = error
+        runtime.client = null
+        runtime.protocol = null
+      }
     }
+    runtime.connection = lastError instanceof OctoPrintError && lastError.auth || lastError instanceof MoonrakerError && lastError.auth
+      ? 'auth_required'
+      : 'error'
+    runtime.error = lastError instanceof Error ? lastError.message : String(lastError)
+    this.onChange()
+    throw lastError instanceof Error ? lastError : new Error(String(lastError))
   }
 
   private async poll(deviceId: string): Promise<void> {
@@ -171,7 +199,7 @@ export class OctoPrintManager {
       runtime.connection = 'online'
       runtime.error = null
     } catch (error) {
-      runtime.connection = error instanceof OctoPrintError && error.auth ? 'auth_required' : 'error'
+      runtime.connection = error instanceof OctoPrintError && error.auth || error instanceof MoonrakerError && error.auth ? 'auth_required' : 'error'
       runtime.error = error instanceof Error ? error.message : String(error)
       if (runtime.connection === 'auth_required') this.stop(deviceId)
     } finally {
@@ -183,16 +211,16 @@ export class OctoPrintManager {
   async refresh(deviceId: string): Promise<OctoPrintDevice> {
     await this.load()
     const device = this.devices.find((item) => item.id === deviceId)
-    if (!device) throw new Error('OctoPrint-принтер не найден.')
+    if (!device) throw new Error('HTTP-принтер не найден.')
     const runtime = this.runtimeFor(deviceId)
     if (!runtime.client || runtime.connection !== 'online') return this.connect(deviceId)
     await this.poll(deviceId)
     return this.view(device)
   }
 
-  private onlineClient(deviceId: string): OctoPrintClient {
+  private onlineClient(deviceId: string): HttpClient {
     const runtime = this.runtime.get(deviceId)
-    if (!runtime?.client || runtime.connection !== 'online') throw new Error('Сначала подключитесь к OctoPrint.')
+    if (!runtime?.client || runtime.connection !== 'online') throw new Error('Сначала подключитесь к принтеру по HTTP.')
     return runtime.client
   }
 

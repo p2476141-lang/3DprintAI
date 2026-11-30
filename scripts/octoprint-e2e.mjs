@@ -3,8 +3,10 @@ import { rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startMockOctoPrint } from './mock-octoprint.mjs'
+import { startMockMoonraker } from './mock-moonraker.mjs'
 
 const mock = await startMockOctoPrint({ apiKey: 'test-key' })
+const moon = await startMockMoonraker({ apiKey: 'test-key' })
 const profile = join(tmpdir(), `3dprintai-octo-e2e-${Date.now()}`)
 mkdirSync(profile, { recursive: true })
 const gcode = join(profile, 'e2e-octoprint.gcode')
@@ -50,12 +52,26 @@ try {
   const cancelled = await page.evaluate((id) => window.api.octoPrintControl(id, 'cancel'), added.data.id)
   console.log('cancel', cancelled.ok, cancelled.data?.status)
 
+  const moonAdded = await page.evaluate(({ baseUrl }) => window.api.octoPrintAdd({ name: 'Mock Moonraker', baseUrl, apiKey: 'test-key' }), { baseUrl: moon.baseUrl })
+  if (!moonAdded.ok) throw new Error(moonAdded.error)
+  const moonConnected = await page.evaluate((id) => window.api.octoPrintConnect(id), moonAdded.data.id)
+  console.log('moon connect', moonConnected.ok, moonConnected.error, moonConnected.data?.protocol, moonConnected.data?.status)
+  if (!moonConnected.ok || moonConnected.data.protocol !== 'moonraker' || moonConnected.data.status !== 'idle') throw new Error('Moonraker auto-detect failed')
+  const moonUpload = await page.evaluate(({ id, path }) => window.api.octoPrintUpload(id, path), { id: moonAdded.data.id, path: gcode })
+  if (!moonUpload.ok) throw new Error(moonUpload.error)
+  const moonStart = await page.evaluate(({ id, name }) => window.api.octoPrintStart(id, name, 'ПЕЧАТЬ'), { id: moonAdded.data.id, name: moonUpload.data.remoteName })
+  if (!moonStart.ok) throw new Error(moonStart.error)
+  const moonStatus = await page.evaluate((id) => window.api.octoPrintControl(id, 'cancel'), moonAdded.data.id)
+  console.log('moon start/cancel', moonStatus.ok, moonStatus.data?.status)
+
   await page.getByText('Принтеры', { exact: true }).first().click()
   await page.waitForSelector('.octoprint-panel', { timeout: 15000 })
-  await page.screenshot({ path: 'screenshots/octoprint-panel.png', fullPage: true })
+  await page.locator('.octoprint-panel').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: 'screenshots/octoprint-panel.png' })
   console.log('octoprint panel visible')
 } finally {
   await app.close()
   await mock.close()
+  await moon.close()
   rmSync(profile, { recursive: true, force: true })
 }
