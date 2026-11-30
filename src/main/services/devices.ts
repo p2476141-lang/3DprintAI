@@ -119,6 +119,20 @@ export class DeviceManager {
           materialSource: null,
           nozzleDiameter: printer.nozzleDiameter,
           settings: { ...this.settingsDefaults(), nozzleDiameter: printer.nozzleDiameter },
+          slots: process.env.DSH_3DPRINT_SEED_AMS_SLOTS === '1' && printer.id === 'bambu-a1'
+            ? ['#FFFFFF', '#E53935', '#1E88E5', '#FDD835'].map((color, index) => ({
+                id: `seed-ams-${index + 1}`,
+                index,
+                label: `AMS ${index + 1}`,
+                materialId: 'bambu-pla-basic-blue',
+                type: 'PLA',
+                color,
+                colorName: `Цвет ${index + 1}`,
+                remainingPercent: 100,
+                status: 'loaded' as const,
+                source: 'ams' as const
+              }))
+            : undefined,
           createdAt: new Date().toISOString(),
           lastSeenAt: null
         })
@@ -251,6 +265,9 @@ export class DeviceManager {
   private slotsFor(device: StoredDevice, runtime: DeviceRuntime): PrinterSlot[] {
     if (device.virtual && Array.isArray(device.slots)) {
       return device.slots.map((slot, index) => ({ ...slot, index, id: slot.id || `virtual-slot-${index + 1}` }))
+    }
+    if (Array.isArray(device.slots) && device.slots.length > 0 && runtime.filaments.length === 0) {
+      return device.slots.map((slot, index) => ({ ...slot, index, id: slot.id || `stored-slot-${index + 1}` }))
     }
     const ams = runtime.filaments.filter((filament) => filament.source === 'ams')
     const external = runtime.filaments.filter((filament) => filament.source !== 'ams')

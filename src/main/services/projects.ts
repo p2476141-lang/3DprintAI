@@ -16,7 +16,7 @@ import type {
 } from '../../shared/types'
 import { DEFAULT_PRINT_SETTINGS, getMaterial, getPrinter, MATERIALS, PRINTERS } from './catalog'
 import { analyzeMesh, boundsOfPositions, cleanMesh, meshToBinarySTL, parseSTL, sha256Buffer, transformMesh, triangleCountFromPositions } from './mesh'
-import { parse3MF } from './threeMF'
+import { parse3MF, parse3MFMaterialInfo } from './threeMF'
 
 interface ProjectFile extends ProjectState {}
 
@@ -208,6 +208,7 @@ export class ProjectService {
     await writeFile(copyPath, buffer)
     const version = await this.createVersionFiles(project, modelId, 1, positions, 'Исходная модель', ext)
     version.sourcePath = this.rel(project.id, copyPath)
+    if (ext === '.3mf') version.materials = parse3MFMaterialInfo(buffer)
     const model: ModelRecord = {
       id: modelId,
       name: modelName,

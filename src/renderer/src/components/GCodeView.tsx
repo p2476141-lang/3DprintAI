@@ -206,6 +206,13 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
                 </tbody>
               </table>
               <span className="data-source">матрица OrcaSlicer, мм³; всего {slice.purgeMatrix.totalMm3.toLocaleString('ru-RU')} мм³</span>
+              {slice.materialColors && slice.materialColors.length > 1 && (
+                <div className="purge-summary">
+                  <div className="param-row"><span>Филаментов</span><strong>{slice.materialColors.length}</strong></div>
+                  <div className="param-row"><span>Цвета</span><strong>{slice.materialColors.map((color) => <i className="color-dot" key={color} style={{ background: color }} />)}</strong></div>
+                  {slice.stats?.features['Prime tower'] && <div className="param-row"><span>Prime tower</span><strong>{Math.round(slice.stats.features['Prime tower'].volume).toLocaleString('ru-RU')} мм³</strong></div>}
+                </div>
+              )}
             </div>
           )}
           {validation?.issues.length ? (

@@ -38,6 +38,12 @@ export interface MeshAnalysis {
   limitations: string[]
 }
 
+export interface ModelMaterialInfo {
+  maxExtruder: number
+  colors: string[]
+  objects: Array<{ name: string; extruder: number }>
+}
+
 export interface ModelVersion {
   id: string
   version: number
@@ -51,6 +57,8 @@ export interface ModelVersion {
   sourcePath: string
   sha256: string
   analysis: MeshAnalysis
+  /** Present only for 3MF files that already contain per-object extruder assignments. */
+  materials?: ModelMaterialInfo
 }
 
 export interface ModelRecord {
@@ -425,6 +433,7 @@ export interface SliceRecord {
   deviceId?: string
   materialId: string
   materialColor?: string
+  materialColors?: string[]
   settings: PrintSettings
   status: 'completed' | 'failed'
   createdAt: string
@@ -453,7 +462,9 @@ export interface PrintJob {
   profileId: string | null
   deviceName: string
   amsSlotIndex?: number | null
+  amsMapping?: number[] | null
   materialId: string
+  materialColors?: string[]
   gcodePath: string
   gcodeSha256: string
   gcodeSizeBytes: number

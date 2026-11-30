@@ -29,6 +29,21 @@ export class JobError extends Error {
   }
 }
 
+function resolveAmsMapping(device: PrinterDevice, slice: SliceRecord, fallbackColor?: string | null): { mapping: number[] | null; missing: string[] } {
+  const colors = slice.materialColors?.length ? slice.materialColors : [fallbackColor || '']
+  const mapping: number[] = []
+  const missing: string[] = []
+  for (const color of colors) {
+    const slot = device.slots.find((item) => item.status === 'loaded' && item.materialId === slice.materialId && (!color || item.color?.toLowerCase() === color.toLowerCase()))
+    if (slot) mapping.push(slot.index)
+    else {
+      mapping.push(-1)
+      missing.push(color || 'материал')
+    }
+  }
+  return { mapping: missing.length ? null : mapping, missing }
+}
+
 export class JobService {
   private tokens = new Map<string, StartToken>()
   private lastState = new Map<string, string>()
@@ -55,7 +70,12 @@ export class JobService {
     if (device.nozzleDiameter !== slice.settings.nozzleDiameter || !samePrintSettings(device.settings, slice.settings)) {
       throw new JobError('device_settings_mismatch', 'Настройки принтера изменились после слайсинга. Переслайсьте модель для этого принтера.')
     }
-    const amsSlotIndex = device.slots.find((slot) => slot.status === 'loaded' && slot.materialId === slice.materialId && (project.materialColor ? slot.color?.toLowerCase() === project.materialColor.toLowerCase() : true))?.index ?? null
+    const ams = resolveAmsMapping(device, slice, project.materialColor)
+    if ((slice.materialColors?.length ?? 0) > 1 && !ams.mapping) {
+      throw new JobError('ams_slots_missing', `В AMS нет всех цветов многокрасочного слайса: ${ams.missing.join(', ')}. Загрузите катушки и переслайсьте модель.`)
+    }
+    const amsMapping = ams.mapping
+    const amsSlotIndex = amsMapping?.[0] ?? null
     const gcodePath = this.projects.resolveProjectFile(project.id, slice.gcodePath)
     const info = await stat(gcodePath)
     const sha = await sha256File(gcodePath)
@@ -70,7 +90,9 @@ export class JobService {
       profileId: slice.printerId,
       deviceName: device.name,
       amsSlotIndex,
+      amsMapping,
       materialId: slice.materialId,
+      materialColors: slice.materialColors,
       gcodePath: slice.gcodePath,
       gcodeSha256: sha,
       gcodeSizeBytes: info.size,
@@ -148,6 +170,12 @@ export class JobService {
     })
     const printer = getPrinter(slice.printerId)
     const material = getMaterial(slice.materialId)
+    const multiColor = (slice.materialColors?.length ?? 0) > 1
+    const amsText = multiColor && job.amsMapping?.length
+      ? `Запуск многокрасочный: ${slice.materialColors!.length} цвета, AMS mapping ${job.amsMapping.map((slot) => slot + 1).join(' → ')} (use_ams=true).`
+      : job.amsSlotIndex != null
+        ? `Запуск с AMS: слот ${job.amsSlotIndex + 1} (use_ams=true).`
+        : 'Запуск с внешней катушки (use_ams=false): в AMS не найден подходящий загруженный слот.'
     return {
       token,
       expiresAt: new Date(expiresAt).toISOString(),
@@ -155,11 +183,13 @@ export class JobService {
       device,
       safetySummary: [
         `Устройство: ${device.name} (${device.model}), IP ${device.host ?? '—'}, серийный номер ${device.serial ?? '—'}.`,
-        `Принтер: ${printer.name}; материал: ${material.name} (${material.type}); цвет ${slice.materialColor ?? material.color}.`,
+        multiColor
+          ? `Принтер: ${printer.name}; материал: ${material.name} (${material.type}); цвета: ${slice.materialColors!.join(', ')}.`
+          : `Принтер: ${printer.name}; материал: ${material.name} (${material.type}); цвет ${slice.materialColor ?? material.color}.`,
         `Файл: ${job.remoteName}; размер ${(job.gcodeSizeBytes / 1024).toFixed(1)} КиБ; SHA-256 ${job.gcodeSha256.slice(0, 16)}…`,
         `Проверка G-code: без ошибок; слоёв ${slice.stats?.layerCount ?? '—'}; оценка ${slice.stats?.timeSeconds != null ? Math.round(slice.stats.timeSeconds / 60) + ' мин' : '—'}.`,
         'Это команда физического запуска печати. Приложение отправит project_file только указанному устройству.',
-        'Запуск выполняется как одиночный материал с внешней катушки (use_ams=false). Автоматический выбор слота AMS не выполняется; если материал заряжен только в AMS, запускайте через OrcaSlicer/принтер.',
+        amsText,
         'После отправки приложение ждёт подтверждения нового состояния PREPARE/RUNNING. Без подтверждения успех не заявляется.'
       ]
     }
@@ -199,7 +229,7 @@ export class JobService {
     await this.projects.saveJob(project.id, starting)
     this.onChanged()
     try {
-      await this.devices.startPrint(device.id, record.remoteName, job.amsSlotIndex != null ? { useAms: true, amsMapping: [job.amsSlotIndex] } : { useAms: false, amsMapping: [] })
+      await this.devices.startPrint(device.id, record.remoteName, job.amsMapping?.length ? { useAms: true, amsMapping: job.amsMapping } : { useAms: false, amsMapping: [] })
     } catch (error) {
       const failed: PrintJob = {
         ...starting,
@@ -264,6 +294,11 @@ export class JobService {
       }
       let job = project.jobs.find((item) => item.sliceId === slice.id && item.deviceId === device.id)
       if (!job) {
+        const ams = resolveAmsMapping(device, slice, project.materialColor)
+        if ((slice.materialColors?.length ?? 0) > 1 && !ams.mapping) {
+          skipped.push({ deviceId, deviceName: device.name, reason: `В AMS нет всех цветов: ${ams.missing.join(', ')}` })
+          continue
+        }
         const model = project.models.find((item) => item.id === slice.modelId)
         job = {
           id: randomUUID(),
@@ -274,8 +309,10 @@ export class JobService {
           deviceId: device.id,
           profileId: slice.printerId,
           deviceName: device.name,
-          amsSlotIndex: device.slots.find((slot) => slot.status === 'loaded' && slot.materialId === slice.materialId && (project.materialColor ? slot.color?.toLowerCase() === project.materialColor.toLowerCase() : true))?.index ?? null,
+          amsSlotIndex: ams.mapping?.[0] ?? null,
+          amsMapping: ams.mapping,
           materialId: slice.materialId,
+          materialColors: slice.materialColors,
           gcodePath: slice.gcodePath,
           gcodeSha256: gcodeSha,
           gcodeSizeBytes: gcodeInfo.size,

@@ -69,6 +69,36 @@ export async function parsePurgeMatrix(path: string): Promise<PurgeMatrix | unde
   return { size, volumes, totalMm3: Math.round(values.reduce((sum, value) => sum + value, 0)) }
 }
 
+/** Verify that a multi-material slice really contains AMS/tool-change commands. */
+export async function inspectMultiColorGcode(path: string, expectedFilaments: number): Promise<{
+  ok: boolean
+  expectedFilaments: number
+  filaments: number
+  toolChanges: number
+  amsChanges: number
+  flushBlocks: number
+  primeTower: boolean
+}> {
+  const text = await readFile(path, 'utf8')
+  const header = text.slice(0, 200_000)
+  const filamentMatch = header.match(/^; filament: (.+)$/m)
+  const filaments = filamentMatch ? filamentMatch[1].split(',').length : 1
+  const body = text.slice(header.length)
+  const toolChanges = (body.match(/^T\d+\s*$/gm) ?? []).length
+  const amsChanges = (body.match(/^M620\s/gm) ?? []).length
+  const flushBlocks = (body.match(/^; FLUSH_START/gm) ?? []).length
+  const primeTower = /^; WIPE_TOWER_START/m.test(body) || /^; Prime tower/m.test(body)
+  return {
+    ok: filaments >= expectedFilaments && toolChanges > 0 && amsChanges > 0 && flushBlocks > 0 && primeTower,
+    expectedFilaments,
+    filaments,
+    toolChanges,
+    amsChanges,
+    flushBlocks,
+    primeTower
+  }
+}
+
 /** Parse OrcaSlicer G-code into renderable line segments and validation facts. */
 export async function parseGcode(path: string, maxSegments = 1_500_000): Promise<ParsedGcode> {
   const text = await readFile(path, 'utf8')

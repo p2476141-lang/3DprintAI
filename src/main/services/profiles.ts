@@ -16,6 +16,7 @@ interface ProfileEntry {
 export interface PreparedProfiles {
   settingsPath: string
   filamentPath: string
+  filamentPaths: string[]
   notes: string[]
   machineName: string
   processName: string
@@ -110,7 +111,6 @@ export class ProfileRepository {
         }
         if (!name.toLowerCase().endsWith('.json')) continue
         const stem = basename(name, '.json')
-        if (/template/i.test(stem)) continue
         const kind = inferKind(full)
         if (!kind) continue
         const key = `${kind}:${stem.toLowerCase()}`
@@ -134,6 +134,7 @@ export class ProfileRepository {
     const result: Array<{ name: string; path: string }> = []
     for (const [key, entries] of this.buildIndex()) {
       if (!key.startsWith(`${kind}:`) || entries.length === 0) continue
+      if (/template/i.test(entries[0].name)) continue
       result.push({ name: entries[0].name, path: entries[0].path })
     }
     return result
@@ -170,6 +171,12 @@ export class ProfileRepository {
       const parentData = await this.resolve(parent, kind, new Set([...seen, key]))
       Object.assign(merged, parentData)
     }
+    const includes = Array.isArray(data.include) ? data.include : typeof data.include === 'string' ? [data.include] : []
+    for (const include of includes) {
+      if (typeof include !== 'string' || !include.trim()) continue
+      const included = await this.resolve(include.trim(), kind, new Set([...seen, key]))
+      Object.assign(merged, included)
+    }
     Object.assign(merged, data)
     delete merged.inherits
     delete merged.instantiation
@@ -178,6 +185,18 @@ export class ProfileRepository {
     merged.name = name
     merged.type = kind
     return merged
+  }
+
+  hasAmsProfile(printerId: string): boolean {
+    const printer = getPrinter(printerId)
+    const path = this.find(printer.profileName, 'machine')
+    if (!path) return false
+    try {
+      const raw = readFileSync(path, 'utf8')
+      return raw.includes('change_filament_gcode')
+    } catch {
+      return false
+    }
   }
 
   printerAvailability(printerId: string): { ready: boolean; note?: string } {
@@ -210,7 +229,7 @@ export class ProfileRepository {
     return { ready: true }
   }
 
-  async buildCombinedSettings(printerId: string, settings: PrintSettings): Promise<{ data: Record<string, any>; notes: string[]; machineName: string; processName: string }> {
+  async buildCombinedSettings(printerId: string, settings: PrintSettings, options: { multiMaterial?: boolean } = {}): Promise<{ data: Record<string, any>; notes: string[]; machineName: string; processName: string }> {
     const printer = getPrinter(printerId)
     const map = PRINTER_PROCESS_MAP[printerId]
     if (!map) throw new ProfileError('printer_unsupported', `Слайсинг для ${printer.name} не настроен.`)
@@ -290,13 +309,26 @@ export class ProfileRepository {
     data.layer_gcode = ensureG92(data.layer_gcode)
     data.before_layer_change_gcode = ensureG92(data.before_layer_change_gcode)
     if (!data.layer_change_gcode) data.layer_change_gcode = 'G92 E0'
-    // Use a compact, printer-neutral start/end sequence. The vendor macros can
-    // contain AMS and purge moves outside a 256 mm bed which would make the
-    // generated G-code invalid for a stand-alone project.
-    data.machine_start_gcode = 'G28\nG1 Z5 F600\nG92 E0\nG1 X5 Y5 F6000\nG1 Z0.3\nG1 X100 E8 F1200\nG1 E4 F1800\nG92 E0\n'
-    data.machine_end_gcode = 'M104 S0\nM140 S0\nG91\nG1 Z10 F600\nG90\nG28 X0 Y0\nM84\n'
-    data.change_filament_gcode = ''
-    data.time_lapse_gcode = ''
+    // Use a compact, printer-neutral start/end sequence for single-material
+    // slices. Multi-material must keep the vendor AMS macros, otherwise Orca
+    // silently emits a four-colour header with no actual tool changes.
+    if (!options.multiMaterial) {
+      data.machine_start_gcode = 'G28\nG1 Z5 F600\nG92 E0\nG1 X5 Y5 F6000\nG1 Z0.3\nG1 X100 E8 F1200\nG1 E4 F1800\nG92 E0\n'
+      data.machine_end_gcode = 'M104 S0\nM140 S0\nG91\nG1 Z10 F600\nG90\nG28 X0 Y0\nM84\n'
+      data.change_filament_gcode = ''
+      data.time_lapse_gcode = ''
+    } else {
+      if (!String(data.change_filament_gcode || '').trim()) {
+        throw new ProfileError('multicolor_profile_missing', 'Для многокрасочной печати нужен профиль Bambu Studio/OrcaSlicer с AMS-макросами (change_filament_gcode). Установите Bambu Studio или выберите профиль с AMS.')
+      }
+      data.enable_prime_tower = '1'
+      data.purge_in_prime_tower = '1'
+      data.prime_tower_width = data.prime_tower_width ?? '60'
+      data.prime_tower_brim_width = data.prime_tower_brim_width ?? '3'
+      data.prime_volume = data.prime_volume ?? '45'
+      data.wipe_tower_extra_flow = data.wipe_tower_extra_flow ?? '100%'
+      notes.push('Многокрасочный режим: включены AMS-макросы, prime tower и матрица прочистки.')
+    }
     data.before_layer_change_gcode = ensureG92(data.before_layer_change_gcode)
     delete data.inherits
     delete data.compatible_printers
@@ -412,20 +444,45 @@ export class ProfileRepository {
   }
 
   async writeProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, materialColor?: string | null): Promise<PreparedProfiles> {
-    const machine = await this.buildCombinedSettings(printer.id, settings)
-    const filament = await this.buildFilament(material.id, printer.id, materialColor, settings)
+    return this.writeMaterialProfiles(targetDir, printer, material, settings, [materialColor || material.color], false)
+  }
+
+  async writeMultiProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, colors: string[]): Promise<PreparedProfiles> {
+    if (colors.length < 2) throw new ProfileError('multicolor_colors_missing', 'Для многокрасочной печати нужно минимум два цвета.')
+    return this.writeMaterialProfiles(targetDir, printer, material, settings, colors, true)
+  }
+
+  private async writeMaterialProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, colors: string[], multi: boolean): Promise<PreparedProfiles> {
+    const machine = await this.buildCombinedSettings(printer.id, settings, { multiMaterial: multi })
     await mkdir(targetDir, { recursive: true })
     const settingsPath = join(targetDir, 'machine-process.json')
-    const filamentPath = join(targetDir, 'filament.json')
     await writeFile(settingsPath, JSON.stringify(machine.data, null, 2), 'utf8')
-    await writeFile(filamentPath, JSON.stringify(filament.data, null, 2), 'utf8')
+
+    const filamentPaths: string[] = []
+    const notes = [...machine.notes]
+    let firstMaterialName = ''
+    for (let index = 0; index < colors.length; index += 1) {
+      const filament = await this.buildFilament(material.id, printer.id, colors[index], settings)
+      if (!firstMaterialName) firstMaterialName = filament.materialName
+      if (multi) {
+        const label = `${filament.data.name} ${index + 1}`
+        filament.data.name = label
+        filament.data.filament_settings_id = [label]
+      }
+      const filename = multi ? `filament-${index + 1}.json` : 'filament.json'
+      const path = join(targetDir, filename)
+      await writeFile(path, JSON.stringify(filament.data, null, 2), 'utf8')
+      filamentPaths.push(path)
+      notes.push(...filament.notes)
+    }
     return {
       settingsPath,
-      filamentPath,
-      notes: [...machine.notes, ...filament.notes],
+      filamentPath: filamentPaths[0],
+      filamentPaths,
+      notes: multi ? [...notes, `Многокрасочная печать: ${colors.length} филаментов (${colors.join(', ')}).`] : notes,
       machineName: machine.machineName,
       processName: machine.processName,
-      materialName: filament.materialName
+      materialName: multi ? `${firstMaterialName} ×${colors.length}` : firstMaterialName
     }
   }
 

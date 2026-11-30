@@ -5,7 +5,7 @@ import { basename, join } from 'node:path'
 import type { GcodePreview, GcodeValidation, MaterialInfo, OrcaStatus, PrinterInfo, PurgeMatrix, SettingsVerification, SliceRecord, SliceRequest, SliceStats } from '../../shared/types'
 import type { PrintSettings } from '../../shared/types'
 import { getMaterial, getPrinter } from './catalog'
-import { parseGcode, parsePurgeMatrix, parseSliceStats, validateGcode } from './gcode'
+import { inspectMultiColorGcode, parseGcode, parsePurgeMatrix, parseSliceStats, validateGcode } from './gcode'
 import { boundsOfPositions } from './mesh'
 import type { ProfileRepository } from './profiles'
 import { ProfileError } from './profiles'
@@ -109,17 +109,18 @@ export class OrcaService {
     })
   }
 
-  async slice(input: { modelPath: string; outputDir: string; profilesDir: string; logPath: string; settingsPath: string; filamentPath: string; effectivePath: string }): Promise<{ ok: boolean; exitCode: number | null; stderr: string; stdout: string; gcodePath: string | null; statsPath: string | null; effectivePath: string | null; durationMs: number }> {
+  async slice(input: { modelPath: string; outputDir: string; profilesDir: string; logPath: string; settingsPath: string; filamentPath: string; filamentPaths?: string[]; effectivePath: string }): Promise<{ ok: boolean; exitCode: number | null; stderr: string; stdout: string; gcodePath: string | null; statsPath: string | null; effectivePath: string | null; durationMs: number }> {
     const exe = this.executable()
     if (!exe) throw new Error('OrcaSlicer не найден. Укажите путь к orca-slicer.exe в настройках.')
     await mkdir(input.outputDir, { recursive: true })
+    const filamentList = input.filamentPaths?.length ? input.filamentPaths.join(';') : input.filamentPath
     const args = [
       '--slice', '0',
       '--outputdir', input.outputDir,
       '--export-statistics',
       '--export-settings', input.effectivePath,
       '--load-settings', input.settingsPath,
-      '--load-filaments', input.filamentPath,
+      '--load-filaments', filamentList,
       '--logfile', input.logPath,
       input.modelPath
     ]
@@ -234,14 +235,28 @@ export class SliceService {
       onProgress?.({ stage: 'check', percent: 8, message: 'Модель негерметична — OrcaSlicer попробует исправить её при слайсинге.' })
     }
     onProgress?.({ stage: 'profiles', percent: 12, message: 'Готовлю профили принтера и материала…' })
+    const multiMaterial = Boolean(version.materials && version.materials.maxExtruder > 1)
+    if (multiMaterial && !this.profiles.hasAmsProfile(printer.id)) {
+      throw new Error('Для многокрасочной печати нужен профиль Bambu Studio/OrcaSlicer с AMS-макросами. Установите Bambu Studio или выберите принтер с AMS-профилем.')
+    }
     const sliceId = crypto.randomUUID()
     const sliceDir = join(this.projects.getActiveDir(), 'slices', sliceId)
     const profileDir = join(sliceDir, 'profiles')
     await mkdir(profileDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, settings, materialColor)
-    const inputPath = join(sliceDir, 'input.stl')
-    const sourceStl = this.projects.resolveProjectFile(project.id, version.stlPath)
-    await writeFile(inputPath, await readFile(sourceStl))
+    const prepared = multiMaterial
+      ? await this.profiles.writeMultiProfiles(profileDir, printer, material, settings, version.materials!.colors)
+      : await this.profiles.writeProfiles(profileDir, printer, material, settings, materialColor)
+    const inputPath = join(sliceDir, multiMaterial ? 'input.3mf' : 'input.stl')
+    if (multiMaterial) {
+      const source = this.projects.resolveProjectFile(project.id, version.sourcePath)
+      if (!existsSync(source)) {
+        throw new Error('Исходный multi-material 3MF не найден. Многокрасочная печать доступна только для исходной версии 3MF; после поворота/масштаба/ремонта импортируйте 3MF заново.')
+      }
+      await writeFile(inputPath, await readFile(source))
+    } else {
+      const sourceStl = this.projects.resolveProjectFile(project.id, version.stlPath)
+      await writeFile(inputPath, await readFile(sourceStl))
+    }
     const outputDir = join(sliceDir, 'sliced')
     const logPath = join(sliceDir, 'orca.log')
     const effectivePath = join(sliceDir, 'effective-settings.json')
@@ -256,6 +271,7 @@ export class SliceService {
         logPath,
         settingsPath: prepared.settingsPath,
         filamentPath: prepared.filamentPath,
+        filamentPaths: prepared.filamentPaths,
         effectivePath
       })
     } catch (error) {
@@ -267,6 +283,7 @@ export class SliceService {
         deviceId: activeDevice?.id ?? project.deviceId ?? undefined,
         materialId: material.id,
         materialColor,
+        materialColors: multiMaterial ? version.materials?.colors : undefined,
         settings,
         status: 'failed',
         createdAt: startedAt.toISOString(),
@@ -281,6 +298,12 @@ export class SliceService {
     }
 
     onProgress?.({ stage: 'validation', percent: 84, message: 'Проверяю G-code и статистику печати…' })
+    if (multiMaterial && result.ok && result.gcodePath) {
+      const multi = await inspectMultiColorGcode(result.gcodePath, version.materials!.maxExtruder)
+      if (!multi.ok) {
+        throw new Error(`OrcaSlicer не создала многокрасочный G-code: филаментов ${multi.filaments}/${multi.expectedFilaments}, смен инструмента ${multi.toolChanges}, AMS-команд ${multi.amsChanges}, прочисток ${multi.flushBlocks}. Печать остановлена, чтобы не выдать одноцветный G-code за многокрасочный.`)
+      }
+    }
     let stats: SliceStats | null = null
     try {
       if (result.statsPath) stats = parseSliceStats(JSON.parse(await readFile(result.statsPath, 'utf8')))
@@ -346,6 +369,7 @@ export class SliceService {
       deviceId: activeDevice?.id ?? project.deviceId ?? undefined,
       materialId: material.id,
       materialColor,
+      materialColors: multiMaterial ? version.materials?.colors : undefined,
       settings,
       status: result.ok ? 'completed' : 'failed',
       createdAt: startedAt.toISOString(),

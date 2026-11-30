@@ -1,5 +1,6 @@
 import { unzipSync } from 'fflate'
 import { XMLParser } from 'fast-xml-parser'
+import type { ModelMaterialInfo } from '../../shared/types'
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -215,6 +216,51 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
     throw new Error('3MF содержит более 5 млн треугольников и не может быть открыт в этой версии.')
   }
   return parts
+}
+
+export function parse3MFMaterialInfo(buffer: Buffer): ModelMaterialInfo | undefined {
+  let files: Record<string, Uint8Array>
+  try {
+    files = unzipSync(new Uint8Array(buffer))
+  } catch {
+    return undefined
+  }
+  const modelSettings = files['Metadata/model_settings.config']
+  if (!modelSettings) return undefined
+  const xml = new TextDecoder().decode(modelSettings)
+  const extruderValues = [...xml.matchAll(/<metadata\s+key="extruder"\s+value="(\d+)"/g)]
+    .map((match) => Number(match[1]))
+    .filter((value) => Number.isInteger(value) && value > 0)
+  if (extruderValues.length === 0) return undefined
+  const maxExtruder = Math.max(...extruderValues)
+  if (maxExtruder < 2) return undefined
+
+  const objects: ModelMaterialInfo['objects'] = []
+  for (const block of xml.match(/<object\b[\s\S]*?<\/object>/g) ?? []) {
+    const name = block.match(/<metadata\s+key="name"\s+value="([^"]*)"/)?.[1]?.trim() || 'Объект'
+    const objectExtruder = block.match(/<metadata\s+key="extruder"\s+value="(\d+)"/)?.[1]
+    const partExtruder = block.match(/<part\b[\s\S]*?<metadata\s+key="extruder"\s+value="(\d+)"/)?.[1]
+    const extruder = Number(objectExtruder || partExtruder || 1)
+    objects.push({ name, extruder })
+  }
+
+  let colors: string[] = []
+  const projectSettings = files['Metadata/project_settings.config']
+  if (projectSettings) {
+    try {
+      const payload = JSON.parse(new TextDecoder().decode(projectSettings)) as Record<string, unknown>
+      const raw = payload.filament_colour
+      if (Array.isArray(raw)) colors = raw.map(String)
+      else if (typeof raw === 'string') colors = raw.split(';')
+    } catch {
+      // The 3MF can contain empty or non-JSON project settings; object extruders are still valid.
+    }
+  }
+  const palette = ['#FFFFFF', '#E53935', '#1E88E5', '#FDD835', '#43A047', '#8E24AA', '#FB8C00', '#00ACC1']
+  colors = colors.map((color) => color.trim()).filter((color) => /^#[0-9a-f]{6}$/i.test(color))
+  while (colors.length < maxExtruder) colors.push(palette[colors.length % palette.length])
+
+  return { maxExtruder, colors: colors.slice(0, maxExtruder), objects }
 }
 
 export function parse3MF(buffer: Buffer): Float32Array {

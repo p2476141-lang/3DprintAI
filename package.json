@@ -21,6 +21,7 @@
     "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1",
     "test:knowledge": "tsx scripts/knowledge-test.ts",
     "test:purge": "tsx scripts/purge-matrix-test.ts",
+    "test:multicolor": "node scripts/multicolor-test.mjs",
     "test:acceptance": "node scripts/acceptance.mjs"
   },
   "dependencies": {
