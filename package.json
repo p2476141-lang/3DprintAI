@@ -30,6 +30,7 @@
     "test:printer-ai": "node scripts/printer-ai-test.mjs",
     "test:update": "node scripts/update-check-test.mjs",
     "test:bambu": "tsx scripts/bambu-protocol-test.ts",
+    "test:lan-guide": "node scripts/bambu-lan-guide-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",
     "test:moonraker": "tsx scripts/moonraker-test.ts",

@@ -1784,3 +1784,32 @@
 .dispatch-source strong { color: #456786; margin-left: 2px; }
 
 .printer-tile-btn.cancel { flex: 0 0 auto; border-color: #f0c9c9; background: #fff8f8; color: #b35c5c; }
+
+/* Bambu LAN / Developer Mode guide */
+.bambu-lan-guide { margin: 0 0 14px; border: 1px solid #cfe3f3; border-radius: 12px; background: linear-gradient(180deg, #f6fbff 0%, #ffffff 100%); box-shadow: 0 3px 12px rgba(45, 112, 168, .06); overflow: hidden; }
+.bambu-lan-summary { display: flex; align-items: center; gap: 10px; padding: 13px 16px; cursor: pointer; list-style: none; }
+.bambu-lan-summary::-webkit-details-marker { display: none; }
+.bambu-lan-summary-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #e4f2fd; color: #2d85c7; flex: 0 0 auto; }
+.bambu-lan-summary strong { display: block; color: #294a67; font-size: 11px; }
+.bambu-lan-summary small { display: block; margin-top: 3px; color: #829ab0; font-size: 8.5px; line-height: 1.4; }
+.bambu-lan-body { padding: 0 16px 15px; border-top: 1px solid #eaf3fa; }
+.bambu-lan-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; padding: 12px 0 10px; }
+.bambu-lan-step { display: flex; gap: 8px; align-items: flex-start; }
+.bambu-lan-step-num { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #2d85c7; color: #fff; font-size: 9px; font-weight: 700; flex: 0 0 auto; }
+.bambu-lan-step strong { display: block; color: #36536d; font-size: 9.5px; }
+.bambu-lan-step p { margin: 2px 0 0; color: #7f96aa; font-size: 8.5px; line-height: 1.45; }
+.bambu-lan-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 4px 0 10px; }
+.bambu-lan-photos figure { margin: 0; padding: 5px; border: 1px solid #e0edf7; border-radius: 9px; background: #fff; }
+.bambu-lan-photos img { display: block; width: 100%; height: 150px; object-fit: cover; border-radius: 6px; }
+.bambu-lan-photos figcaption { margin-top: 5px; color: #7c93a8; font-size: 7.6px; line-height: 1.35; }
+.bambu-lan-note { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 9px; border-radius: 7px; background: #fff9eb; color: #8d6c2a; font-size: 8.3px; line-height: 1.4; }
+.bambu-lan-note svg { flex: 0 0 auto; }
+.bambu-lan-note a { display: inline-flex; align-items: center; gap: 3px; color: #2d85c7; text-decoration: none; margin-left: auto; }
+.bambu-lan-note a:hover { text-decoration: underline; }
+.bambu-lan-code { display: flex; align-items: center; gap: 6px; margin-top: 7px; color: #7890a5; font-size: 8px; }
+.bambu-lan-code svg { color: #5b8db6; flex: 0 0 auto; }
+@media (max-width: 900px) { .bambu-lan-steps { grid-template-columns: 1fr; } .bambu-lan-photos img { height: 120px; } }
+
+.bambu-lan-modal-hint { display: flex; gap: 7px; align-items: flex-start; margin: 8px 0; padding: 8px 9px; border-radius: 8px; background: #eef8ff; color: #527798; font-size: 8.5px; line-height: 1.45; }
+.bambu-lan-modal-hint svg { flex: 0 0 auto; margin-top: 1px; color: #2d85c7; }
+.bambu-lan-modal-hint strong { color: #355a78; }

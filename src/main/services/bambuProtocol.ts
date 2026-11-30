@@ -1000,18 +1000,29 @@ export function buildBambuProjectFilePayload(
   if (!isSafeBambuRemoteName(remoteName)) {
     throw new BambuProtocolError('bambu_unsafe_remote_name')
   }
-  const mapping = options.amsMapping === undefined ? [] : [...options.amsMapping]
+  const mapping = options.amsMapping && options.amsMapping.length > 0 ? [...options.amsMapping] : [0]
   if (!mapping.every((entry) => Number.isInteger(entry) && entry >= -1 && entry <= 255)) {
     throw new BambuProtocolError('bambu_invalid_ams_mapping')
   }
 
   return {
     print: {
-      sequence_id: sequenceId,
+      sequence_id: /^\d+$/.test(sequenceId) ? Number(sequenceId) : sequenceId,
       command: 'project_file',
       param: BAMBU_PRINT_TARGET,
       url: `ftp:///${remoteName}`,
-      subtask_name: remoteName.replace(/\.gcode$/i, ''),
+      subtask_name: remoteName,
+      profile_id: '0',
+      project_id: '0',
+      subtask_id: '0',
+      task_id: '0',
+      timelapse: false,
+      bed_leveling: false,
+      auto_bed_leveling: 0,
+      flow_cali: false,
+      extrude_cali_flag: 0,
+      vibration_cali: false,
+      layer_inspect: false,
       use_ams: options.useAms === true,
       ams_mapping: mapping,
       bed_type: normalizeBedType(options.bedType)

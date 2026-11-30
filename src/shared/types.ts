@@ -447,6 +447,7 @@ export interface SliceRecord {
   createdAt: string
   durationMs: number
   gcodePath?: string
+  threeMfPath?: string
   statsPath?: string
   settingsPath?: string
   logPath?: string

@@ -109,7 +109,7 @@ export class OrcaService {
     })
   }
 
-  async slice(input: { modelPath: string; outputDir: string; profilesDir: string; logPath: string; settingsPath?: string; filamentPath?: string; filamentPaths?: string[]; effectivePath: string }): Promise<{ ok: boolean; exitCode: number | null; stderr: string; stdout: string; gcodePath: string | null; statsPath: string | null; effectivePath: string | null; durationMs: number }> {
+  async slice(input: { modelPath: string; outputDir: string; profilesDir: string; logPath: string; settingsPath?: string; filamentPath?: string; filamentPaths?: string[]; effectivePath: string }): Promise<{ ok: boolean; exitCode: number | null; stderr: string; stdout: string; gcodePath: string | null; threeMfPath: string | null; statsPath: string | null; effectivePath: string | null; durationMs: number }> {
     const exe = this.executable()
     if (!exe) throw new Error('OrcaSlicer не найден. Укажите путь к orca-slicer.exe в настройках.')
     await mkdir(input.outputDir, { recursive: true })
@@ -117,7 +117,8 @@ export class OrcaService {
       '--slice', '0',
       '--outputdir', input.outputDir,
       '--export-statistics',
-      '--export-settings', input.effectivePath
+      '--export-settings', input.effectivePath,
+      '--export-3mf', 'plate_1.3mf'
     ]
     if (input.settingsPath) args.push('--load-settings', input.settingsPath)
     const filamentList = input.filamentPaths?.length ? input.filamentPaths.join(';') : input.filamentPath
@@ -151,6 +152,7 @@ export class OrcaService {
         try {
           const files = await readdir(input.outputDir)
           const gcode = files.find((name) => name.toLowerCase().endsWith('.gcode')) ?? null
+          const threeMf = files.find((name) => name.toLowerCase().endsWith('.3mf')) ?? null
           const statsFile = files.find((name) => name.toLowerCase().endsWith('.statistics.json')) ?? null
           resolve({
             ok: code === 0 && Boolean(gcode),
@@ -158,6 +160,7 @@ export class OrcaService {
             stderr,
             stdout,
             gcodePath: gcode ? join(input.outputDir, gcode) : null,
+            threeMfPath: threeMf ? join(input.outputDir, threeMf) : null,
             statsPath: statsFile ? join(input.outputDir, statsFile) : null,
             effectivePath: existsSync(input.effectivePath) ? input.effectivePath : null,
             durationMs: Date.now() - started
@@ -374,6 +377,7 @@ export class SliceService {
       createdAt: startedAt.toISOString(),
       durationMs: result.durationMs,
       gcodePath: result.gcodePath ? this.projects.rel(project.id, result.gcodePath) : undefined,
+      threeMfPath: result.threeMfPath ? this.projects.rel(project.id, result.threeMfPath) : undefined,
       statsPath: result.statsPath ? this.projects.rel(project.id, result.statsPath) : undefined,
       settingsPath: this.projects.rel(project.id, prepared.settingsPath),
       logPath: existsSync(logPath) ? this.projects.rel(project.id, logPath) : undefined,
@@ -459,6 +463,7 @@ export class SliceService {
       createdAt: startedAt.toISOString(),
       durationMs: result.durationMs,
       gcodePath: result.gcodePath ? this.projects.rel(project.id, result.gcodePath) : undefined,
+      threeMfPath: result.threeMfPath ? this.projects.rel(project.id, result.threeMfPath) : undefined,
       statsPath: result.statsPath ? this.projects.rel(project.id, result.statsPath) : undefined,
       settingsPath: this.projects.rel(project.id, effectivePath),
       logPath: existsSync(logPath) ? this.projects.rel(project.id, logPath) : undefined,

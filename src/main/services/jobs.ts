@@ -76,7 +76,9 @@ export class JobService {
     }
     const amsMapping = ams.mapping
     const amsSlotIndex = amsMapping?.[0] ?? null
-    const gcodePath = this.projects.resolveProjectFile(project.id, slice.gcodePath)
+    const printPath = slice.threeMfPath ?? slice.gcodePath
+    if (!printPath) throw new JobError('slice_not_ready', 'У слайса нет файла для печати.')
+    const gcodePath = this.projects.resolveProjectFile(project.id, printPath)
     const info = await stat(gcodePath)
     const sha = await sha256File(gcodePath)
     const model = project.models.find((item) => item.id === slice.modelId)
@@ -93,7 +95,7 @@ export class JobService {
       amsMapping,
       materialId: slice.materialId,
       materialColors: slice.materialColors,
-      gcodePath: slice.gcodePath,
+      gcodePath: printPath,
       gcodeSha256: sha,
       gcodeSizeBytes: info.size,
       status: 'prepared',
@@ -124,7 +126,7 @@ export class JobService {
     if (sha !== job.gcodeSha256) {
       throw new JobError('gcode_changed', 'G-code изменился после подготовки. Переслайсьте модель и создайте новое задание.')
     }
-    const remoteName = `3dprintai-${job.id.slice(0, 8)}.gcode`
+    const remoteName = `3dprintai-${job.id.slice(0, 8)}${job.gcodePath.toLowerCase().endsWith('.3mf') ? '.3mf' : '.gcode'}`
     const uploaded = await this.devices.upload(job.deviceId, abs, remoteName)
     const next: PrintJob = {
       ...job,
@@ -242,12 +244,17 @@ export class JobService {
       throw new JobError('start_command_failed', failed.error || 'Принтер не принял команду запуска.')
     }
     const result = await this.devices.waitForPrintStart(device.id, previousState)
+    const hms = result.telemetry?.hmsCodes ?? []
+    const mqttBlocked = hms.includes('0500_0500_0001_0007')
+    const startError = mqttBlocked
+      ? 'Принтер отклонил MQTT-команду (HMS 0500_0500_0001_0007). Включите на принтере LAN/Developer Mode: в облачном режиме Bambu блокирует сторонние команды запуска. После включения переподключите принтер и повторите.'
+      : 'Команда project_file отправлена, но принтер не подтвердил новое состояние PREPARE/RUNNING. Проверьте принтер вручную — печать могла не начаться.'
     const next: PrintJob = {
       ...starting,
       status: result.started ? 'printing' : 'attention',
       startedAt: result.started ? new Date().toISOString() : null,
       telemetryState: result.state,
-      error: result.started ? null : 'Команда project_file отправлена, но принтер не подтвердил новое состояние PREPARE/RUNNING. Проверьте принтер вручную — печать могла не начаться.',
+      error: result.started ? null : startError,
       updatedAt: new Date().toISOString()
     }
     await this.projects.saveJob(project.id, next)
@@ -258,12 +265,13 @@ export class JobService {
   async dispatch(sliceId: string, deviceIds: string[], upload = false): Promise<JobDispatchResult> {
     let project = this.projects.getActive()
     const slice = project.slices.find((item) => item.id === sliceId)
-    if (!slice || slice.status !== 'completed' || !slice.gcodePath) {
-      throw new JobError('slice_not_ready', 'Нужен завершённый слайсинг с G-code.')
+    if (!slice || slice.status !== 'completed' || !(slice.threeMfPath ?? slice.gcodePath)) {
+      throw new JobError('slice_not_ready', 'Нужен завершённый слайсинг с файлом печати.')
     }
     const ids = [...new Set(deviceIds)].filter(Boolean).slice(0, 16)
     if (ids.length === 0) throw new JobError('no_targets', 'Не выбрано ни одного принтера.')
-    const gcodePath = this.projects.resolveProjectFile(project.id, slice.gcodePath)
+    const printPath = slice.threeMfPath ?? slice.gcodePath!
+    const gcodePath = this.projects.resolveProjectFile(project.id, printPath)
     const gcodeInfo = await stat(gcodePath)
     const gcodeSha = await sha256File(gcodePath)
     const created: PrintJob[] = []
@@ -313,7 +321,7 @@ export class JobService {
           amsMapping: ams.mapping,
           materialId: slice.materialId,
           materialColors: slice.materialColors,
-          gcodePath: slice.gcodePath,
+          gcodePath: printPath,
           gcodeSha256: gcodeSha,
           gcodeSizeBytes: gcodeInfo.size,
           status: 'prepared',

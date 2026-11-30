@@ -386,11 +386,22 @@ async function main(): Promise<void> {
     )
     assert.deepEqual(payload, {
       print: {
-        sequence_id: '7',
+        sequence_id: 7,
         command: 'project_file',
         param: 'Metadata/plate_1.gcode',
         url: 'ftp:///3DBenchy.gcode',
-        subtask_name: '3DBenchy',
+        subtask_name: '3DBenchy.gcode',
+        profile_id: '0',
+        project_id: '0',
+        subtask_id: '0',
+        task_id: '0',
+        timelapse: false,
+        bed_leveling: false,
+        auto_bed_leveling: 0,
+        flow_cali: false,
+        extrude_cali_flag: 0,
+        vibration_cali: false,
+        layer_inspect: false,
         use_ams: true,
         ams_mapping: [0, 1],
         bed_type: 'textured_plate'
@@ -400,13 +411,24 @@ async function main(): Promise<void> {
     const defaults = buildBambuProjectFilePayload('plate.3mf')
     assert.deepEqual(defaults, {
       print: {
-        sequence_id: '0',
+        sequence_id: 0,
         command: 'project_file',
         param: 'Metadata/plate_1.gcode',
         url: 'ftp:///plate.3mf',
         subtask_name: 'plate.3mf',
+        profile_id: '0',
+        project_id: '0',
+        subtask_id: '0',
+        task_id: '0',
+        timelapse: false,
+        bed_leveling: false,
+        auto_bed_leveling: 0,
+        flow_cali: false,
+        extrude_cali_flag: 0,
+        vibration_cali: false,
+        layer_inspect: false,
         use_ams: false,
-        ams_mapping: [],
+        ams_mapping: [0],
         bed_type: 'textured_plate'
       }
     })

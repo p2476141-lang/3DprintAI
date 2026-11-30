@@ -17,6 +17,7 @@ import a1Photo from '../assets/printers/a1.png'
 import a1MiniPhoto from '../assets/printers/a1-mini.png'
 import x1cPhoto from '../assets/printers/x1c.png'
 import { OctoPrintPanel } from './OctoPrintPanel'
+import { BambuLanGuide } from './BambuLanGuide'
 import './PrintersView.css'
 
 export interface PrintersViewProps {
@@ -747,6 +748,8 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
           <span className="printers-summary-copy"><strong>{project.jobs.length}</strong><span>Заданий</span><small>{activeJobCount} в работе</small></span>
         </div>
       </div>
+
+      <BambuLanGuide />
 
       {discovery && (
         <section className="printers-section printers-scan">
@@ -1931,6 +1934,10 @@ function ManualDeviceModal(props: ManualDeviceModalProps): JSX.Element {
           <label className="printers-field">Серийный номер
             <input value={draft.serial} maxLength={128} placeholder="01S00A123456789" disabled={locked} onChange={(event) => onChange({ serial: event.target.value })} />
           </label>
+          <div className="bambu-lan-modal-hint printers-field-wide">
+            <Wifi size={14} />
+            <span><strong>Для Bambu Lab:</strong> на экране принтера включите «Только локальная сеть» и «Режим разработчика». Инструкция с фото — в блоке выше на странице «Принтеры».</span>
+          </div>
           <label className="printers-field printers-field-wide">Код доступа Bambu
             <input type="password" value={draft.accessCode} autoComplete="off" placeholder="можно оставить пустым" disabled={locked} onChange={(event) => onChange({ accessCode: event.target.value })} />
           </label>
