@@ -1,0 +1,31 @@
+.octoprint-panel { margin-top: 18px; padding: 16px; border: 1px solid #e2eaf4; border-radius: 14px; background: #fff; }
+.octoprint-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.octoprint-head h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 4px; font-size: 15px; color: #20334a; }
+.octoprint-head p { margin: 0; max-width: 720px; color: #71839a; font-size: 12px; line-height: 1.45; }
+.octoprint-add { display: grid; grid-template-columns: 1fr 1.3fr 1.3fr auto; gap: 10px; align-items: end; padding: 12px; margin-bottom: 14px; border-radius: 10px; background: #f7faff; border: 1px solid #e7eef8; }
+.octoprint-add label { display: grid; gap: 4px; color: #5d7188; font-size: 11px; }
+.octoprint-add input, .octoprint-start input, .octoprint-actions input { width: 100%; border: 1px solid #d8e3ef; border-radius: 8px; padding: 8px 9px; font: inherit; font-size: 12px; background: #fff; color: #20334a; }
+.octoprint-empty { padding: 16px; border: 1px dashed #d8e3ef; border-radius: 10px; color: #71839a; font-size: 12px; }
+.octoprint-list { display: grid; gap: 10px; }
+.octoprint-card { padding: 12px; border: 1px solid #e2eaf4; border-radius: 11px; background: #fbfdff; }
+.octoprint-card.online { border-color: #cdebd9; background: #fbfffd; }
+.octoprint-card.error, .octoprint-card.auth_required { border-color: #f0d8d0; background: #fffaf8; }
+.octoprint-card-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.octoprint-card-head strong { display: block; color: #20334a; font-size: 13px; }
+.octoprint-card-head span { display: block; color: #8092a8; font-size: 11px; margin-top: 2px; }
+.octoprint-badge { border-radius: 999px; padding: 3px 8px; font-size: 10px; font-weight: 650; background: #eef4fb; color: #5d7188; white-space: nowrap; }
+.octoprint-badge.online { background: #e7f8ef; color: #2e7d55; }
+.octoprint-badge.error, .octoprint-badge.auth_required { background: #fdece7; color: #a34832; }
+.octoprint-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; color: #60758c; font-size: 11px; }
+.octoprint-facts b { color: #20334a; font-weight: 650; }
+.octoprint-error { margin-top: 7px; padding: 6px 8px; border-radius: 7px; background: #fff1ed; color: #9d3d27; font-size: 11px; }
+.octoprint-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; }
+.octoprint-actions .secondary-button, .octoprint-actions .primary-button { font-size: 11px; padding: 6px 9px; }
+.octoprint-actions .danger { color: #a34832; }
+.octoprint-start { display: grid; grid-template-columns: 1fr 140px auto; gap: 8px; align-items: center; margin-top: 9px; padding-top: 9px; border-top: 1px solid #edf2f8; color: #60758c; font-size: 11px; }
+.octoprint-start > div { display: flex; align-items: center; gap: 5px; color: #20334a; }
+.octoprint-start .primary-button { white-space: nowrap; }
+@media (max-width: 900px) {
+  .octoprint-add { grid-template-columns: 1fr; }
+  .octoprint-start { grid-template-columns: 1fr; }
+}

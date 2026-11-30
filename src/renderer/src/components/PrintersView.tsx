@@ -16,6 +16,7 @@ import { DispatchJobsModal } from './DispatchJobsModal'
 import a1Photo from '../assets/printers/a1.png'
 import a1MiniPhoto from '../assets/printers/a1-mini.png'
 import x1cPhoto from '../assets/printers/x1c.png'
+import { OctoPrintPanel } from './OctoPrintPanel'
 import './PrintersView.css'
 
 export interface PrintersViewProps {
@@ -977,6 +978,8 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
           onConfirm={(text) => void confirmStopPrint(text)}
         />
       )}
+
+      <OctoPrintPanel devices={data.octoprintDevices} notify={notify} onBootstrap={onBootstrap} />
 
       {manualOpen && (
         <ManualDeviceModal

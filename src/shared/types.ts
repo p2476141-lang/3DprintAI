@@ -858,12 +858,41 @@ export type UpdateStatus =
   | { state: 'disabled'; message: string }
   | { state: 'portable' }
 
+export type OctoPrintConnection = 'offline' | 'connecting' | 'online' | 'auth_required' | 'error'
+export type OctoPrintState = 'idle' | 'preparing' | 'printing' | 'paused' | 'finished' | 'failed' | 'cancelled' | 'unknown'
+
+export interface OctoPrintDevice {
+  id: string
+  name: string
+  baseUrl: string
+  connection: OctoPrintConnection
+  status: OctoPrintState
+  rawState: string
+  nozzleTemp: number | null
+  nozzleTarget: number | null
+  bedTemp: number | null
+  bedTarget: number | null
+  progress: number | null
+  remainingSeconds: number | null
+  jobName: string | null
+  jobFile: string | null
+  error: string | null
+  lastSeenAt: string | null
+}
+
+export interface OctoPrintAddInput {
+  name: string
+  baseUrl: string
+  apiKey: string
+}
+
 export interface BootstrapData {
   project: ProjectState
   projects: ProjectSummary[]
   printers: PrinterInfo[]
   materials: MaterialInfo[]
   devices: PrinterDevice[]
+  octoprintDevices: OctoPrintDevice[]
   maintenance: MaintenanceDashboard | null
   settings: PublicAppSettings
   aiStatus: AiStatus
@@ -1023,6 +1052,14 @@ export type RendererApi = {
   disconnectDevice: (deviceId: string) => Promise<IpcResult<PrinterDevice>>
   refreshDevices: () => Promise<IpcResult<PrinterDevice[]>>
   updateDevice: (deviceId: string, patch: { name?: string; defaultMaterialId?: string | null; accessCode?: string }) => Promise<IpcResult<PrinterDevice>>
+  octoPrintAdd: (input: OctoPrintAddInput) => Promise<IpcResult<OctoPrintDevice>>
+  octoPrintRemove: (deviceId: string) => Promise<IpcResult>
+  octoPrintConnect: (deviceId: string) => Promise<IpcResult<OctoPrintDevice>>
+  octoPrintRefresh: (deviceId: string) => Promise<IpcResult<OctoPrintDevice>>
+  octoPrintPickGcode: () => Promise<IpcResult<string | null>>
+  octoPrintUpload: (deviceId: string, localPath: string) => Promise<IpcResult<{ remoteName: string; size: number }>>
+  octoPrintStart: (deviceId: string, remoteName: string, confirmation: string) => Promise<IpcResult>
+  octoPrintControl: (deviceId: string, action: 'pause' | 'resume' | 'cancel') => Promise<IpcResult<OctoPrintDevice>>
   updateDeviceSettings: (deviceId: string, settings: PrintSettings) => Promise<IpcResult<BootstrapData>>
   addVirtualAmsDevice: () => Promise<IpcResult<BootstrapData>>
   updateDeviceSlots: (deviceId: string, slots: PrinterSlot[]) => Promise<IpcResult<BootstrapData>>

@@ -15,6 +15,7 @@ import { OrcaService, SliceService } from './services/slicer'
 import { ToolRegistry } from './services/tools'
 import { PhotoService, VisionService } from './services/vision'
 import { DeviceManager } from './services/devices'
+import { OctoPrintManager } from './services/octoprint'
 import { JobService } from './services/jobs'
 import { KnowledgeRepository } from './services/knowledge'
 import { MaintenanceService } from './services/maintenance'
@@ -29,6 +30,7 @@ let projectService: ProjectService
 let profileRepo: ProfileRepository
 let materialRepo: MaterialRepository
 let devices: DeviceManager
+let octoprint: OctoPrintManager
 let jobs: JobService
 let orca: OrcaService
 let slices: SliceService
@@ -129,6 +131,7 @@ async function makeBootstrap(): Promise<BootstrapData> {
       return { ...material, profileReady: availability.ready, profileNote: availability.note }
     }),
     devices: devices.list(),
+    octoprintDevices: octoprint ? await octoprint.list() : [],
     maintenance: maintenanceDashboard,
     settings: settingsService.public(),
     aiStatus,
@@ -656,6 +659,65 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('octoprint:add', async (_event, input: any) => {
+    try {
+      const device = await octoprint.add(input)
+      void broadcastBootstrap()
+      return { ok: true, data: device }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  ipcMain.handle('octoprint:remove', async (_event, deviceId: string) => {
+    try {
+      await octoprint.remove(deviceId)
+      void broadcastBootstrap()
+      return { ok: true }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  ipcMain.handle('octoprint:connect', async (_event, deviceId: string) => {
+    try {
+      const device = await octoprint.connect(deviceId)
+      void broadcastBootstrap()
+      return { ok: true, data: device }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  ipcMain.handle('octoprint:refresh', async (_event, deviceId: string) => {
+    try {
+      const device = await octoprint.refresh(deviceId)
+      void broadcastBootstrap()
+      return { ok: true, data: device }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  ipcMain.handle('octoprint:pick-gcode', async () => {
+    try {
+      const result = await dialog.showOpenDialog({
+        title: 'Выберите G-code для OctoPrint',
+        properties: ['openFile'],
+        filters: [{ name: 'G-code', extensions: ['gcode', 'gco', 'g'] }]
+      })
+      return { ok: true, data: result.canceled ? null : result.filePaths[0] ?? null }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  ipcMain.handle('octoprint:upload', async (_event, deviceId: string, localPath: string) => {
+    try {
+      const uploaded = await octoprint.upload(deviceId, localPath)
+      return { ok: true, data: uploaded }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  ipcMain.handle('octoprint:start', async (_event, deviceId: string, remoteName: string, confirmation: string) => {
+    try {
+      await octoprint.start(deviceId, remoteName, confirmation)
+      void broadcastBootstrap()
+      return { ok: true }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  ipcMain.handle('octoprint:control', async (_event, deviceId: string, action: 'pause' | 'resume' | 'cancel') => {
+    try {
+      const device = await octoprint.control(deviceId, action)
+      void broadcastBootstrap()
+      return { ok: true, data: device }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('devices:set-material', async (_event, deviceId: string, materialId: string) => {
     try {
       const material = materialRepo.require(materialId)
@@ -872,12 +934,15 @@ async function bootstrapServices(): Promise<void> {
   )
   await projectService.initialize()
   orca = new OrcaService(settingsService)
-  devices = new DeviceManager(userDataRoot(), {
+  const secureStore = {
     available: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (value) => safeStorage.encryptString(value).toString('base64'),
-    decrypt: (value) => safeStorage.decryptString(Buffer.from(value, 'base64'))
-  }, profileRepo, (filamentCode) => materialRepo.byFilamentCode(filamentCode)?.id ?? null, () => projectService.getActive().settings)
+    encrypt: (value: string) => safeStorage.encryptString(value).toString('base64'),
+    decrypt: (value: string) => safeStorage.decryptString(Buffer.from(value, 'base64'))
+  }
+  devices = new DeviceManager(userDataRoot(), secureStore, profileRepo, (filamentCode) => materialRepo.byFilamentCode(filamentCode)?.id ?? null, () => projectService.getActive().settings)
   await devices.initialize()
+  octoprint = new OctoPrintManager(userDataRoot(), secureStore, () => { void broadcastBootstrap() })
+  await octoprint.list()
   await projectService.reconcileDevices(new Set(devices.list().map((device) => device.id)))
   await syncActiveDeviceSettings()
   jobs = new JobService(projectService, devices, () => {
@@ -979,4 +1044,5 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   updater?.dispose()
   void devices?.shutdown().catch(() => undefined)
+  void octoprint?.shutdown().catch(() => undefined)
 })
