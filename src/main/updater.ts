@@ -2,7 +2,6 @@ import { app } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import type { UpdateStatus } from '../shared/types'
 
-const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
 const INITIAL_DELAY_MS = 3_000
 
 type UpdaterOptions = {
@@ -23,7 +22,6 @@ function errorMessage(error: unknown): string {
 
 export class UpdaterService {
   private status: UpdateStatus = { state: 'idle' }
-  private interval: NodeJS.Timeout | null = null
   private initial: NodeJS.Timeout | null = null
   private checking = false
   private availableVersion: string | null = null
@@ -70,7 +68,6 @@ export class UpdaterService {
     if (process.env.DSH_3DPRINT_NO_UPDATES === '1') return
 
     this.initial = setTimeout(() => { void this.check() }, INITIAL_DELAY_MS)
-    this.interval = setInterval(() => { void this.check() }, CHECK_INTERVAL_MS)
   }
 
   getStatus(): UpdateStatus {
@@ -130,9 +127,7 @@ export class UpdaterService {
 
   dispose(): void {
     if (this.initial) clearTimeout(this.initial)
-    if (this.interval) clearInterval(this.interval)
     this.initial = null
-    this.interval = null
   }
 
   private set(status: UpdateStatus): void {
