@@ -48,6 +48,18 @@ export const PRINTERS: PrinterInfo[] = [
     profileReady: true
   },
   {
+    id: 'anycubic-kobra3',
+    name: 'Anycubic Kobra 3',
+    vendor: 'Anycubic',
+    buildVolume: { x: 255, y: 255, z: 260 },
+    nozzleDiameter: 0.4,
+    maxSpeedMmS: 500,
+    maxNozzleTemp: 300,
+    image: 'printer',
+    profileName: 'Anycubic Kobra 3 0.4 nozzle',
+    profileReady: true
+  },
+  {
     id: 'bambu-a1-mini',
     name: 'Bambu Lab A1 mini',
     vendor: 'Bambu Lab',
@@ -164,6 +176,19 @@ export const MATERIALS: MaterialInfo[] = [
     bedTemp: 60,
     profileName: 'Prusa Generic PLA',
     profileReady: true
+  },
+  {
+    id: 'anycubic-pla',
+    name: 'Anycubic PLA',
+    type: 'PLA',
+    color: '#f2f2ec',
+    colorName: 'белый',
+    densityGPerCm3: 1.24,
+    nozzleMin: 190,
+    nozzleMax: 230,
+    bedTemp: 60,
+    profileName: 'Anycubic PLA',
+    profileReady: true
   }
 ]
 
@@ -188,6 +213,7 @@ export interface PrinterProcessMapEntry {
 export const PRINTER_PROCESS_MAP: Record<string, PrinterProcessMapEntry> = {
   'creality-ender3-v3': { process: '0.20mm Standard @Creality Ender-3 V3', materialSuffix: '@Ender-3V3-all' },
   'prusa-mk4': { process: '0.20mm Standard @MK4', materialSuffix: '@MK4' },
+  'anycubic-kobra3': { process: '0.20mm Standard @Anycubic Kobra 3 0.4 nozzle', materialSuffix: '@Anycubic Kobra 3 0.4 nozzle' },
   'bambu-a1': { process: '0.20mm Standard @BBL A1', materialSuffix: '@BBL A1' },
   'bambu-a1-mini': { process: '0.20mm Standard @BBL A1M', materialSuffix: '@BBL A1M' },
   'bambu-x1c': { process: '0.20mm Standard @BBL X1C', materialSuffix: '@BBL X1C' }
