@@ -58,6 +58,8 @@ function projectSummary(project: ProjectState): Record<string, unknown> {
       format: model.format,
       active_version_id: model.activeVersionId,
       versions: model.versions.length,
+      embedded_profile: version?.embeddedSettings ?? null,
+      multi_material: version?.materials ?? null,
       analysis: version ? {
         dimensions_mm: version.analysis.dimensions,
         volume_cm3: Number((version.analysis.volumeMm3 / 1000).toFixed(2)),
@@ -885,6 +887,30 @@ export class ToolRegistry {
       }
     }
 
+    const embeddedSliceTool: ToolDefinition = {
+      name: 'slice_embedded_3mf',
+      label: 'Слайсинг 3MF с профилем принтера',
+      description: 'Режет активный 3MF с настройками machine/process/filament, встроенными в файл. Используйте для 3MF, импортированного из OrcaSlicer с профилем не-Bambu принтера. Не использует каталог принтеров приложения и не запускает физическую печать.',
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      execute: async (_args, context) => {
+        const outcome = await this.slices.sliceEmbedded((progress) => context.onProgress(progress.message))
+        const stats = outcome.slice.stats
+        return {
+          summary: stats
+            ? `G-code из 3MF с встроенным профилем: ${formatDuration(stats.timeSeconds)} печати, ${stats.weightGrams?.toFixed(1) ?? '?'} г, ${stats.layerCount ?? '?'} слоёв.`
+            : 'G-code из 3MF создан, статистика недоступна.',
+          data: {
+            slice_id: outcome.slice.id,
+            status: outcome.slice.status,
+            embedded_settings: true,
+            purge_matrix: outcome.slice.purgeMatrix ?? null,
+            stats,
+            note: 'Профиль взят из 3MF; G-code под кинематику принтера не валидировался. Физическая печать не запускалась.'
+          }
+        }
+      }
+    }
+
     const validate: ToolDefinition = {
       name: 'validate_gcode',
       label: 'Проверка G-code',
@@ -1165,7 +1191,7 @@ export class ToolRegistry {
       }
     }
 
-    return [projectState, listPrinters, listDevices, getAmsSlots, selectAmsSlot, openMaterialCatalog, proposeCutPlan, prepareCutHandoff, listMaterials, createMaterial, selectPrinter, selectDevice, selectMaterial, selectModel, analyze, repair, transform, resize, orient, center, clone, settingsTool, sliceTool, validate, latest, knowledgeSearch, maintenanceStatus, maintenanceProcedure, maintenanceRequest, manualHours, knowledgeArticle, applyCalibration, openOrca]
+    return [projectState, listPrinters, listDevices, getAmsSlots, selectAmsSlot, openMaterialCatalog, proposeCutPlan, prepareCutHandoff, listMaterials, createMaterial, selectPrinter, selectDevice, selectMaterial, selectModel, analyze, repair, transform, resize, orient, center, clone, settingsTool, sliceTool, embeddedSliceTool, validate, latest, knowledgeSearch, maintenanceStatus, maintenanceProcedure, maintenanceRequest, manualHours, knowledgeArticle, applyCalibration, openOrca]
   }
 }
 
@@ -1182,6 +1208,8 @@ export function buildSystemPrompt(project: ProjectState): string {
     'Понимай бытовые формулировки. Если пользователь просит «напечатать эту модель», подразумевается полная подготовка: анализ, исправление при необходимости, ориентация, параметры, слайсинг и проверка G-code.',
     'Если параметры не критичны, принимай разумные решения сам, используя текущие настройки проекта. Задавай вопрос только когда без ответа нельзя продолжить (например, нет модели или модель не помещается в выбранный принтер).',
     'Для полной подготовки выполни последовательность: 1) analyze_model; 2) repair_model, если анализ нашёл исправимые дефекты; 3) auto_orient; 4) при необходимости update_print_settings; 5) slice_model; 6) validate_gcode. Не пропускай проверку G-code.',
+    'Если активный 3MF содержит embedded_profile (профиль принтера, сохранённый в 3MF из Orca), для подготовки G-code используй slice_embedded_3mf, а не slice_model и не каталог Bambu. Профиль уже в файле; G-code под кинематику принтера не валидируется. Физическую печать человек отправляет отдельно через OctoPrint/Moonraker; AI не запускает её.',
+    'Если 3MF содержит multi_material с несколькими extruder’ами, slice_model готовит multi-color G-code для Bambu AMS. Таблицу прочистки бери из purge_matrix, а не придумывай объёмы.',
     'Если пользователь просит клонировать модель или заполнить пластину копиями — это не CAD: используй clone_on_plate (при необходимости сначала auto_orient), затем slice_model. Не придумывай клонирование, если инструмент не вызван.',
     'Если модель не помещается в область печати или пользователь явно просит разделить её для сборки, используй propose_cut_plan. Не режь модель сам и не меняй геометрию: инструмент только создаёт план с плоскостями и способом соединения. Объясни план простыми словами, покажи число частей/плоскости и дождись подтверждения пользователя в панели «Разделение модели». Реальную резку пользователь выполняет в OrcaSlicer по рабочей копии; затем импортирует 3MF обратно через «Импортировать части». Не утверждай, что части уже готовы, пока импорт и проверка геометрии не вернули успешный результат.',
     'После успешного propose_cut_plan, если пользователь подтвердил план, вызови prepare_cut_handoff с plan_id: откроется рабочая копия в Orca. Саму резку и сохранение 3MF делает пользователь; не утверждай, что детали уже разрезаны.',

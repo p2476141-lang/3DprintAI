@@ -496,7 +496,7 @@ export class AIService {
         const verifiedProject = this.projects.getActive()
         const criticalTools = new Set([
           'analyze_model', 'repair_model', 'transform_model', 'resize_model', 'auto_orient',
-          'center_on_bed', 'update_print_settings', 'slice_model', 'validate_gcode',
+          'center_on_bed', 'update_print_settings', 'slice_model', 'slice_embedded_3mf', 'validate_gcode',
           'create_custom_material'
         ])
         const machineFactsChanged = steps.some((step) => step.status === 'done' && criticalTools.has(step.name))

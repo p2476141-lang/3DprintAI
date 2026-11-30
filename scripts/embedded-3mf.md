@@ -16,7 +16,10 @@
 ```powershell
 npm run build
 npm run test:embedded
+npm run test:embedded:ai
 ```
+
+`test:embedded:ai` проверяет, что ИИ вызывает `slice_embedded_3mf`, а не `slice_model`/Bambu-профиль, и получает G-code с профилем из файла.
 
 Тест использует `D:\3dprintAI\.tmp-orca-multi\out-embedded.3mf` — 4-цветный 3MF, экспортированный из OrcaSlicer. Проверяется:
 
