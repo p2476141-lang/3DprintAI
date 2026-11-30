@@ -72,7 +72,8 @@ export class MaterialRepository {
   async initialize(): Promise<void> {
     const installed = await this.buildInstalledCatalog()
     const custom = await this.loadCustom()
-    const combined = [...installed, ...custom]
+    const staticMaterials = MATERIALS.slice()
+    const combined = [...installed, ...custom, ...staticMaterials.filter((item) => !installed.some((entry) => entry.id === item.id) && !custom.some((entry) => entry.id === item.id))]
     if (combined.length > 0) replaceMaterials(combined)
     // Keep the original five only if no installed profile could be read, so a
     // missing slicer installation is visible instead of silently disappearing.

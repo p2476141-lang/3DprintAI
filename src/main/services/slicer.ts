@@ -388,7 +388,15 @@ export class SliceService {
     if (!result.ok) {
       throw new Error(errorText || 'OrcaSlicer не создал G-code.')
     }
-    const withJob = await this.jobs.createPrepared(updated, slice)
+    const withJob = await this.jobs.createPrepared(updated, slice).catch((error) => {
+      const code = typeof error === 'object' && error && 'code' in error ? String((error as { code?: unknown }).code) : ''
+      // A generic profile (Creality, Prusa, ...) has no Bambu device/job.
+      // The G-code is still valid; it is uploaded manually through the HTTP bridge.
+      if (!activeDevice && !project.deviceId && printer.vendor !== 'Bambu Lab' && (code === 'device_not_found' || code === 'device_unsupported')) {
+        return updated
+      }
+      throw error
+    })
     onProgress?.({ stage: 'done', percent: 100, message: 'G-code готов и проверен.' })
     return { slice, project: withJob, profiles: [prepared.settingsPath, prepared.filamentPath] }
   }

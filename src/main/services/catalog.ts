@@ -24,6 +24,18 @@ export const PRINTERS: PrinterInfo[] = [
     profileReady: true
   },
   {
+    id: 'creality-ender3-v3',
+    name: 'Creality Ender-3 V3',
+    vendor: 'Creality',
+    buildVolume: { x: 220, y: 220, z: 250 },
+    nozzleDiameter: 0.4,
+    maxSpeedMmS: 500,
+    maxNozzleTemp: 300,
+    image: 'printer',
+    profileName: 'Creality Ender-3 V3 0.4 nozzle',
+    profileReady: true
+  },
+  {
     id: 'bambu-a1-mini',
     name: 'Bambu Lab A1 mini',
     vendor: 'Bambu Lab',
@@ -114,6 +126,19 @@ export const MATERIALS: MaterialInfo[] = [
     bedTemp: 35,
     profileName: 'Bambu TPU 95A',
     profileReady: true
+  },
+  {
+    id: 'creality-generic-pla',
+    name: 'Creality Generic PLA',
+    type: 'PLA',
+    color: '#f2f2ec',
+    colorName: 'белый',
+    densityGPerCm3: 1.24,
+    nozzleMin: 190,
+    nozzleMax: 230,
+    bedTemp: 60,
+    profileName: 'Creality Generic PLA',
+    profileReady: true
   }
 ]
 
@@ -136,6 +161,7 @@ export interface PrinterProcessMapEntry {
 }
 
 export const PRINTER_PROCESS_MAP: Record<string, PrinterProcessMapEntry> = {
+  'creality-ender3-v3': { process: '0.20mm Standard @Creality Ender-3 V3', materialSuffix: '@Ender-3V3-all' },
   'bambu-a1': { process: '0.20mm Standard @BBL A1', materialSuffix: '@BBL A1' },
   'bambu-a1-mini': { process: '0.20mm Standard @BBL A1M', materialSuffix: '@BBL A1M' },
   'bambu-x1c': { process: '0.20mm Standard @BBL X1C', materialSuffix: '@BBL X1C' }

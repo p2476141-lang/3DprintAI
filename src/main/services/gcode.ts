@@ -164,7 +164,7 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
     if (line.startsWith(';')) {
       const feature = line.match(/^;\s*FEATURE:\s*(.+)$/i)
       if (feature) currentFeature = feature[1].trim()
-      if (/CHANGE_LAYER/i.test(line)) {
+      if (/CHANGE_LAYER|LAYER_CHANGE/i.test(line)) {
         if (sawLayerChange) finishLayer()
         sawLayerChange = true
         currentLayerZ = 0
@@ -189,6 +189,10 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
     }
     const temp = command.match(/^M(?:104|109)\s+S([0-9.]+)/i)
     if (temp) { nozzleTemps.push(Number(temp[1])); continue }
+    const macroNozzle = command.match(/EXTRUDER_TEMP=([0-9.]+)/i)
+    if (macroNozzle) nozzleTemps.push(Number(macroNozzle[1]))
+    const macroBed = command.match(/BED_TEMP=([0-9.]+)/i)
+    if (macroBed) bedTemps.push(Number(macroBed[1]))
     const bed = command.match(/^M(?:140|190)\s+S([0-9.]+)/i)
     if (bed) { bedTemps.push(Number(bed[1])); continue }
     if (!/^G[01]\b/i.test(command)) continue
@@ -238,7 +242,7 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
         min: { x: printMinX, y: printMinY, z: Math.max(0, printMinZ) },
         max: { x: printMaxX, y: printMaxY, z: printMaxZ }
       }
-  const endCommands = lines.slice(-120).map((l) => l.trim()).filter((l) => /^(M104|M140|M84|M18)\b/i.test(l)).slice(-8)
+  const endCommands = lines.slice(-120).map((l) => l.trim()).filter((l) => /^(M104|M140|M84|M18|END_PRINT)\b/i.test(l)).slice(-8)
   return {
     preview: {
       sliceId: '',

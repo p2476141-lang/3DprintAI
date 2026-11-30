@@ -24,6 +24,9 @@ export interface PreparedProfiles {
 }
 
 const NOZZLE_PROCESSES: Record<string, Record<string, string>> = {
+  'creality-ender3-v3': {
+    '0.4': '0.20mm Standard @Creality Ender-3 V3'
+  },
   'bambu-a1': {
     '0.2': '0.10mm Standard @BBL A1 0.2 nozzle',
     '0.4': '0.20mm Standard @BBL A1',
@@ -45,6 +48,7 @@ const NOZZLE_PROCESSES: Record<string, Record<string, string>> = {
 }
 
 const NOZZLE_SUFFIXES: Record<string, Record<string, string>> = {
+  'creality-ender3-v3': { '0.4': '@Ender-3V3-all' },
   'bambu-a1': { '0.2': '@BBL A1 0.2 nozzle', '0.4': '@BBL A1', '0.6': '@BBL A1 0.6 nozzle', '0.8': '@BBL A1 0.8 nozzle' },
   'bambu-a1-mini': { '0.2': '@BBL A1M 0.2 nozzle', '0.4': '@BBL A1M', '0.6': '@BBL A1M 0.6 nozzle', '0.8': '@BBL A1M 0.8 nozzle' },
   'bambu-x1c': { '0.2': '@BBL X1C 0.2 nozzle', '0.4': '@BBL X1C', '0.6': '@BBL X1C 0.6 nozzle', '0.8': '@BBL X1C 0.8 nozzle' }
@@ -74,6 +78,7 @@ export class ProfileRepository {
     const pf = process.env.ProgramFiles || 'C:\\Program Files'
     const appData = process.env.APPDATA || ''
     const candidates: Array<{ path: string; priority: number }> = [
+      { path: join(resourcesRoot, 'profiles'), priority: 5 },
       { path: join(pf, 'Bambu Studio', 'resources', 'profiles', 'BBL'), priority: 10 },
       { path: join(pf, 'OrcaSlicer', 'resources', 'profiles', 'BBL'), priority: 20 },
       { path: join(appData, 'BambuStudio', 'ota', 'presets', 'BBL'), priority: 30 },
@@ -229,7 +234,7 @@ export class ProfileRepository {
     return { ready: true }
   }
 
-  async buildCombinedSettings(printerId: string, settings: PrintSettings, options: { multiMaterial?: boolean } = {}): Promise<{ data: Record<string, any>; notes: string[]; machineName: string; processName: string }> {
+  async buildCombinedSettings(printerId: string, settings: PrintSettings, options: { multiMaterial?: boolean; vendorGcode?: boolean } = {}): Promise<{ data: Record<string, any>; notes: string[]; machineName: string; processName: string }> {
     const printer = getPrinter(printerId)
     const map = PRINTER_PROCESS_MAP[printerId]
     if (!map) throw new ProfileError('printer_unsupported', `Слайсинг для ${printer.name} не настроен.`)
@@ -312,12 +317,12 @@ export class ProfileRepository {
     // Use a compact, printer-neutral start/end sequence for single-material
     // slices. Multi-material must keep the vendor AMS macros, otherwise Orca
     // silently emits a four-colour header with no actual tool changes.
-    if (!options.multiMaterial) {
+    if (!options.multiMaterial && !options.vendorGcode) {
       data.machine_start_gcode = 'G28\nG1 Z5 F600\nG92 E0\nG1 X5 Y5 F6000\nG1 Z0.3\nG1 X100 E8 F1200\nG1 E4 F1800\nG92 E0\n'
       data.machine_end_gcode = 'M104 S0\nM140 S0\nG91\nG1 Z10 F600\nG90\nG28 X0 Y0\nM84\n'
       data.change_filament_gcode = ''
       data.time_lapse_gcode = ''
-    } else {
+    } else if (options.multiMaterial) {
       if (!String(data.change_filament_gcode || '').trim()) {
         throw new ProfileError('multicolor_profile_missing', 'Для многокрасочной печати нужен профиль Bambu Studio/OrcaSlicer с AMS-макросами (change_filament_gcode). Установите Bambu Studio или выберите профиль с AMS.')
       }
@@ -453,7 +458,7 @@ export class ProfileRepository {
   }
 
   private async writeMaterialProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, colors: string[], multi: boolean): Promise<PreparedProfiles> {
-    const machine = await this.buildCombinedSettings(printer.id, settings, { multiMaterial: multi })
+    const machine = await this.buildCombinedSettings(printer.id, settings, { multiMaterial: multi, vendorGcode: printer.vendor !== 'Bambu Lab' })
     await mkdir(targetDir, { recursive: true })
     const settingsPath = join(targetDir, 'machine-process.json')
     await writeFile(settingsPath, JSON.stringify(machine.data, null, 2), 'utf8')
