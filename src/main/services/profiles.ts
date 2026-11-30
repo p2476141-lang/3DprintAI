@@ -27,6 +27,9 @@ const NOZZLE_PROCESSES: Record<string, Record<string, string>> = {
   'creality-ender3-v3': {
     '0.4': '0.20mm Standard @Creality Ender-3 V3'
   },
+  'prusa-mk4': {
+    '0.4': '0.20mm Standard @MK4'
+  },
   'bambu-a1': {
     '0.2': '0.10mm Standard @BBL A1 0.2 nozzle',
     '0.4': '0.20mm Standard @BBL A1',
@@ -49,6 +52,7 @@ const NOZZLE_PROCESSES: Record<string, Record<string, string>> = {
 
 const NOZZLE_SUFFIXES: Record<string, Record<string, string>> = {
   'creality-ender3-v3': { '0.4': '@Ender-3V3-all' },
+  'prusa-mk4': { '0.4': '@MK4' },
   'bambu-a1': { '0.2': '@BBL A1 0.2 nozzle', '0.4': '@BBL A1', '0.6': '@BBL A1 0.6 nozzle', '0.8': '@BBL A1 0.8 nozzle' },
   'bambu-a1-mini': { '0.2': '@BBL A1M 0.2 nozzle', '0.4': '@BBL A1M', '0.6': '@BBL A1M 0.6 nozzle', '0.8': '@BBL A1M 0.8 nozzle' },
   'bambu-x1c': { '0.2': '@BBL X1C 0.2 nozzle', '0.4': '@BBL X1C', '0.6': '@BBL X1C 0.6 nozzle', '0.8': '@BBL X1C 0.8 nozzle' }
