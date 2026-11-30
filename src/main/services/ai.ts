@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import type {
-  AiEvent, AiStatus, ChatAttachment, ChatMessage, DefectFixPlan, ProjectState, SettingsVerification, ToolStep, VisionReport
+  AiEvent, AiStatus, ChatAttachment, ChatMessage, DefectFixPlan, PrinterDevice, ProjectState, SettingsVerification, ToolStep, VisionReport
 } from '../../shared/types'
 import type { SettingsService } from './settings'
 import type { ProjectService } from './projects'
 import type { OrcaService } from './slicer'
 import type { ToolRegistry } from './tools'
 import type { VisionService } from './vision'
+import type { DeviceManager } from './devices'
 import { buildSystemPrompt } from './tools'
 import { getMaterial, getPrinter } from './catalog'
 import { defectToolArgs, planDefectFix } from './defects'
@@ -47,8 +48,48 @@ export class AIService {
     private readonly tools: ToolRegistry,
     private readonly orca: OrcaService,
     private readonly vision: VisionService,
+    private readonly devices: DeviceManager,
     private readonly callbacks: AiCallbacks
   ) {}
+
+  private configuredPrinters(): PrinterDevice[] {
+    return this.devices.list().filter((device) => !device.virtual && device.source !== 'profile')
+  }
+
+  private mentionedPrinter(text: string, printers: PrinterDevice[]): PrinterDevice | null {
+    const normalized = text.toLowerCase()
+    return printers.find((device) => {
+      const name = device.name.trim().toLowerCase()
+      const model = device.model.trim().toLowerCase()
+      return (name.length >= 3 && normalized.includes(name)) || (model.length >= 3 && normalized.includes(model))
+    }) ?? null
+  }
+
+  private printerQuestion(printers: PrinterDevice[]): string {
+    const lines = printers.map((device) => `- **${device.name}** — ${device.model}${device.connection === 'online' ? ' · в сети' : ' · не в сети'}`)
+    return [
+      'На каком принтере напечатана деталь?',
+      '',
+      'Сейчас в профиле несколько активных принтеров:',
+      ...lines,
+      '',
+      'Напишите название принтера — после этого разберу дефект с учётом его профиля, настроек и технической базы. Пока не знаю принтер, не буду подставлять чужие настройки.'
+    ].join('\n')
+  }
+
+  private async selectPrinterForRun(projectId: string, text: string, hasPhotos: boolean): Promise<{ project: ProjectState; question: string | null }> {
+    let project = this.projects.getActive()
+    if (!hasPhotos) return { project, question: null }
+    const printers = this.configuredPrinters()
+    if (printers.length === 0) return { project, question: null }
+    const mentioned = this.mentionedPrinter(text, printers)
+    const selected = printers.length === 1 ? printers[0] : mentioned
+    if (!selected) return { project, question: this.printerQuestion(printers) }
+    if (project.deviceId !== selected.id || project.printerId !== (selected.profileId ?? project.printerId)) {
+      project = await this.projects.setDevice(projectId, selected.id, selected.profileId ?? project.printerId)
+    }
+    return { project, question: null }
+  }
 
   async status(): Promise<AiStatus> {
     const [text, vision] = await Promise.all([this.textStatus(), this.vision.status()])
@@ -135,7 +176,12 @@ export class AIService {
     if (!status.available) throw new Error(status.message)
     const uniquePhotoIds = [...new Set(photoIds)].slice(0, 8)
     const attachments = uniquePhotoIds.map((id) => this.projects.getAttachment(project.id, id))
-    if (attachments.length > 0) {
+    const pendingPrinterQuestion = [...project.messages].reverse().find((message) => message.role === 'assistant' && message.text.includes('На каком принтере напечатана деталь?'))
+    const previousPhotoMessage = pendingPrinterQuestion
+      ? [...project.messages].reverse().find((message) => message.role === 'user' && (message.attachments?.length ?? 0) > 0)
+      : null
+    const contextAttachments = attachments.length > 0 ? attachments : previousPhotoMessage?.attachments ?? []
+    if (contextAttachments.length > 0) {
       const visionStatus = await this.vision.status()
       if (!visionStatus.available) throw new Error(visionStatus.message)
     }
@@ -162,7 +208,7 @@ export class AIService {
     const controller = new AbortController()
     this.activeRuns.set(runId, { controller, projectId: active.id })
     this.runningProject = active.id
-    void this.run(runId, messageId, active.id, userText, attachments, controller.signal)
+    void this.run(runId, messageId, active.id, userText, contextAttachments, controller.signal)
     return { runId }
   }
 
@@ -182,10 +228,34 @@ export class AIService {
     let settingsVerification: SettingsVerification[] = []
     let pendingMaintenanceTitle: string | null = null
     try {
-      const project = await this.projects.openProject(projectId)
+      let project = await this.projects.openProject(projectId)
+      const printerDecision = await this.selectPrinterForRun(projectId, userText, attachments.length > 0)
+      project = printerDecision.project
+      if (printerDecision.question) {
+        const assistantMessage: ChatMessage = {
+          id: messageId,
+          role: 'assistant',
+          text: printerDecision.question,
+          createdAt: new Date().toISOString(),
+          steps,
+          kind: 'workflow'
+        }
+        await this.projects.appendMessage(projectId, assistantMessage)
+        this.callbacks.projectUpdated(this.projects.getActive())
+        this.callbacks.emit({ type: 'run-complete', runId, message: assistantMessage })
+        return
+      }
       const historyProject = project.messages.length > 0 && project.messages[project.messages.length - 1].role === 'user'
         ? { ...project, messages: project.messages.slice(0, -1) }
         : project
+      const previousPhotoMessage = historyProject.messages
+        .slice()
+        .reverse()
+        .find((message) => message.role === 'user' && (message.attachments?.length ?? 0) > 0)
+      const currentMessageHasPhotos = (project.messages.at(-1)?.attachments?.length ?? 0) > 0
+      const visionQuestion = attachments.length > 0 && !currentMessageHasPhotos && previousPhotoMessage
+        ? previousPhotoMessage.text
+        : userText
       const history = historyProject.messages
         .filter((message) => message.role === 'user' || message.role === 'assistant')
         .slice(-24)
@@ -201,6 +271,7 @@ export class AIService {
         if (content.trim()) conversation.push({ role: message.role, content })
       }
 
+      const intentText = `${visionQuestion}\n${userText}`
       if (attachments.length > 0) {
         const step: ToolStep = {
           id: randomUUID(),
@@ -213,8 +284,8 @@ export class AIService {
         steps.push(step)
         this.callbacks.emit({ type: 'step', runId, step: { ...step } })
         try {
-          const equipmentIntent = /(сопл|хотэнд|hotend|экструдер|ремен|натяж|направляющ|вентилятор|кабел|разъ[её]м|ptfe|датчик|hms|каретк|подшипник|нагрев|термистор|дисплей|шестерн|хот-энд|дюза)/i.test(userText)
-          const analysis = await this.vision.analyze(attachments, userText, { mode: equipmentIntent ? 'equipment' : 'part' })
+          const equipmentIntent = /(сопл|хотэнд|hotend|экструдер|ремен|натяж|направляющ|вентилятор|кабел|разъ[её]м|ptfe|датчик|hms|каретк|подшипник|нагрев|термистор|дисплей|шестерн|хот-энд|дюза)/i.test(intentText)
+          const analysis = await this.vision.analyze(attachments, visionQuestion, { mode: equipmentIntent ? 'equipment' : 'part' })
           visionReport = analysis.report
           step.status = 'done'
           step.detail = analysis.report.summary
@@ -243,7 +314,7 @@ export class AIService {
         }
       }
 
-      const applyIntent = /(исправ|измен|примен|помен|настро|устрани|подбери|что делать|как убрать)/i.test(userText)
+      const applyIntent = /(исправ|измен|примен|помен|настро|устрани|подбери|что делать|как убрать)/i.test(intentText)
       if (visionReport && applyIntent) {
         const activeProject = this.projects.getActive()
         const plan = planDefectFix(visionReport, activeProject.settings, getMaterial(activeProject.materialId), getPrinter(activeProject.printerId))

@@ -1007,7 +1007,7 @@ async function bootstrapServices(): Promise<void> {
   const tools = new ToolRegistry(projectService, geometry, slices, orca, profileRepo, materialRepo, devices, knowledge, maintenance, calibration, cut)
   photos = new PhotoService(projectService)
   vision = new VisionService(settingsService, projectService, photos)
-  ai = new AIService(settingsService, projectService, tools, orca, vision, {
+  ai = new AIService(settingsService, projectService, tools, orca, vision, devices, {
     emit: (event) => {
       send('ai:event', event)
       if (event.type === 'run-complete' && event.message.visionReport) {
