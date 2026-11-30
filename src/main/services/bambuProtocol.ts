@@ -1596,7 +1596,11 @@ export class BambuLanClient {
       }, timeoutMs)
       this.publishCancellations.add(cancel)
       try {
-        client.publish(topic, serialized, { qos: 1 }, (error) => finish(error ?? null))
+        // Bambu's local broker does not reliably send PUBACK for QoS 1. Waiting
+        // for it produces false `bambu_mqtt_publish_timeout` errors even though
+        // the command reached the printer. QoS 0 resolves when the packet is
+        // written; actual print state is confirmed later from telemetry.
+        client.publish(topic, serialized, { qos: 0 }, (error) => finish(error ?? null))
       } catch (error) {
         finish(error instanceof Error ? error : new Error(String(error)))
       }
