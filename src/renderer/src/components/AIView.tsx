@@ -354,14 +354,36 @@ function MessageText({ text }: { text: string }) {
       blocks.push(<div className="rich-heading" key={i}>{renderInline(line.replace(/^#{1,4}\s+/, ''))}</div>)
       continue
     }
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      const rows: string[][] = []
+      let end = i
+      while (end < lines.length && /^\s*\|.*\|\s*$/.test(lines[end])) {
+        const cells = lines[end].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim())
+        if (!cells.every((cell) => /^:?-{3,}:?$/.test(cell))) rows.push(cells)
+        end++
+      }
+      if (rows.length > 0) {
+        const [head, ...body] = rows
+        blocks.push(
+          <div className="rich-table-wrap" key={i}>
+            <table className="rich-table">
+              <thead><tr>{head.map((cell, index) => <th key={index}>{renderInline(cell)}</th>)}</tr></thead>
+              {body.length > 0 && <tbody>{body.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{renderInline(cell)}</td>)}</tr>)}</tbody>}
+            </table>
+          </div>
+        )
+        i = end - 1
+        continue
+      }
+    }
     const numbered = line.match(/^\s*(\d+)[.)]\s+(.*)$/)
     if (numbered) {
-      blocks.push(<div className="rich-bullet rich-numbered" key={i}><span className="bullet-number">{numbered[1]}</span>{renderInline(numbered[2])}</div>)
+      blocks.push(<div className="rich-bullet rich-numbered" key={i}><span className="bullet-number">{numbered[1]}</span><span className="rich-bullet-text">{renderInline(numbered[2])}</span></div>)
       continue
     }
     const bullet = line.match(/^\s*[•\-*]\s+(.*)$/)
     if (bullet) {
-      blocks.push(<div className="rich-bullet" key={i}><span className="bullet-dot" />{renderInline(bullet[1])}</div>)
+      blocks.push(<div className="rich-bullet" key={i}><span className="bullet-dot" /><span className="rich-bullet-text">{renderInline(bullet[1])}</span></div>)
     } else {
       blocks.push(<p key={i}>{renderInline(line)}</p>)
     }

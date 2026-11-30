@@ -35,6 +35,7 @@
     "test:clipboard": "node scripts/clipboard-paste-test.mjs",
     "test:clear-chat": "node scripts/clear-chat-test.mjs",
     "test:about": "node scripts/about-clean-test.mjs",
+    "test:message-format": "node scripts/message-format-test.mjs",
     "test:other-guide": "node scripts/other-printers-guide-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",
