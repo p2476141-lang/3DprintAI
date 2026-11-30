@@ -974,6 +974,11 @@ h1, h2, h3, p { margin: 0; }
 .settings-verification.warning .settings-verification-line { color: #9a6a1c; }
 .settings-verification-row { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; color: #8a9bae; font-size: 8px; }
 .settings-verification-row small { text-align: right; }
+.purge-card { overflow-x: auto; }
+.purge-table { width: 100%; border-collapse: collapse; margin: 6px 0 2px; font-size: 10px; }
+.purge-table th, .purge-table td { border: 1px solid #e3eaf2; padding: 3px 4px; text-align: center; }
+.purge-table th { background: #f8fafc; color: #667b95; font-weight: 600; }
+.purge-table td { color: #34465c; }
 
 .vision-equipment-summary { margin-top: 8px; padding: 8px 9px; border: 1px solid #dfeafb; border-radius: 8px; background: #f7fbff; color: #6d8399; font-size: 9.5px; line-height: 1.45; }
 .vision-equipment-summary > div { display: flex; gap: 8px; align-items: baseline; margin-top: 4px; }

@@ -1,5 +1,5 @@
-﻿import { readFile } from 'node:fs/promises'
-import type { GcodeIssue, GcodeLayerInfo, GcodePreview, GcodeValidation, MaterialInfo, PrinterInfo, SliceStats } from '../../shared/types'
+import { readFile } from 'node:fs/promises'
+import type { GcodeIssue, GcodeLayerInfo, GcodePreview, GcodeValidation, MaterialInfo, PrinterInfo, PurgeMatrix, SliceStats } from '../../shared/types'
 
 const FEATURE_COLORS: Record<string, string> = {
   perimeter: '#2f7ef7',
@@ -54,6 +54,19 @@ function hexToRgb(hex: string): [number, number, number] {
     parseInt(value.slice(2, 4), 16) / 255,
     parseInt(value.slice(4, 6), 16) / 255
   ]
+}
+
+/** Read OrcaSlicer's flush-volumes matrix from the G-code header. */
+export async function parsePurgeMatrix(path: string): Promise<PurgeMatrix | undefined> {
+  const text = await readFile(path, 'utf8')
+  const match = text.match(/^; flush_volumes_matrix = (.+)$/m)
+  if (!match) return undefined
+  const values = match[1].split(',').map((value) => Number(value.trim())).filter((value) => Number.isFinite(value))
+  const size = Math.round(Math.sqrt(values.length))
+  if (size < 2 || size * size !== values.length) return undefined
+  const volumes: number[][] = []
+  for (let row = 0; row < size; row += 1) volumes.push(values.slice(row * size, (row + 1) * size))
+  return { size, volumes, totalMm3: Math.round(values.reduce((sum, value) => sum + value, 0)) }
 }
 
 /** Parse OrcaSlicer G-code into renderable line segments and validation facts. */

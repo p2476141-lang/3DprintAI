@@ -20,6 +20,7 @@
     "test:clean-profile": "node scripts/clean-profile-check.mjs",
     "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1",
     "test:knowledge": "tsx scripts/knowledge-test.ts",
+    "test:purge": "tsx scripts/purge-matrix-test.ts",
     "test:acceptance": "node scripts/acceptance.mjs"
   },
   "dependencies": {

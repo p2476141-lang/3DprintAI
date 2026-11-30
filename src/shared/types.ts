@@ -411,6 +411,12 @@ export interface GcodeValidation {
   facts: Record<string, string | number | boolean | null>
 }
 
+export interface PurgeMatrix {
+  size: number
+  volumes: number[][]
+  totalMm3: number
+}
+
 export interface SliceRecord {
   id: string
   modelId: string
@@ -431,6 +437,7 @@ export interface SliceRecord {
   stats: SliceStats | null
   validation: GcodeValidation | null
   settingsVerification?: SettingsVerification[]
+  purgeMatrix?: PurgeMatrix
   error?: string
 }
 

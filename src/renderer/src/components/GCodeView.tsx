@@ -189,6 +189,25 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
               ))}
             </div>
           )}
+          {slice.purgeMatrix && (
+            <div className="stat-card purge-card">
+              <span className="stat-card-title">Прочистка при смене филамента</span>
+              <table className="purge-table">
+                <thead>
+                  <tr><th>из \ в</th>{Array.from({ length: slice.purgeMatrix.size }, (_, index) => <th key={index}>T{index + 1}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {slice.purgeMatrix.volumes.map((row, rowIndex) => (
+                    <tr key={rowIndex}>
+                      <th>T{rowIndex + 1}</th>
+                      {row.map((value, columnIndex) => <td key={columnIndex}>{value === 0 ? '—' : value}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <span className="data-source">матрица OrcaSlicer, мм³; всего {slice.purgeMatrix.totalMm3.toLocaleString('ru-RU')} мм³</span>
+            </div>
+          )}
           {validation?.issues.length ? (
             <div className="stat-card issues-card">
               <span className="stat-card-title">Замечания</span>

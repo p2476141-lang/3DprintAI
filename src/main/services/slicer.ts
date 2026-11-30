@@ -2,10 +2,10 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { GcodePreview, GcodeValidation, MaterialInfo, OrcaStatus, PrinterInfo, SettingsVerification, SliceRecord, SliceRequest, SliceStats } from '../../shared/types'
+import type { GcodePreview, GcodeValidation, MaterialInfo, OrcaStatus, PrinterInfo, PurgeMatrix, SettingsVerification, SliceRecord, SliceRequest, SliceStats } from '../../shared/types'
 import type { PrintSettings } from '../../shared/types'
 import { getMaterial, getPrinter } from './catalog'
-import { parseGcode, parseSliceStats, validateGcode } from './gcode'
+import { parseGcode, parsePurgeMatrix, parseSliceStats, validateGcode } from './gcode'
 import { boundsOfPositions } from './mesh'
 import type { ProfileRepository } from './profiles'
 import { ProfileError } from './profiles'
@@ -330,6 +330,14 @@ export class SliceService {
     const errorText = !result.ok
       ? (result.stderr.trim() || `OrcaSlicer завершился с кодом ${result.exitCode ?? '—'} без G-code.`)
       : undefined
+    let purgeMatrix: PurgeMatrix | undefined
+    if (result.ok && result.gcodePath) {
+      try {
+        purgeMatrix = await parsePurgeMatrix(result.gcodePath)
+      } catch {
+        // The matrix is optional metadata; a read failure must not invalidate a finished slice.
+      }
+    }
     const slice: SliceRecord = {
       id: sliceId,
       modelId,
@@ -350,6 +358,7 @@ export class SliceService {
       stats,
       validation,
       settingsVerification,
+      purgeMatrix,
       error: errorText
     }
     const updated = await this.projects.saveSlice(project.id, slice)
