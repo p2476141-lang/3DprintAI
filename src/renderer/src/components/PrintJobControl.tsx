@@ -32,7 +32,7 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
   const remotelyFinished = (job.status === 'starting' || job.status === 'printing') && (telemetryState === 'FINISH' || telemetryState === 'IDLE')
   const validationOk = slice?.validation?.status === 'valid'
   const uploadable = ['prepared', 'failed', 'attention'].includes(job.status)
-  const startable = job.status === 'uploaded'
+  const startable = job.status === 'uploaded' || job.status === 'completed'
   const active = (job.status === 'starting' || job.status === 'printing') && !remotelyFinished
   const effectivelyCompleted = job.status === 'completed' || remotelyFinished
   const offlineHint = !device
@@ -111,11 +111,11 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
   let disabled = !uploadable || !online || Boolean(offlineHint)
   let title = offlineHint ?? undefined
   if (startable) {
-    label = compact ? 'Запустить' : 'Запустить печать'
+    label = compact ? 'Печать' : job.status === 'completed' ? 'Печать' : 'Запустить печать'
     icon = <Play size={16} />
     action = () => void prepareStart()
     disabled = !online || !validationOk
-    title = offlineHint ?? (!validationOk ? 'G-code не прошёл проверку — запуск запрещён.' : undefined)
+    title = offlineHint ?? (!validationOk ? 'G-code не прошёл проверку — запуск запрещён.' : job.status === 'completed' ? 'Файл уже на принтере. Подтвердите повторный запуск.' : undefined)
   } else if (active) {
     label = compact ? 'Печать' : job.status === 'starting' ? 'Запускается…' : 'Печать идёт'
     icon = <LoaderCircle size={16} className="spin" />

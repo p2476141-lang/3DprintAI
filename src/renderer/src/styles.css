@@ -1102,3 +1102,15 @@ h1, h2, h3, p { margin: 0; }
 .settings-subsection-head strong { display: block; color: #355674; font-size: 10px; }
 .settings-subsection-head span { display: block; margin-top: 2px; color: #8299ad; font-size: 8.5px; line-height: 1.4; }
 .settings-subsection .form-grid { margin: 0; }
+
+.main-print-status { margin: 10px 0 9px; padding: 10px 11px; border: 1px solid #cfe7fb; border-radius: 10px; background: #f4fbff; }
+.main-print-status-head { display: flex; align-items: center; gap: 6px; color: #355d7d; font-size: 9px; }
+.main-print-status-head strong { font-size: 10px; }
+.main-print-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #2fb36f; box-shadow: 0 0 0 3px #d9f4e4; }
+.main-print-status-dot.paused { background: #d69a2d; box-shadow: 0 0 0 3px #fff0d4; }
+.main-print-status-device { color: #7c97ad; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.main-print-status-percent { margin-left: auto; color: #2d85c7; font-weight: 700; }
+.main-print-progress { height: 5px; margin-top: 7px; border-radius: 99px; background: #dcecf8; overflow: hidden; }
+.main-print-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #45a9e8, #2d85c7); transition: width .4s ease; }
+.main-print-status-meta { display: flex; gap: 10px; margin-top: 6px; color: #7992a8; font-size: 7.8px; }
+.main-print-status-meta span { display: inline-flex; align-items: center; gap: 3px; }

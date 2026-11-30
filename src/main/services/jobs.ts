@@ -148,7 +148,7 @@ export class JobService {
     const device = this.devices.get(job.deviceId)
     this.verifyBinding(job, device, project)
     if (device.connection !== 'online') throw new JobError('device_offline', 'Принтер не в сети — запуск невозможен.')
-    if (job.status !== 'uploaded') throw new JobError('job_not_uploaded', 'Сначала загрузите проверенный G-code на этот принтер.')
+    if (job.status !== 'uploaded' && job.status !== 'completed') throw new JobError('job_not_uploaded', 'Сначала загрузите проверенный G-code на этот принтер.')
     if (!job.remoteName) throw new JobError('remote_name_missing', 'Не известно имя файла на принтере.')
     if (!job.gcodeSha256) throw new JobError('gcode_hash_missing', 'У задания нет контрольной суммы G-code.')
     const slice = project.slices.find((item) => item.id === job.sliceId)
@@ -214,7 +214,7 @@ export class JobService {
       throw new JobError('approval_binding_changed', 'Задание или устройство изменились после подтверждения. Запуск отменён.')
     }
     if (device.connection !== 'online') throw new JobError('device_offline', 'Принтер отключился до запуска.')
-    if (job.status !== 'uploaded') throw new JobError('job_not_uploaded', 'Задание не готово к запуску.')
+    if (job.status !== 'uploaded' && job.status !== 'completed') throw new JobError('job_not_uploaded', 'Задание не готово к запуску.')
     const slice = project.slices.find((item) => item.id === job.sliceId)
     if (!slice || slice.validation?.status !== 'valid') throw new JobError('gcode_not_valid', 'G-code не прошёл проверку.')
     if (job.materialId !== project.materialId) throw new JobError('job_material_stale', 'Материал проекта изменился — запуск запрещён.')

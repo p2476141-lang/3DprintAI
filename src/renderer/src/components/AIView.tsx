@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { JSX } from 'react'
 import {
   AlertCircle, ArrowUp, Bot, Camera, Check, CheckCircle2, ChevronRight, CircleStop, Clock3, FileCode2,
   Image as ImageIcon, LoaderCircle, Paperclip, Play, Scale, ShieldCheck, Sparkles, User, WandSparkles, Wrench, X
 } from 'lucide-react'
-import type { AiEvent, BootstrapData, ChatAttachment, ChatMessage, ChatRole, PrintJob, ProjectState, SliceRecord, ToolStep } from '../../../shared/types'
+import type { AiEvent, BootstrapData, ChatAttachment, ChatMessage, ChatRole, PrintJob, PrinterDevice, ProjectState, SliceRecord, ToolStep } from '../../../shared/types'
 import { activeModel, activeVersion, latestSlice } from '../lib/project'
 import { formatDimensions, formatDuration, formatGrams, formatVolumeMm3, plural, validationTone } from '../lib/format'
 import { Viewer3D } from './Viewer3D'
@@ -459,6 +460,7 @@ function WorkspaceCard({ project, slice, printJob, printDevice, modelName, color
           )}
         </div>
         <button className="text-link" onClick={onOpenSettings}><ChevronRight size={14} /> Настроить параметры печати</button>
+        <PrintStatusBar device={printDevice} job={printJob} />
       </div>
       <div className="workspace-visual">
         <Viewer3D modelId={activeModel(project)?.id} versionId={version?.id} color={color} onExpand={onOpenViewer} />
@@ -468,6 +470,32 @@ function WorkspaceCard({ project, slice, printJob, printDevice, modelName, color
         </div>
       </div>
     </section>
+  )
+}
+
+function PrintStatusBar({ device, job }: { device?: PrinterDevice; job: PrintJob | null }): JSX.Element | null {
+  const telemetry = device?.telemetry
+  if (!device || !telemetry || !job) return null
+  const state = telemetry.gcodeState?.toUpperCase() ?? null
+  const active = state === 'PREPARE' || state === 'RUNNING' || state === 'PAUSE' || job.status === 'starting' || job.status === 'printing'
+  if (!active) return null
+  const label = state === 'PAUSE' ? 'Пауза' : state === 'PREPARE' ? 'Подготовка' : 'Печать идёт'
+  const progress = Math.max(0, Math.min(100, telemetry.progress ?? 0))
+  return (
+    <div className="main-print-status">
+      <div className="main-print-status-head">
+        <span className={`main-print-status-dot ${state === 'PAUSE' ? 'paused' : ''}`} />
+        <strong>{label}</strong>
+        <span className="main-print-status-device">{device.name}</span>
+        <span className="main-print-status-percent">{progress}%</span>
+      </div>
+      <div className="main-print-progress"><span style={{ width: `${progress}%` }} /></div>
+      <div className="main-print-status-meta">
+        <span><Clock3 size={12} /> {formatDuration(telemetry.remainingSeconds)}</span>
+        {telemetry.totalLayers ? <span>Слой {telemetry.layer}/{telemetry.totalLayers}</span> : null}
+        <span>{Math.round(telemetry.nozzleTemp ?? 0)}° / {Math.round(telemetry.bedTemp ?? 0)}°</span>
+      </div>
+    </div>
   )
 }
 
@@ -552,7 +580,10 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
       </div>
 
       {slice?.status === 'completed' ? (
-        <PrintJobControl job={printJob} device={printDevice} slice={slice} onBootstrap={onBootstrap} notify={notify} />
+        <>
+          <PrintStatusBar device={printDevice} job={printJob} />
+          <PrintJobControl job={printJob} device={printDevice} slice={slice} onBootstrap={onBootstrap} notify={notify} />
+        </>
       ) : (
         <button className="rail-primary" onClick={onPrepare} disabled={aiBusy || !model}><Sparkles size={16} /> {aiBusy ? 'Подготовка…' : 'Подготовить G-code'}</button>
       )}
