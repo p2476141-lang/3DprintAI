@@ -10,7 +10,10 @@ const DEFAULTS: AppSettings = {
     endpoint: 'http://127.0.0.1:11434',
     model: 'qwen3.5:9b',
     visionModel: 'qwen3-vl:4b-instruct',
-    apiKey: ''
+    apiKey: '',
+    visionProvider: 'ollama',
+    visionEndpoint: 'http://127.0.0.1:11434',
+    visionApiKey: ''
   },
   orcaPath: '',
   activeProjectId: null,
@@ -87,7 +90,10 @@ export class SettingsService {
         endpoint: this.data.ai.endpoint,
         model: this.data.ai.model,
         visionModel: this.data.ai.visionModel,
-        hasApiKey: Boolean(this.data.ai.apiKey)
+        hasApiKey: Boolean(this.data.ai.apiKey),
+        visionProvider: this.data.ai.visionProvider,
+        visionEndpoint: this.data.ai.visionEndpoint,
+        hasVisionApiKey: Boolean(this.data.ai.visionApiKey)
       },
       orcaPath: this.data.orcaPath
     }

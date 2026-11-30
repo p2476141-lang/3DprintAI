@@ -56,7 +56,8 @@ export class AIService {
       ...text,
       visionModel: vision.model,
       visionAvailable: vision.available,
-      visionMessage: vision.message
+      visionMessage: vision.message,
+      visionModels: vision.models
     }
   }
 
@@ -102,18 +103,24 @@ export class AIService {
     }
   }
 
-  async listModels(): Promise<string[]> {
+  async listModels(query?: { provider: 'ollama' | 'openai'; endpoint: string; apiKey?: string }): Promise<string[]> {
     const config = this.settings.get().ai
-    if (config.provider === 'ollama') {
-      const base = normalizeOllamaBase(config.endpoint)
+    const provider = query?.provider ?? config.provider
+    const endpoint = query?.endpoint ?? config.endpoint
+    const storedKey = provider === 'openai'
+      ? (endpoint === config.visionEndpoint ? config.visionApiKey : config.apiKey)
+      : ''
+    const apiKey = query?.apiKey ?? storedKey
+    if (provider === 'ollama') {
+      const base = normalizeOllamaBase(endpoint)
       const response = await fetch(`${base}/api/tags`, { signal: AbortSignal.timeout(5000) })
       if (!response.ok) throw new Error(`Ollama HTTP ${response.status}`)
       const data = await response.json() as { models?: Array<{ name: string }> }
       return (data.models ?? []).map((m) => m.name).filter(Boolean)
     }
-    if (!config.apiKey) return []
-    const response = await fetch(`${normalizeOpenAiBase(config.endpoint)}/models`, {
-      headers: { Authorization: `Bearer ${config.apiKey}` },
+    if (!apiKey) return []
+    const response = await fetch(`${normalizeOpenAiBase(endpoint)}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
       signal: AbortSignal.timeout(8000)
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)

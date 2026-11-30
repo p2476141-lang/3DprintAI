@@ -265,8 +265,8 @@ function registerIpc(): void {
   ipcMain.handle('ai:status', async () => {
     try { return { ok: true, data: await ai.status() } } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
-  ipcMain.handle('ai:models', async () => {
-    try { return { ok: true, data: await ai.listModels() } } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  ipcMain.handle('ai:models', async (_event, query?: import('../shared/types').AiModelQuery) => {
+    try { return { ok: true, data: await ai.listModels(query) } } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
   ipcMain.handle('cut:propose', async (_event, request: import('../shared/types').CutPlanRequest) => {
@@ -594,6 +594,7 @@ function registerIpc(): void {
   ipcMain.handle('settings:update', async (_event, patch: { ai?: Partial<AppSettings['ai']>; orcaPath?: string }) => {
     try {
       if (patch.ai?.endpoint !== undefined && !/^https?:\/\//i.test(patch.ai.endpoint)) throw new Error('Адрес AI должен начинаться с http:// или https://')
+      if (patch.ai?.visionEndpoint !== undefined && !/^https?:\/\//i.test(patch.ai.visionEndpoint)) throw new Error('Адрес Vision должен начинаться с http:// или https://')
       await settingsService.update(patch)
       void broadcastBootstrap()
       return { ok: true, data: await makeBootstrap() }

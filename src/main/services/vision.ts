@@ -134,11 +134,11 @@ export class VisionService {
   ) {}
 
   async status(): Promise<{ available: boolean; model: string; models: string[]; message: string }> {
-    const config = this.settings.get().ai
+    const config = this.visionConfig()
     if (config.provider !== 'ollama') {
       return {
         available: Boolean(config.apiKey), model: config.visionModel, models: [],
-        message: config.apiKey ? 'Vision через OpenAI-совместимый API' : 'Не указан API-ключ'
+        message: config.apiKey ? 'Vision через OpenAI-совместимый API' : 'Не указан API-ключ Vision'
       }
     }
     try {
@@ -158,7 +158,7 @@ export class VisionService {
   async analyze(attachments: ChatAttachment[], userQuestion: string, options: { mode?: 'part' | 'equipment'; procedureContext?: string } = {}): Promise<VisionAnalysis> {
     if (attachments.length === 0) throw new VisionError('no_photos', 'Не передано ни одной фотографии.')
     const project = this.projects.getActive()
-    const config = this.settings.get().ai
+    const config = this.visionConfig()
     const visionModel = await this.resolveModel()
     const images = await this.photos.visionImages(project, attachments.slice(0, MAX_PHOTOS))
     const equipment = options.mode === 'equipment'
@@ -181,7 +181,7 @@ export class VisionService {
             { role: 'system', content: prompt },
             { role: 'user', content: 'Верни JSON по заданной схеме.', images: payloadImages }
           ],
-          options: { temperature: 0.1, num_ctx: 16384, num_predict: 1800 }
+          options: { temperature: 0.1, num_ctx: 16384, num_predict: 4096 }
         }),
         signal: AbortSignal.timeout(240_000)
       })
@@ -206,7 +206,7 @@ export class VisionService {
           model: visionModel,
           messages: [{ role: 'user', content }],
           temperature: 0.1,
-          max_tokens: 1800
+          max_tokens: 4096
         }),
         signal: AbortSignal.timeout(240_000)
       })
@@ -257,7 +257,7 @@ export class VisionService {
   }
 
   private async resolveModel(): Promise<string> {
-    const config = this.settings.get().ai
+    const config = this.visionConfig()
     if (config.provider !== 'ollama') {
       if (!config.apiKey) throw new VisionError('vision_api_key_missing', 'Не указан API-ключ для Vision.')
       return config.visionModel
@@ -271,6 +271,18 @@ export class VisionService {
       throw new VisionError('vision_model_missing', `Vision-модель ${config.visionModel} не найдена в Ollama. Установите qwen3-vl:4b-instruct.`)
     }
     return chosen
+  }
+
+  private visionConfig(): { provider: 'ollama' | 'openai'; endpoint: string; apiKey: string; visionModel: string } {
+    const ai = this.settings.get().ai
+    const provider = ai.visionProvider ?? 'ollama'
+    const endpoint = ai.visionEndpoint?.trim() || (provider === 'ollama' ? 'http://127.0.0.1:11434' : ai.endpoint)
+    return {
+      provider,
+      endpoint,
+      apiKey: provider === 'openai' ? (ai.visionApiKey || ai.apiKey) : '',
+      visionModel: ai.visionModel
+    }
   }
 }
 
@@ -360,7 +372,10 @@ function parseVisionAnswer(raw: string): ParsedVision {
     const start = cleaned.indexOf('{')
     const end = cleaned.lastIndexOf('}')
     if (start >= 0 && end > start) {
-      try { payload = JSON.parse(cleaned.slice(start, end + 1)) } catch { payload = null }
+      const candidate = cleaned.slice(start, end + 1)
+      try { payload = JSON.parse(candidate) } catch {
+        try { payload = JSON.parse(candidate.replace(/,\s*([}\]])/g, '$1')) } catch { payload = null }
+      }
     }
   }
   if (!payload || typeof payload !== 'object') {

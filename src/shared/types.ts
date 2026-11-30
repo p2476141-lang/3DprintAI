@@ -821,6 +821,9 @@ export interface AppSettings {
     model: string
     visionModel: string
     apiKey: string
+    visionProvider: 'ollama' | 'openai'
+    visionEndpoint: string
+    visionApiKey: string
   }
   orcaPath: string
   activeProjectId: string | null
@@ -835,6 +838,9 @@ export interface PublicAppSettings {
     model: string
     visionModel: string
     hasApiKey: boolean
+    visionProvider: 'ollama' | 'openai'
+    visionEndpoint: string
+    hasVisionApiKey: boolean
   }
   orcaPath: string
 }
@@ -848,6 +854,13 @@ export interface AiStatus {
   visionModel?: string
   visionAvailable?: boolean
   visionMessage?: string
+  visionModels?: string[]
+}
+
+export interface AiModelQuery {
+  provider: 'ollama' | 'openai'
+  endpoint: string
+  apiKey?: string
 }
 
 export interface OrcaStatus {
@@ -1056,7 +1069,7 @@ export type RendererApi = {
   completeSetup: () => Promise<IpcResult<BootstrapData>>
   copyText: (text: string) => void
   onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void
-  listAiModels: () => Promise<IpcResult<string[]>>
+  listAiModels: (query?: AiModelQuery) => Promise<IpcResult<string[]>>
   discoverDevices: () => Promise<IpcResult<DeviceDiscoveryResult>>
   addDiscoveredDevice: (input: AddDiscoveredDeviceInput) => Promise<IpcResult<PrinterDevice>>
   addManualDevice: (input: DeviceManualInput) => Promise<IpcResult<PrinterDevice>>

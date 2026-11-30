@@ -1096,3 +1096,9 @@ h1, h2, h3, p { margin: 0; }
 .cut-validation > div { display: flex; flex-direction: column; gap: 2px; margin-bottom: 3px; }
 .cut-validation > div span { color: inherit; opacity: .8; font-size: 10px; }
 .cut-warning { display: flex; gap: 3px; margin-top: 4px; line-height: 1.35; }
+
+.settings-subsection { margin: 14px 0 12px; padding: 12px; border: 1px solid #dfeefa; border-radius: 11px; background: #f8fcff; }
+.settings-subsection-head { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 9px; color: #2d85c7; }
+.settings-subsection-head strong { display: block; color: #355674; font-size: 10px; }
+.settings-subsection-head span { display: block; margin-top: 2px; color: #8299ad; font-size: 8.5px; line-height: 1.4; }
+.settings-subsection .form-grid { margin: 0; }

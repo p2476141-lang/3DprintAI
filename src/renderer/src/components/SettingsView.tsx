@@ -19,9 +19,13 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify, on
   const [endpoint, setEndpoint] = useState(data.settings.ai.endpoint)
   const [model, setModel] = useState(data.settings.ai.model)
   const [visionModel, setVisionModel] = useState(data.settings.ai.visionModel)
+  const [visionProvider, setVisionProvider] = useState<'ollama' | 'openai'>(data.settings.ai.visionProvider)
+  const [visionEndpoint, setVisionEndpoint] = useState(data.settings.ai.visionEndpoint)
   const [apiKey, setApiKey] = useState('')
+  const [visionApiKey, setVisionApiKey] = useState('')
   const [orcaPath, setOrcaPath] = useState(data.settings.orcaPath)
   const [models, setModels] = useState<string[]>(data.aiStatus.models)
+  const [visionModels, setVisionModels] = useState<string[]>(data.aiStatus.visionModels ?? [])
   const [aiStatus, setAiStatus] = useState<AiStatus>(data.aiStatus)
   const [orcaStatus, setOrcaStatus] = useState<OrcaStatus>(data.orcaStatus)
   const [busy, setBusy] = useState<string | null>(null)
@@ -35,8 +39,9 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify, on
 
   async function saveAi(): Promise<void> {
     setBusy('ai')
-    const patch: any = { provider, endpoint, model, visionModel }
+    const patch: any = { provider, endpoint, model, visionModel, visionProvider, visionEndpoint }
     if (apiKey.trim()) patch.apiKey = apiKey.trim()
+    if (visionApiKey.trim()) patch.visionApiKey = visionApiKey.trim()
     const result = await window.api.updateSettings({ ai: patch })
     setBusy(null)
     if (result.ok && result.data) {
@@ -49,28 +54,48 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify, on
 
   async function testAi(): Promise<void> {
     setBusy('ai-test')
+    const patch: any = { provider, endpoint, model, visionModel, visionProvider, visionEndpoint }
+    if (apiKey.trim()) patch.apiKey = apiKey.trim()
+    if (visionApiKey.trim()) patch.visionApiKey = visionApiKey.trim()
+    const saved = await window.api.updateSettings({ ai: patch })
+    if (!saved.ok) {
+      setBusy(null)
+      notify('error', saved.error ?? 'Не удалось сохранить настройки AI перед проверкой.')
+      return
+    }
     const result = await window.api.testAiConnection()
     setBusy(null)
     if (result.ok && result.data) {
       setAiStatus(result.data)
       setModels(result.data.models)
+      setVisionModels(result.data.visionModels ?? [])
       notify(result.data.available ? 'success' : 'error', result.data.message)
     } else notify('error', result.error ?? 'Не удалось проверить AI.')
   }
 
   async function loadModels(): Promise<void> {
     setBusy('models')
-    const result = await window.api.listAiModels()
+    const result = await window.api.listAiModels({ provider, endpoint, apiKey: apiKey.trim() || undefined })
     setBusy(null)
     if (result.ok && result.data) {
       setModels(result.data)
       if (result.data.length && !result.data.includes(model)) setModel(result.data[0])
-      if (result.data.length && !result.data.includes(visionModel)) {
-        const vision = result.data.find((item) => /vl|vision|llava|minicpm-v/i.test(item))
-        if (vision) setVisionModel(vision)
-      }
       notify('success', `Найдено моделей: ${result.data.length}`)
     } else notify('error', result.error ?? 'Не удалось получить список моделей.')
+  }
+
+  async function loadVisionModels(): Promise<void> {
+    setBusy('vision-models')
+    const result = await window.api.listAiModels({ provider: visionProvider, endpoint: visionEndpoint, apiKey: visionApiKey.trim() || undefined })
+    setBusy(null)
+    if (result.ok && result.data) {
+      setVisionModels(result.data)
+      if (result.data.length && !result.data.includes(visionModel)) {
+        const vision = result.data.find((item) => /vl|vision|llava|minicpm-v/i.test(item))
+        setVisionModel(vision ?? result.data[0])
+      }
+      notify('success', `Vision-моделей найдено: ${result.data.length}`)
+    } else notify('error', result.error ?? 'Не удалось получить список Vision-моделей.')
   }
 
   async function saveOrca(): Promise<void> {
@@ -123,26 +148,46 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify, on
             </div>
             <div className="form-grid">
               <label className="field-label">Провайдер
-                <select value={provider} onChange={(e) => setProvider(e.target.value as 'ollama' | 'openai')}>
+                <select value={provider} onChange={(e) => { const next = e.target.value as 'ollama' | 'openai'; setProvider(next); setEndpoint(next === 'ollama' ? 'http://127.0.0.1:11434' : 'https://api.openai.com/v1'); setModel(next === 'ollama' ? 'qwen3.5:9b' : ''); setModels([]) }}>
                   <option value="ollama">Ollama (локально)</option>
                   <option value="openai">OpenAI-совместимый API</option>
                 </select>
               </label>
               <label className="field-label">Адрес сервера
-                <input value={endpoint} onChange={(e) => setEndpoint(e.target.value)} placeholder={provider === 'ollama' ? 'http://127.0.0.1:11434' : 'https://api.openai.com/v1'} />
+                <div className="inline-field"><input value={endpoint} onChange={(e) => setEndpoint(e.target.value)} placeholder={provider === 'ollama' ? 'http://127.0.0.1:11434' : 'https://api.openai.com/v1'} /><button className="icon-button" onClick={() => { setProvider('ollama'); setEndpoint('http://127.0.0.1:11434'); setModel('qwen3.5:9b'); setModels([]) }} disabled={busy !== null} title="Вернуть локальный Ollama"><RefreshCw size={14} /></button></div>
               </label>
               <label className="field-label">Модель
                 <div className="inline-field"><input value={model} onChange={(e) => setModel(e.target.value)} placeholder="qwen3.5:9b" list="ai-models" /><datalist id="ai-models">{models.map((m) => <option key={m} value={m} />)}</datalist><button className="icon-button" onClick={loadModels} disabled={busy !== null} title="Загрузить модели">{busy === 'models' ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}</button></div>
-              </label>
-              <label className="field-label">Vision-модель для анализа фото
-                <div className="inline-field"><input value={visionModel} onChange={(e) => setVisionModel(e.target.value)} placeholder="qwen3-vl:4b-instruct" list="ai-models" /><span className={`vision-status ${data.aiStatus.visionAvailable ? 'ready' : 'missing'}`}>{data.aiStatus.visionAvailable ? 'найдена' : 'не найдена'}</span></div>
-                <small className="field-hint">Локальная модель Ollama с поддержкой изображений. Фото не отправляются в облако.</small>
               </label>
               {provider === 'openai' && (
                 <label className="field-label">API-ключ
                   <div className="inline-field"><KeyRound size={16} /><input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={data.settings.ai.hasApiKey ? 'Ключ уже сохранён' : 'sk-…'} /></div>
                 </label>
               )}
+            </div>
+
+            <div className="settings-subsection">
+              <div className="settings-subsection-head"><Sparkles size={15} /><div><strong>Vision — анализ фотографий</strong><span>Можно оставить локальный Ollama, даже если текстовая модель работает через платный API.</span></div></div>
+              <div className="form-grid">
+                <label className="field-label">Vision-провайдер
+                  <select value={visionProvider} onChange={(e) => { const next = e.target.value as 'ollama' | 'openai'; setVisionProvider(next); setVisionEndpoint(next === 'ollama' ? 'http://127.0.0.1:11434' : endpoint || 'https://api.openai.com/v1'); setVisionModel(next === 'ollama' ? 'qwen3-vl:4b-instruct' : ''); setVisionModels([]) }}>
+                    <option value="ollama">Ollama (локально)</option>
+                    <option value="openai">OpenAI-совместимый API</option>
+                  </select>
+                </label>
+                <label className="field-label">Vision-сервер
+                  <input value={visionEndpoint} onChange={(e) => setVisionEndpoint(e.target.value)} placeholder="http://127.0.0.1:11434" />
+                </label>
+                <label className="field-label">Vision-модель
+                  <div className="inline-field"><input value={visionModel} onChange={(e) => setVisionModel(e.target.value)} placeholder="qwen3-vl:4b-instruct" list="vision-models" /><datalist id="vision-models">{visionModels.map((m) => <option key={m} value={m} />)}</datalist><button className="icon-button" onClick={loadVisionModels} disabled={busy !== null} title="Загрузить Vision-модели">{busy === 'vision-models' ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}</button></div>
+                  <small className="field-hint">Для локального Vision фото не уходят в облако.</small>
+                </label>
+                {visionProvider === 'openai' && (
+                  <label className="field-label">Vision API-ключ
+                    <div className="inline-field"><KeyRound size={16} /><input type="password" value={visionApiKey} onChange={(e) => setVisionApiKey(e.target.value)} placeholder={data.settings.ai.hasVisionApiKey ? 'Ключ уже сохранён' : 'sk-…'} /></div>
+                  </label>
+                )}
+              </div>
             </div>
             <div className="settings-note"><InfoIcon /><span>{aiStatus.message}</span></div>
             <div className="settings-actions">
