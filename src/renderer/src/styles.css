@@ -1119,3 +1119,8 @@ h1, h2, h3, p { margin: 0; }
 .printer-slot-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
 .printer-slot-row input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 5px; }
 .printer-slot-row input[type="color"]:disabled { cursor: not-allowed; opacity: .55; }
+
+.composer-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.clear-chat-button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: #9aaabd; font: inherit; cursor: pointer; padding: 0; white-space: nowrap; }
+.clear-chat-button:hover:not(:disabled) { color: #d46a6a; }
+.clear-chat-button:disabled { opacity: .45; cursor: default; }

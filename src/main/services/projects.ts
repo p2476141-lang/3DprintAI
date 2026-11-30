@@ -584,6 +584,15 @@ export class ProjectService {
     return structuredClone(project)
   }
 
+  async clearMessages(projectId: string): Promise<ProjectState> {
+    const project = await this.loadProject(projectId)
+    project.messages = []
+    project.updatedAt = now()
+    await this.writeProject(project)
+    if (this.activeId === projectId) this.active = structuredClone(project)
+    return structuredClone(project)
+  }
+
   async replaceMessage(projectId: string, message: ChatMessage): Promise<ProjectState> {
     const project = await this.loadProject(projectId)
     const index = project.messages.findIndex((m) => m.id === message.id)

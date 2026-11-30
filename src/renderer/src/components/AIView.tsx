@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import {
   AlertCircle, ArrowUp, Bot, Camera, Check, CheckCircle2, ChevronRight, CircleStop, Clock3, FileCode2,
-  Image as ImageIcon, LoaderCircle, Paperclip, Play, Scale, ShieldCheck, Sparkles, User, WandSparkles, Wrench, X
+  Image as ImageIcon, LoaderCircle, Paperclip, Play, Scale, ShieldCheck, Sparkles, Trash2, User, WandSparkles, Wrench, X
 } from 'lucide-react'
 import type { AiEvent, BootstrapData, ChatAttachment, ChatMessage, ChatRole, PrintJob, PrinterDevice, ProjectState, SliceRecord, ToolStep } from '../../../shared/types'
 import { activeModel, activeVersion, latestSlice } from '../lib/project'
@@ -32,6 +32,7 @@ interface AIViewProps {
   onImport: () => void
   onPickPhotos: () => void
   onRemovePhoto: (photoId: string) => void
+  onClearChat: () => void
   onPrepare: () => void
   onOpenViewer: () => void
   onOpenSettings: () => void
@@ -40,11 +41,12 @@ interface AIViewProps {
   notify: (tone: 'success' | 'error' | 'info', text: string) => void
 }
 
-export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onPrepare, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
+export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onClearChat, onPrepare, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [lightbox, setLightbox] = useState<string | null>(null)
   const messagesRef = useRef<HTMLDivElement>(null)
+  const initialScrollRef = useRef(true)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const model = activeModel(project)
   const version = activeVersion(project)
@@ -65,7 +67,13 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
   useEffect(() => {
     const element = messagesRef.current
     if (!element) return
-    element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' })
+    if (initialScrollRef.current) {
+      initialScrollRef.current = false
+      element.scrollTop = element.scrollHeight
+      return
+    }
+    const distance = element.scrollHeight - element.scrollTop - element.clientHeight
+    if (distance < 180) element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' })
   }, [renderedMessages.length, liveRun?.steps.length, aiBusy])
 
   useEffect(() => {
@@ -201,11 +209,16 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
             <span>
               {ready ? `${data.aiStatus.provider} · ${data.aiStatus.model}${data.aiStatus.visionAvailable ? ` · Vision: ${data.aiStatus.visionModel}` : ''}` : data.aiStatus.message}
             </span>
-            {aiBusy ? (
-              <button className="stop-link" onClick={onStop}><CircleStop size={13} /> Остановить</button>
-            ) : (
-              <span className="composer-hint">Ctrl+V — скриншот · Enter — отправить · Shift+Enter — новая строка</span>
-            )}
+            <div className="composer-actions">
+              <button className="clear-chat-button" onClick={onClearChat} disabled={aiBusy || project.messages.length === 0} title="Очистить историю чата">
+                <Trash2 size={12} /> Очистить чат
+              </button>
+              {aiBusy ? (
+                <button className="stop-link" onClick={onStop}><CircleStop size={13} /> Остановить</button>
+              ) : (
+                <span className="composer-hint">Ctrl+V — скриншот · Enter — отправить · Shift+Enter — новая строка</span>
+              )}
+            </div>
           </div>
         </div>
       </div>

@@ -273,6 +273,16 @@ export default function App() {
     }
   }
 
+  async function clearChat(): Promise<void> {
+    if (!window.confirm('Очистить историю чата? Это действие нельзя отменить.')) return
+    const result = await window.api.clearChat()
+    if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось очистить чат.'); return }
+    setData((current) => current ? { ...current, project: result.data as ProjectState } : current)
+    setPhotos([])
+    setLiveRun(null)
+    notify('success', 'История чата очищена.')
+  }
+
   useEffect(() => {
     const onPaste = (event: ClipboardEvent): void => {
       const hasImage = Array.from(event.clipboardData?.items ?? []).some((item) => item.kind === 'file' && item.type.startsWith('image/'))
@@ -403,6 +413,7 @@ export default function App() {
               onImport={() => void importFiles()}
               onPickPhotos={() => void pickPhotos()}
               onRemovePhoto={(photoId) => void removePhoto(photoId)}
+              onClearChat={() => void clearChat()}
               onPrepare={() => void prepare()}
               onOpenViewer={openViewer}
               onOpenSettings={() => setView('settings')}

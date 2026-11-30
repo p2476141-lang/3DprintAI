@@ -278,6 +278,15 @@ function registerIpc(): void {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
+  ipcMain.handle('chat:clear', async () => {
+    try {
+      const project = await projectService.clearMessages(projectService.getActive().id)
+      broadcastProject()
+      return { ok: true, data: project }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
   ipcMain.handle('ai:status', async () => {
     try { return { ok: true, data: await ai.status() } } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })

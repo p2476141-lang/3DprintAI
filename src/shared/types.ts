@@ -1041,6 +1041,7 @@ export type RendererApi = {
   addClipboardPhoto: () => Promise<IpcResult<ChatAttachment[]>>
   getAttachmentPreview: (attachmentId: string) => Promise<IpcResult<{ dataUrl: string }>>
   removeAttachment: (attachmentId: string) => Promise<IpcResult>
+  clearChat: () => Promise<IpcResult<ProjectState>>
   pickAndImportModels: () => Promise<IpcResult<ProjectState | null>>
   importModelPaths: (paths: string[]) => Promise<IpcResult<ProjectState>>
   selectPrinter: (printerId: string) => Promise<IpcResult<ProjectState>>

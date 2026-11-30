@@ -17,6 +17,7 @@ const api: RendererApi = {
   addClipboardPhoto: () => ipcRenderer.invoke('photos:add-clipboard'),
   getAttachmentPreview: (attachmentId) => ipcRenderer.invoke('photos:preview', attachmentId),
   removeAttachment: (attachmentId) => ipcRenderer.invoke('photos:remove', attachmentId),
+  clearChat: () => ipcRenderer.invoke('chat:clear'),
   pickAndImportModels: () => ipcRenderer.invoke('models:pick-and-import'),
   importModelPaths: (paths) => ipcRenderer.invoke('models:import-paths', paths),
   selectPrinter: (printerId) => ipcRenderer.invoke('project:select-printer', printerId),
