@@ -28,10 +28,13 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
   }
 
   const online = device?.connection === 'online'
+  const telemetryState = device?.telemetry?.gcodeState?.toUpperCase() ?? null
+  const remotelyFinished = (job.status === 'starting' || job.status === 'printing') && (telemetryState === 'FINISH' || telemetryState === 'IDLE')
   const validationOk = slice?.validation?.status === 'valid'
   const uploadable = ['prepared', 'failed', 'attention'].includes(job.status)
   const startable = job.status === 'uploaded'
-  const active = job.status === 'starting' || job.status === 'printing'
+  const active = (job.status === 'starting' || job.status === 'printing') && !remotelyFinished
+  const effectivelyCompleted = job.status === 'completed' || remotelyFinished
   const offlineHint = !device
     ? 'Устройство задания не найдено'
     : device.source === 'profile'
@@ -117,7 +120,7 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
     label = compact ? 'Печать' : job.status === 'starting' ? 'Запускается…' : 'Печать идёт'
     icon = <LoaderCircle size={16} className="spin" />
     disabled = true
-  } else if (job.status === 'completed') {
+  } else if (job.status === 'completed' || effectivelyCompleted) {
     label = compact ? 'Готово' : 'Печать завершена'
     icon = <CheckCircle2 size={16} />
     disabled = true

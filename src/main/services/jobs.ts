@@ -404,25 +404,56 @@ export class JobService {
   async syncFromDevice(device: PrinterDevice): Promise<void> {
     const project = this.projects.getActive()
     let changed = false
-    const jobs = project.jobs.map((job) => {
+    const activeName = (device.telemetry?.jobFile || device.telemetry?.jobName || '').trim().replace(/^.*[\\/]/, '')
+    const stem = (value: string): string => value.replace(/\.(3mf|gcode)$/i, '').toLowerCase()
+    const isCurrentJob = (job: PrintJob): boolean => {
+      if (!activeName) return true
+      if (!job.remoteName) return false
+      return stem(job.remoteName) === stem(activeName)
+    }
+    const jobs: PrintJob[] = project.jobs.map((job) => {
       if (job.deviceId !== device.id || !['printing', 'starting', 'attention', 'uploaded'].includes(job.status)) return job
       const state = device.telemetry?.gcodeState?.toUpperCase() ?? null
       if (!state) return job
+      // The printer reports one active file. Do not promote old jobs to
+      // "printing" just because the same device is busy with another job.
+      if ((job.status === 'printing' || job.status === 'starting') && activeName && job.remoteName && !isCurrentJob(job)) {
+        changed = true
+        return {
+          ...job,
+          status: 'completed',
+          telemetryState: 'SUPERSEDED',
+          completedAt: job.completedAt ?? new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          error: 'Принтер уже печатает другое задание; это задание больше не активно.'
+        }
+      }
+      if (state === 'FINISH' || (state === 'IDLE' && job.status === 'printing')) {
+        this.lastState.set(job.id, state)
+        changed = true
+        return { ...job, status: 'completed', telemetryState: state, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), error: null }
+      }
       if (this.lastState.get(job.id) === state) return job
       this.lastState.set(job.id, state)
       changed = true
-      if (state === 'FINISH') {
-        return { ...job, status: 'completed', telemetryState: state, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), error: null }
-      }
       if (state === 'FAILED' || state === 'CANCELLED') {
         return { ...job, status: state === 'FAILED' ? 'failed' : 'cancelled', telemetryState: state, updatedAt: new Date().toISOString() }
       }
       if (state === 'RUNNING' || state === 'PAUSE' || state === 'PREPARE') {
-        return { ...job, status: state === 'RUNNING' || state === 'PAUSE' ? 'printing' : job.status, telemetryState: state, updatedAt: new Date().toISOString() }
+        if (job.status === 'printing' || job.status === 'starting') {
+          return { ...job, status: state === 'RUNNING' || state === 'PAUSE' ? 'printing' : job.status, telemetryState: state, updatedAt: new Date().toISOString() }
+        }
+        if (isCurrentJob(job)) {
+          return { ...job, status: 'printing', telemetryState: state, updatedAt: new Date().toISOString() }
+        }
+        return job
       }
       return job
     })
-    if (changed) await this.projects.save(project).then(() => this.onChanged()).catch(() => undefined)
+    if (changed) {
+      project.jobs = jobs
+      await this.projects.save(project).then(() => this.onChanged()).catch(() => undefined)
+    }
   }
 
   private verifyBinding(job: PrintJob, device: PrinterDevice, project: ProjectState, checkSettings = true): void {

@@ -109,6 +109,9 @@ function broadcastProject(): void {
 }
 
 async function makeBootstrap(): Promise<BootstrapData> {
+  for (const device of devices.list()) {
+    if (device.connection === 'online') await jobs.syncFromDevice(device).catch(() => undefined)
+  }
   const project = projectService.getActive()
   const [aiStatus, orcaStatus] = await Promise.all([ai.status(), orca.status()])
   let maintenanceDashboard: BootstrapData['maintenance'] = null
@@ -1024,6 +1027,16 @@ async function bootstrapServices(): Promise<void> {
       // Startup and shutdown can race with an active project transition.
     }
   })
+  // A printer may already be online and FINISH/IDLE before the onChange
+  // subscription is installed; reconcile once after startup as well.
+  for (const device of devices.list()) {
+    if (device.connection === 'online') void jobs.syncFromDevice(device).catch(() => undefined)
+  }
+  setInterval(() => {
+    for (const device of devices.list()) {
+      if (device.connection === 'online') void jobs.syncFromDevice(device).catch(() => undefined)
+    }
+  }, 5_000)
 }
 
 app.whenReady().then(async () => {
