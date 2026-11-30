@@ -78,6 +78,8 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
     }
     if (device.virtual && slots.length > 0) {
       result = await window.api.updateDeviceSlots(device.id, slots)
+    } else if (slots.some((slot) => slot.source === 'external')) {
+      result = await window.api.updateExternalSlots(device.id, slots)
     }
     setBusy(false)
     if (!result.ok || !result.data) {
@@ -128,7 +130,7 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
               <p className="settings-dialog-note">У этого принтера AMS не обнаружен. Материал выбирается в проекте. Для проверки AMS добавьте виртуальный AMS Lite в разделе «Принтеры».</p>
             ) : (
               <>
-                <p className="settings-dialog-note">Слоты {device.virtual ? 'виртуального AMS Lite можно назначать вручную' : 'пришли из телеметрии принтера и доступны только для чтения'}. Пустой слот, неизвестная катушка и загруженный материал различаются.</p>
+                <p className="settings-dialog-note">Слоты {device.virtual ? 'виртуального AMS Lite можно назначать вручную' : 'AMS пришли из телеметрии принтера и доступны только для чтения. Внешнюю катушку можно настроить вручную.'}. Пустой слот, неизвестная катушка и загруженный материал различаются.</p>
                 <div className="printer-slot-list">
                   {slots.map((slot, index) => (
                     <div className={`printer-slot-row ${slot.status}`} key={slot.id || index}>
@@ -140,7 +142,7 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
                         <label className="field-label">Материал
                           <select
                             value={slot.materialId ?? ''}
-                            disabled={!device.virtual}
+                            disabled={!device.virtual && slot.source !== 'external'}
                             onChange={(event) => {
                               const value = event.target.value
                               const material = materials.find((item) => item.id === value)
@@ -163,7 +165,7 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
                           <input
                             type="color"
                             value={slot.color ?? '#cccccc'}
-                            disabled={!device.virtual}
+                            disabled={!device.virtual && slot.source !== 'external'}
                             onChange={(event) => setSlots((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, color: event.target.value } : item))}
                           />
                         </label>

@@ -1114,3 +1114,8 @@ h1, h2, h3, p { margin: 0; }
 .main-print-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #45a9e8, #2d85c7); transition: width .4s ease; }
 .main-print-status-meta { display: flex; gap: 10px; margin-top: 6px; color: #7992a8; font-size: 7.8px; }
 .main-print-status-meta span { display: inline-flex; align-items: center; gap: 3px; }
+
+.printer-slot-row input[type="color"] { height: 34px; padding: 3px; background: #fff; cursor: pointer; }
+.printer-slot-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+.printer-slot-row input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 5px; }
+.printer-slot-row input[type="color"]:disabled { cursor: not-allowed; opacity: .55; }

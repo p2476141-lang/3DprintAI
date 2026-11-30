@@ -756,6 +756,14 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('devices:update-external-slots', async (_event, deviceId: string, slots: import('../shared/types').PrinterSlot[]) => {
+    try {
+      await devices.updateExternalSlots(deviceId, slots)
+      void broadcastBootstrap()
+      return { ok: true, data: await makeBootstrap() }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('devices:update-settings', async (_event, deviceId: string, settings: PrintSettings) => {
     try {
       const device = await devices.updateDevice(deviceId, { settings, nozzleDiameter: settings.nozzleDiameter })

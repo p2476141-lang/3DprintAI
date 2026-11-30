@@ -311,9 +311,33 @@ export class DeviceManager {
         slots[slotIndex] = toSlot(filament, slotIndex, `AMS Lite · слот ${slotIndex + 1}`)
       }
       const externalSlot = external.map((filament, index) => toSlot(filament, 4 + index, `Внешняя катушка ${index + 1}`))
-      return [...slots, ...externalSlot]
+      return this.applyExternalOverrides(device, [...slots, ...externalSlot])
     }
-    return external.map((filament, index) => toSlot(filament, index, `Слот ${index + 1}`))
+    return this.applyExternalOverrides(device, external.map((filament, index) => toSlot(filament, index, `Слот ${index + 1}`)))
+  }
+
+  private applyExternalOverrides(device: StoredDevice, slots: PrinterSlot[]): PrinterSlot[] {
+    const overrides = (device.slots ?? []).filter((slot) => slot.source === 'external')
+    if (overrides.length === 0) return slots
+    const result = slots.map((slot) => {
+      if (slot.source !== 'external') return slot
+      const override = overrides.find((item) => item.index === slot.index || item.id === slot.id)
+      if (!override) return slot
+      return {
+        ...slot,
+        materialId: override.materialId ?? slot.materialId,
+        type: override.type ?? slot.type,
+        color: override.color ?? slot.color,
+        colorName: override.colorName ?? slot.colorName,
+        status: override.status ?? slot.status
+      }
+    })
+    for (const override of overrides) {
+      if (!result.some((slot) => slot.source === 'external' && (slot.index === override.index || slot.id === override.id))) {
+        result.push({ ...override, source: 'external' })
+      }
+    }
+    return result
   }
 
   async addVirtualAmsDevice(): Promise<PrinterDevice> {
@@ -388,6 +412,32 @@ export class DeviceManager {
       source: slot.source === 'ams' ? 'ams' : 'manual',
       rawCode: slot.rawCode ?? null
     }))
+    await this.persist()
+    this.emitChange()
+    return this.get(deviceId)
+  }
+
+  async updateExternalSlots(deviceId: string, slots: PrinterSlot[]): Promise<PrinterDevice> {
+    const device = this.stored(deviceId)
+    if (device.virtual) throw new DeviceError('external_only', 'Для виртуального AMS используйте updateDeviceSlots.')
+    const external = slots
+      .filter((slot) => slot.source === 'external')
+      .slice(0, 4)
+      .map((slot, index) => ({
+        id: String(slot.id || `external-slot-${index + 1}`),
+        index: slot.index ?? index,
+        label: String(slot.label || `Внешняя катушка ${index + 1}`).slice(0, 80),
+        materialId: slot.materialId || null,
+        type: slot.type || null,
+        color: slot.color || null,
+        colorName: slot.colorName || null,
+        remainingPercent: slot.remainingPercent ?? null,
+        status: slot.materialId || slot.type ? 'loaded' as const : 'empty' as const,
+        source: 'external' as const,
+        rawCode: slot.rawCode ?? null
+      }))
+    const preserved = (device.slots ?? []).filter((slot) => slot.source !== 'external')
+    device.slots = [...preserved, ...external]
     await this.persist()
     this.emitChange()
     return this.get(deviceId)

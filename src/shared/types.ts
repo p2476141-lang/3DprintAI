@@ -1089,6 +1089,7 @@ export type RendererApi = {
   updateDeviceSettings: (deviceId: string, settings: PrintSettings) => Promise<IpcResult<BootstrapData>>
   addVirtualAmsDevice: () => Promise<IpcResult<BootstrapData>>
   updateDeviceSlots: (deviceId: string, slots: PrinterSlot[]) => Promise<IpcResult<BootstrapData>>
+  updateExternalSlots: (deviceId: string, slots: PrinterSlot[]) => Promise<IpcResult<BootstrapData>>
   setDeviceMaterial: (deviceId: string, materialId: string) => Promise<IpcResult<BootstrapData>>
   uploadJob: (jobId: string) => Promise<IpcResult<PrintJob>>
   deleteJob: (jobId: string) => Promise<IpcResult<ProjectState>>
