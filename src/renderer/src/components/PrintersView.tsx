@@ -749,10 +749,9 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
         </div>
       </div>
 
-      <BambuLanGuide />
-
       {discovery && (
         <section className="printers-section printers-scan">
+          <BambuLanGuide compact />
           <div className="printers-section-head">
             <div>
               <span className="eyebrow">Сканирование</span>
@@ -1910,6 +1909,8 @@ function ManualDeviceModal(props: ManualDeviceModalProps): JSX.Element {
         <button className="icon-button" onClick={onClose} disabled={saving} title="Закрыть"><X size={17} /></button>
       </div>
 
+      {selectedProfile?.vendor === 'Bambu Lab' && <BambuLanGuide compact />}
+
       <form className="printers-form" onSubmit={(event) => { event.preventDefault(); onSubmit() }}>
         <div className="printers-form-grid">
           <label className="printers-field printers-field-wide">Имя принтера
@@ -1936,7 +1937,7 @@ function ManualDeviceModal(props: ManualDeviceModalProps): JSX.Element {
           </label>
           <div className="bambu-lan-modal-hint printers-field-wide">
             <Wifi size={14} />
-            <span><strong>Для Bambu Lab:</strong> на экране принтера включите «Только локальная сеть» и «Режим разработчика». Инструкция с фото — в блоке выше на странице «Принтеры».</span>
+            <span><strong>Для Bambu Lab:</strong> на экране принтера включите «Только локальная сеть» и «Режим разработчика». Инструкция — в блоке выше.</span>
           </div>
           <label className="printers-field printers-field-wide">Код доступа Bambu
             <input type="password" value={draft.accessCode} autoComplete="off" placeholder="можно оставить пустым" disabled={locked} onChange={(event) => onChange({ accessCode: event.target.value })} />

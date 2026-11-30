@@ -1813,3 +1813,13 @@
 .bambu-lan-modal-hint { display: flex; gap: 7px; align-items: flex-start; margin: 8px 0; padding: 8px 9px; border-radius: 8px; background: #eef8ff; color: #527798; font-size: 8.5px; line-height: 1.45; }
 .bambu-lan-modal-hint svg { flex: 0 0 auto; margin-top: 1px; color: #2d85c7; }
 .bambu-lan-modal-hint strong { color: #355a78; }
+
+.bambu-lan-guide.compact { margin: 0 0 10px; background: #f7fbff; }
+.bambu-lan-guide.compact .bambu-lan-summary { padding: 9px 11px; }
+.bambu-lan-guide.compact .bambu-lan-summary-icon { width: 26px; height: 26px; }
+.bambu-lan-guide.compact .bambu-lan-summary strong { font-size: 9px; }
+.bambu-lan-guide.compact .bambu-lan-summary small { font-size: 8px; }
+.bambu-lan-guide.compact .bambu-lan-photos { display: none; }
+.bambu-lan-guide.compact .bambu-lan-body { padding: 0 11px 10px; }
+.bambu-lan-guide.compact .bambu-lan-steps { padding: 9px 0 6px; gap: 6px 10px; }
+.bambu-lan-guide.compact .bambu-lan-step p { font-size: 8px; }

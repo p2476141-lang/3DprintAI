@@ -3,7 +3,7 @@ import { autoUpdater } from 'electron-updater'
 import type { UpdateStatus } from '../shared/types'
 
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
-const INITIAL_DELAY_MS = 15_000
+const INITIAL_DELAY_MS = 3_000
 
 type UpdaterOptions = {
   send: (status: UpdateStatus) => void

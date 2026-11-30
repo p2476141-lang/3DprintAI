@@ -82,6 +82,26 @@ export default function App() {
   }, [data?.showSetup])
 
   useEffect(() => {
+    let lastNotified = ''
+    const announce = (status: { state: string; version?: string; message?: string }) => {
+      if (status.state !== 'available' && status.state !== 'downloaded') return
+      if (!status.version || status.version === lastNotified) return
+      lastNotified = status.version
+      setToast({
+        tone: 'info',
+        text: status.state === 'downloaded'
+          ? `Новая версия ${status.version} скачана. Откройте «О программе», чтобы установить.`
+          : `Доступна новая версия ${status.version}. Скачиваем обновление…`
+      })
+    }
+    const remove = window.api.onUpdateStatus((status) => announce(status))
+    void window.api.getUpdateStatus().then((result) => {
+      if (result.ok && result.data) announce(result.data)
+    })
+    return remove
+  }, [])
+
+  useEffect(() => {
     function onKey(event: KeyboardEvent): void {
       if (event.key === 'Escape') setFullscreen(null)
     }

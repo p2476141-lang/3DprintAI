@@ -6,9 +6,9 @@ import photoAccount from '../assets/bambu-lan/photo-2-crop.jpg'
 
 const WIKI_URL = 'https://wiki.bambulab.com/en/general/manual/lan-mode'
 
-export function BambuLanGuide(): JSX.Element {
+export function BambuLanGuide({ compact = false }: { compact?: boolean }): JSX.Element {
   return (
-    <details className="bambu-lan-guide" open>
+    <details className={`bambu-lan-guide${compact ? ' compact' : ''}`} open={!compact}>
       <summary className="bambu-lan-summary">
         <span className="bambu-lan-summary-icon"><Wifi size={16} /></span>
         <span>
