@@ -84,7 +84,7 @@ if (process.env.DSH_3DPRINT_USER_DATA) {
   app.setPath('userData', isAbsolute(requested) ? requested : resolve(requested))
 }
 
-const gotLock = app.requestSingleInstanceLock()
+const gotLock = process.env.DSH_3DPRINT_NO_SINGLE_INSTANCE === '1' || app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {

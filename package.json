@@ -1,6 +1,6 @@
 {
   "name": "3dprintai",
-  "version": "1.7.3",
+  "version": "1.7.4",
   "description": "3dprintAI — AI-технолог для подготовки 3D-моделей к печати",
   "main": "out/main/index.js",
   "author": "3dprintAI",
@@ -28,6 +28,7 @@
     "test:prusa": "node scripts/prusa-slice-test.mjs",
     "test:anycubic": "node scripts/anycubic-slice-test.mjs",
     "test:printer-ai": "node scripts/printer-ai-test.mjs",
+    "test:update": "node scripts/update-check-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",
     "test:moonraker": "tsx scripts/moonraker-test.ts",

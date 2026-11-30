@@ -9,6 +9,7 @@ const env = {
   ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
   DSH_3DPRINT_TEST_HIDDEN: '1',
   DSH_3DPRINT_NO_DISCOVERY: '1',
+  DSH_3DPRINT_NO_SINGLE_INSTANCE: '1',
   DSH_3DPRINT_SEED_PROFILE_DEVICES: '1',
   DSH_3DPRINT_SEED_SAMPLE_PROJECT: '1',
   DSH_3DPRINT_USER_DATA: profile
@@ -24,7 +25,7 @@ try {
   await page.waitForSelector('.ai-header', { timeout: 120000 })
   let boot = await page.evaluate(() => window.api.getBootstrap())
   if (!boot.maintenance) {
-    const seededDeviceId = boot.devices[0]?.id
+    const seededDeviceId = boot.devices.find((device) => device.id === 'bambu-a1')?.id ?? boot.devices[0]?.id
     assert(seededDeviceId, 'seeded profile device missing')
     await page.evaluate((id) => window.api.selectDevice(id), seededDeviceId)
     boot = await page.evaluate(() => window.api.getBootstrap())

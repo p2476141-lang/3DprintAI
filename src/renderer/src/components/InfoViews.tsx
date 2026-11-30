@@ -297,6 +297,9 @@ export function AboutView({ data }: { data: BootstrapData }) {
                 <Download size={15} /> Скачать вручную
               </button>
             )}
+            <button className="secondary-button" onClick={() => void window.api.openExternal(RELEASES_URL)}>
+              <ExternalLink size={15} /> Все релизы
+            </button>
           </div>
         </section>
         <section className="about-capabilities">
