@@ -62,17 +62,21 @@ jobs:
             }
           }
 
-      - name: Create draft release
+      - name: Publish release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          gh release create "v$version" `
-            --draft `
-            --verify-tag `
-            --title "3dprintAI $version" `
-            --generate-notes
+          gh release view "v$version" --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create "v$version" `
+              --verify-tag `
+              --title "3dprintAI $version" `
+              --generate-notes
+          } else {
+            Write-Host "Release v$version already exists; publishing assets to it."
+          }
 
       - name: Upload release assets
         shell: pwsh
