@@ -126,6 +126,8 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
   const nozzleTemps: number[] = []
   const bedTemps: number[] = []
   let sawLayerChange = false
+  let declaredLayerCount = 0
+  let layerMarkerCount = 0
 
   const finishLayer = (): void => {
     if (currentLayerVertices > 0) {
@@ -162,9 +164,14 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
     const line = raw.trim()
     if (!line) continue
     if (line.startsWith(';')) {
+      const totalLayers = line.match(/^;\s*total layer number:\s*(\d+)/i)
+      if (totalLayers) declaredLayerCount = Math.max(declaredLayerCount, Number(totalLayers[1]))
+      const layerNumber = line.match(/^;\s*layer num\/total_layer_count:\s*(\d+)\/(\d+)/i)
+      if (layerNumber) declaredLayerCount = Math.max(declaredLayerCount, Number(layerNumber[1]))
       const feature = line.match(/^;\s*FEATURE:\s*(.+)$/i)
       if (feature) currentFeature = feature[1].trim()
       if (/CHANGE_LAYER|LAYER_CHANGE/i.test(line)) {
+        layerMarkerCount++
         if (sawLayerChange) finishLayer()
         sawLayerChange = true
         currentLayerZ = 0
@@ -258,7 +265,7 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
       lineCount: lines.length,
       moveCount,
       extrusionMoves,
-      layerCount: layers.length,
+      layerCount: declaredLayerCount || layerMarkerCount || layers.length,
       maxZ: bounds.max.z,
       minX: bounds.min.x,
       maxX: bounds.max.x,
