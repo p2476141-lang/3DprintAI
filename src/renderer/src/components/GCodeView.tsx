@@ -173,7 +173,9 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
             <div className="param-row"><span>Заполнение</span><strong>{slice.settings.infillPercent}%</strong></div>
             <div className="param-row"><span>Стенки</span><strong>{slice.settings.walls}</strong></div>
             <div className="param-row"><span>Поддержки</span><strong>{slice.settings.supports === 'off' ? 'выкл.' : slice.settings.supports === 'tree' ? 'tree' : 'обычные'}</strong></div>
-            <div className="param-row"><span>Скорость</span><strong>{slice.settings.speedMmS} мм/с</strong></div>
+            <div className="param-row"><span>Средняя скорость</span><strong>{slice.settings.speedMmS} мм/с</strong></div>
+            {slice.settings.outerWallSpeed != null && <div className="param-row"><span>Внешняя стенка</span><strong>{slice.settings.outerWallSpeed} мм/с</strong></div>}
+            {slice.settings.infillSpeed != null && <div className="param-row"><span>Заполнение</span><strong>{slice.settings.infillSpeed} мм/с</strong></div>}
           </div>
           {slice.settingsVerification && slice.settingsVerification.length > 0 && (
             <div className={`stat-card settings-verification ${slice.settingsVerification.some((item) => !item.applied) ? 'warning' : 'confirmed'}`}>
