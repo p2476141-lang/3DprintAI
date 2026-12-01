@@ -40,6 +40,8 @@
     "test:chat-scroll": "node scripts/chat-scroll-test.mjs",
     "test:diagnostics": "node scripts/diagnostics-test.mjs",
     "test:update-prompt": "node scripts/update-prompt-test.mjs",
+    "test:speed-plan": "tsx scripts/speed-plan-test.ts",
+    "test:adaptive-slice": "node scripts/adaptive-slice-test.mjs",
     "test:other-guide": "node scripts/other-printers-guide-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",

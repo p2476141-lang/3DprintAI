@@ -13,6 +13,7 @@ import type { DeviceManager } from './devices'
 import type { JobService } from './jobs'
 import { activeVersion, latestSlice, type ProjectService } from './projects'
 import type { SettingsService } from './settings'
+import { planAdaptiveSpeeds } from './speedPlanner'
 
 export interface SliceOutcome {
   slice: SliceRecord
@@ -216,10 +217,18 @@ export class SliceService {
     const baseSettings = activeDevice
       ? { ...activeDevice.settings, nozzleDiameter: activeDevice.nozzleDiameter }
       : project.settings
-    const settings = { ...baseSettings, ...(request.settings ?? {}) }
+    const settings = { ...baseSettings, nozzleDiameter: baseSettings.nozzleDiameter ?? printer.nozzleDiameter, ...(request.settings ?? {}) }
     const materialAvailability = this.profiles.materialAvailability(material.id, printer.id)
     if (!materialAvailability.ready) {
       throw new Error(`Материал ${material.name} не имеет проверенного профиля для ${printer.name}. ${materialAvailability.note ?? ''} Слайсинг остановлен, чтобы не подставить другие настройки.`)
+    }
+    let speedPlan: SliceRecord['speedPlan']
+    if ((settings.speedMode ?? 'auto') === 'auto') {
+      const profileSpeeds = await this.profiles.speedDefaults(printer.id, settings.nozzleDiameter ?? printer.nozzleDiameter)
+      const plan = planAdaptiveSpeeds({ profile: profileSpeeds, material, analysis: version.analysis, settings })
+      Object.assign(settings, plan.settings, { speedMode: 'auto' })
+      speedPlan = { strategy: plan.strategy, notes: plan.notes }
+      onProgress?.({ stage: 'profiles', percent: 10, message: `Стратегия скоростей: ${plan.strategy} (${plan.notes[0]})` })
     }
 
     const dims = version.analysis.dimensions
@@ -293,6 +302,7 @@ export class SliceService {
         stats: null,
         validation: null,
         profileNotes: prepared.notes,
+        speedPlan,
         error: error instanceof Error ? error.message : String(error)
       }
       await this.projects.saveSlice(project.id, slice)
@@ -386,6 +396,7 @@ export class SliceService {
       validation,
       settingsVerification,
       purgeMatrix,
+      speedPlan,
       error: errorText
     }
     const updated = await this.projects.saveSlice(project.id, slice)

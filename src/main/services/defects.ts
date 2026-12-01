@@ -162,6 +162,9 @@ function buildPlan(
 
   const patches: Partial<PrintSettings> = {}
   for (const change of changes) (patches as Record<string, unknown>)[change.key] = change.to
+  if (changes.some((change) => ['speedMmS', 'outerWallSpeed', 'innerWallSpeed', 'infillSpeed', 'travelSpeed', 'initialLayerSpeed', 'bridgeSpeed', 'acceleration', 'jerk'].includes(String(change.key)))) {
+    patches.speedMode = 'manual'
+  }
 
   return {
     kind,

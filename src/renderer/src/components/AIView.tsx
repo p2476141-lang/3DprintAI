@@ -608,6 +608,11 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
             <div className="rail-estimate-row"><Clock3 size={16} /><strong>{formatDuration(slice.stats.timeSeconds)}</strong><span>время</span></div>
             <div className="rail-estimate-row"><ScaleIcon /><strong>{formatGrams(slice.stats.weightGrams)}</strong><span>материал</span></div>
             <div className="rail-source">Расчёт OrcaSlicer (оценка)</div>
+            {slice.speedPlan && (
+              <div className="rail-speed-plan" title={slice.speedPlan.notes.join('\n')}>
+                Скорости: {slice.speedPlan.strategy === 'quality' ? 'качество' : slice.speedPlan.strategy === 'fast' ? 'быстро' : 'баланс'} · авто
+              </div>
+            )}
           </>
         ) : (
           <div className="rail-estimate-empty">Появится после слайсинга</div>

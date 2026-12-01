@@ -224,7 +224,14 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify, on
               <label className="field-label">Высота слоя, мм<input type="number" step="0.02" min="0.04" max="0.6" value={print.layerHeight} onChange={(e) => setPrint({ ...print, layerHeight: Number(e.target.value) })} /></label>
               <label className="field-label">Заполнение, %<input type="number" min="0" max="100" value={print.infillPercent} onChange={(e) => setPrint({ ...print, infillPercent: Number(e.target.value) })} /></label>
               <label className="field-label">Стенки<input type="number" min="1" max="8" value={print.walls} onChange={(e) => setPrint({ ...print, walls: Number(e.target.value) })} /></label>
-              <label className="field-label">Скорость, мм/с<input type="number" min="10" max="500" value={print.speedMmS} onChange={(e) => setPrint({ ...print, speedMmS: Number(e.target.value) })} /></label>
+              <label className="field-label">Скорость, мм/с<input type="number" min="10" max="500" value={print.speedMmS} disabled={(print.speedMode ?? 'auto') === 'auto'} onChange={(e) => setPrint({ ...print, speedMmS: Number(e.target.value), speedMode: 'manual' })} /></label>
+              <label className="field-label">Режим скоростей
+                <select value={print.speedMode ?? 'auto'} onChange={(e) => setPrint({ ...print, speedMode: e.target.value as PrintSettings['speedMode'] })}>
+                  <option value="auto">Авто под задачу</option>
+                  <option value="manual">Вручную</option>
+                </select>
+                <small className="field-hint">Авто учитывает профиль принтера, материал, поток и геометрию детали. Вручную — оставляет твои значения.</small>
+              </label>
               <label className="field-label">Поддержки
                 <select value={print.supports} onChange={(e) => setPrint({ ...print, supports: e.target.value as PrintSettings['supports'] })}><option value="off">Выключены</option><option value="tree">Дерево</option><option value="normal">Обычные</option></select>
               </label>

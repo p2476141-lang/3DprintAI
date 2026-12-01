@@ -358,6 +358,7 @@ export interface PrintSettings {
   walls: number
   supports: SupportMode
   speedMmS: number
+  speedMode?: 'auto' | 'manual'
   brimWidth: number
   plateType: 'Textured PEI Plate' | 'Cool Plate' | 'Engineering Plate'
   topLayers?: number
@@ -457,6 +458,7 @@ export interface SliceRecord {
   settingsVerification?: SettingsVerification[]
   purgeMatrix?: PurgeMatrix
   embeddedSettings?: boolean
+  speedPlan?: { strategy: 'quality' | 'balanced' | 'fast'; notes: string[] }
   error?: string
 }
 

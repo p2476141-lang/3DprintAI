@@ -6,6 +6,7 @@ export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   walls: 3,
   supports: 'tree',
   speedMmS: 60,
+  speedMode: 'auto',
   brimWidth: 3,
   plateType: 'Textured PEI Plate'
 }

@@ -242,6 +242,38 @@ export class ProfileRepository {
     return { ready: true }
   }
 
+  async speedDefaults(printerId: string, nozzleDiameter: number): Promise<{ outerWall: number; innerWall: number; infill: number; travel: number; initialLayer: number; bridge: number }> {
+    const printer = getPrinter(printerId)
+    const map = PRINTER_PROCESS_MAP[printerId]
+    const nozzle = nozzleKey(nozzleDiameter, printer.nozzleDiameter)
+    const processName = NOZZLE_PROCESSES[printerId]?.[nozzle] ?? map?.process ?? ''
+    const fallback = Math.max(60, printer.maxSpeedMmS || 300)
+    const number = (value: unknown, defaultValue: number): number => {
+      const parsed = Number(value)
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultValue
+    }
+    try {
+      const process = processName ? await this.resolve(processName, 'process') : {}
+      return {
+        outerWall: number(process.outer_wall_speed, Math.round(fallback * 0.45)),
+        innerWall: number(process.inner_wall_speed, Math.round(fallback * 0.62)),
+        infill: number(process.sparse_infill_speed, Math.round(fallback * 0.72)),
+        travel: number(process.travel_speed, Math.min(500, Math.round(fallback * 0.9))),
+        initialLayer: number(process.initial_layer_speed, 30),
+        bridge: number(process.bridge_speed, 40)
+      }
+    } catch {
+      return {
+        outerWall: Math.round(fallback * 0.45),
+        innerWall: Math.round(fallback * 0.62),
+        infill: Math.round(fallback * 0.72),
+        travel: Math.min(500, Math.round(fallback * 0.9)),
+        initialLayer: 30,
+        bridge: 40
+      }
+    }
+  }
+
   async buildCombinedSettings(printerId: string, settings: PrintSettings, options: { multiMaterial?: boolean; vendorGcode?: boolean } = {}): Promise<{ data: Record<string, any>; notes: string[]; machineName: string; processName: string }> {
     const printer = getPrinter(printerId)
     const map = PRINTER_PROCESS_MAP[printerId]

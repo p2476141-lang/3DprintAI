@@ -1146,3 +1146,5 @@ h1, h2, h3, p { margin: 0; }
 .update-modal-progress { display: flex; align-items: center; gap: 9px; margin-top: 11px; color: #6e849c; font-size: 10px; }
 .update-modal-progress .update-progress { flex: 1; margin: 0; }
 .update-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 17px; }
+
+.rail-speed-plan { margin-top: 4px; color: #6f8aa4; font-size: 8px; cursor: help; }
