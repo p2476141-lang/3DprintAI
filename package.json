@@ -37,6 +37,7 @@
     "test:about": "node scripts/about-clean-test.mjs",
     "test:message-format": "node scripts/message-format-test.mjs",
     "test:multi-printer": "node scripts/multi-printer-clarify-test.mjs",
+    "test:chat-scroll": "node scripts/chat-scroll-test.mjs",
     "test:other-guide": "node scripts/other-printers-guide-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",

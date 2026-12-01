@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import {
   AlertCircle, ArrowUp, Bot, Camera, Check, CheckCircle2, ChevronRight, CircleStop, Clock3, FileCode2,
@@ -64,12 +64,12 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
     return list
   }, [project.messages, liveRun])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = messagesRef.current
     if (!element) return
     if (initialScrollRef.current) {
       initialScrollRef.current = false
-      element.scrollTop = element.scrollHeight
+      element.scrollTo({ top: element.scrollHeight, behavior: 'auto' })
       return
     }
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight
