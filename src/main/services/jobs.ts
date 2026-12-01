@@ -68,7 +68,7 @@ export class JobService {
     if (!device.profileId) throw new JobError('device_unsupported', 'Для устройства нет поддерживаемого профиля слайсинга.')
     if (device.profileId !== slice.printerId) throw new JobError('device_profile_mismatch', 'Профиль устройства не совпадает с профилем слайса.')
     if (device.nozzleDiameter !== slice.settings.nozzleDiameter || !samePrintSettings(device.settings, slice.settings)) {
-      throw new JobError('device_settings_mismatch', 'Настройки принтера изменились после слайсинга. Переслайсьте модель для этого принтера.')
+      throw new JobError('device_settings_mismatch', 'Настройки принтера изменились после подготовки G-code. Нажмите «Подготовить G-code» ещё раз — программа пересчитает слайс с текущими настройками.')
     }
     const ams = resolveAmsMapping(device, slice, project.materialColor)
     if ((slice.materialColors?.length ?? 0) > 1 && !ams.mapping) {

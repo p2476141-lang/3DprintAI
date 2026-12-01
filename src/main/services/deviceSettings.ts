@@ -9,6 +9,7 @@ export function printSettingsFingerprint(settings: PrintSettings): string {
   const ordered: Record<string, unknown> = {}
   const auto = settings.speedMode !== 'manual'
   for (const key of Object.keys(settings).sort()) {
+    if (key === 'speedMode') continue
     if (auto && AUTO_DERIVED_SPEED_KEYS.has(key as keyof PrintSettings)) continue
     const value = (settings as unknown as Record<string, unknown>)[key]
     if (value !== undefined) ordered[key] = value
