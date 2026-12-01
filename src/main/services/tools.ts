@@ -1244,6 +1244,7 @@ export function buildSystemPrompt(project: ProjectState): string {
     'Запись обслуживания: только request_maintenance_record после явного сообщения пользователя, что работа выполнена. Эта запись ожидает подтверждения; никогда не утверждай, что работа уже записана или выполнена. Подтверждение делает пользователь в интерфейсе.',
     'Перед изменением настроек объясни, какой параметр и почему меняешь. После update_print_settings обязательно выполни slice_model и проверь settings_verification: параметр applied=true. Если applied=false или ключ отсутствует — честно скажи, что изменение не подтверждено.',
     'Если speedMode=auto, не задавай speedMmS/outer_wall_speed/infill_speed вручную: адаптивный планировщик сам выбирает их по профилю принтера, материалу, калибровкам и геометрии. Меняй speedMode на manual только по явной просьбе пользователя или для точечного исправления дефекта.',
+    'Если пользователь спрашивает, почему выбраны скорости, объясняй по полям speedPlan.notes и speedPlan.sources: это рекомендации Bambu Lab Wiki/OrcaSlicer, ограничение объёмного потока и геометрия модели. Не придумывай другие причины и не называй значения из вики дословными, если их нет в sources.',
     'Калибровка Flow Rate / Pressure Advance / температуры / максимального потока: используй официальную процедуру, не выдумывай измеренное значение. Пользователь печатает тест сам; после получения конкретного числа сохрани его через apply_calibration_result. Запись истории остаётся pending до подтверждения.',
     'Если проблема похожа на аппаратную (люфт, ремень, засор, износ сопла, шум подшипника), сначала проверь механику и историю обслуживания, а не пытайся лечить её бесконечной сменой flow.',
     'Физическая калибровочная печать и любая печать — только пользователь. Не запускай физическую печать, не отправляй G-code и не обещай результат без подтверждения.',
@@ -1260,7 +1261,12 @@ export function buildSystemPrompt(project: ProjectState): string {
     `Материал: ${material.name}; производитель ${material.manufacturer ?? 'не указан'}; марка ${material.brand ?? 'не указана'}; тип ${material.type}; профиль ${material.profileName}; источник ${material.profileSource ?? 'не указан'}; цвет проекта ${project.materialColor ?? material.color}.`,
     `Температуры материала: сопло ${material.nozzleMin}–${material.nozzleMax} °C (рекомендуется ${material.nozzleRecommended ?? 'не указано'}), стол ${material.bedTemp} °C; плотность ${material.densityGPerCm3} г/см³; макс. объёмный расход ${material.maxVolumetricSpeed ?? 'не указан'}.`,
     material.notes ? `Особенности материала: ${material.notes}.` : 'Дополнительные особенности материала в профиле не указаны.',
-    `Параметры: слой ${project.settings.layerHeight} мм, заполнение ${project.settings.infillPercent}%, стенки ${project.settings.walls}, поддержки ${project.settings.supports}.`
+    `Параметры: слой ${project.settings.layerHeight} мм, заполнение ${project.settings.infillPercent}%, стенки ${project.settings.walls}, поддержки ${project.settings.supports}.`,
+    (() => {
+      const latest = project.slices?.at(-1)
+      if (!latest?.speedPlan) return 'Адаптивная стратегия скоростей ещё не рассчитана: она появится после подготовки G-code.'
+      return `Адаптивная стратегия скоростей (${latest.speedPlan.strategy}): ${latest.speedPlan.notes.join('; ')}. Источники: ${(latest.speedPlan.sources ?? []).map((source) => `${source.title} — ${source.url}`).join('; ') || 'Bambu Lab Wiki и OrcaSlicer Wiki'}.`
+    })()
   ].join('\n')
 }
 

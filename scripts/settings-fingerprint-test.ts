@@ -9,7 +9,8 @@ const device: PrintSettings = {
 }
 const slice: PrintSettings = {
   ...device, speedMmS: 163, outerWallSpeed: 124, infillSpeed: 193,
-  innerWallSpeed: 170, travelSpeed: 500, initialLayerSpeed: 30, bridgeSpeed: 50, speedMode: 'auto'
+  innerWallSpeed: 170, supportSpeed: 80, supportInterfaceSpeed: 45,
+  travelSpeed: 500, initialLayerSpeed: 30, bridgeSpeed: 50, speedMode: 'auto'
 }
 if (!samePrintSettings(device, slice)) {
   console.error(printSettingsFingerprint(device))

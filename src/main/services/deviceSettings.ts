@@ -1,8 +1,8 @@
 import type { PrintSettings } from '../../shared/types'
 
 const AUTO_DERIVED_SPEED_KEYS = new Set<keyof PrintSettings>([
-  'speedMmS', 'outerWallSpeed', 'innerWallSpeed', 'infillSpeed', 'travelSpeed',
-  'initialLayerSpeed', 'bridgeSpeed', 'acceleration', 'jerk', 'fanMax'
+  'speedMmS', 'outerWallSpeed', 'innerWallSpeed', 'infillSpeed', 'supportSpeed',
+  'supportInterfaceSpeed', 'travelSpeed', 'initialLayerSpeed', 'bridgeSpeed', 'acceleration', 'jerk', 'fanMax'
 ])
 
 export function printSettingsFingerprint(settings: PrintSettings): string {

@@ -227,7 +227,7 @@ export class SliceService {
       const profileSpeeds = await this.profiles.speedDefaults(printer.id, settings.nozzleDiameter ?? printer.nozzleDiameter)
       const plan = planAdaptiveSpeeds({ profile: profileSpeeds, material, analysis: version.analysis, settings })
       Object.assign(settings, plan.settings, { speedMode: 'auto' })
-      speedPlan = { strategy: plan.strategy, notes: plan.notes }
+      speedPlan = { strategy: plan.strategy, notes: plan.notes, sources: plan.sources }
       onProgress?.({ stage: 'profiles', percent: 10, message: `Стратегия скоростей: ${plan.strategy} (${plan.notes[0]})` })
     }
 

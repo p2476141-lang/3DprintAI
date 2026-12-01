@@ -242,7 +242,7 @@ export class ProfileRepository {
     return { ready: true }
   }
 
-  async speedDefaults(printerId: string, nozzleDiameter: number): Promise<{ outerWall: number; innerWall: number; infill: number; travel: number; initialLayer: number; bridge: number }> {
+  async speedDefaults(printerId: string, nozzleDiameter: number): Promise<{ outerWall: number; innerWall: number; infill: number; travel: number; initialLayer: number; bridge: number; support: number }> {
     const printer = getPrinter(printerId)
     const map = PRINTER_PROCESS_MAP[printerId]
     const nozzle = nozzleKey(nozzleDiameter, printer.nozzleDiameter)
@@ -260,7 +260,8 @@ export class ProfileRepository {
         infill: number(process.sparse_infill_speed, Math.round(fallback * 0.72)),
         travel: number(process.travel_speed, Math.min(500, Math.round(fallback * 0.9))),
         initialLayer: number(process.initial_layer_speed, 30),
-        bridge: number(process.bridge_speed, 40)
+        bridge: number(process.bridge_speed, 40),
+        support: number(process.support_speed, Math.round(fallback * 0.6))
       }
     } catch {
       return {
@@ -269,7 +270,8 @@ export class ProfileRepository {
         infill: Math.round(fallback * 0.72),
         travel: Math.min(500, Math.round(fallback * 0.9)),
         initialLayer: 30,
-        bridge: 40
+        bridge: 40,
+        support: Math.round(fallback * 0.6)
       }
     }
   }
@@ -342,6 +344,8 @@ export class ProfileRepository {
     data.sparse_infill_speed = String(settings.infillSpeed ?? Math.min(400, Math.round(settings.speedMmS * 1.7)))
     data.travel_speed = String(settings.travelSpeed ?? Math.min(500, Math.max(200, Math.round(settings.speedMmS * 3.3))))
     data.initial_layer_speed = String(settings.initialLayerSpeed ?? Math.max(20, Math.round(settings.speedMmS * 0.5)))
+    if (settings.supportSpeed != null) data.support_speed = String(settings.supportSpeed)
+    if (settings.supportInterfaceSpeed != null) data.support_interface_speed = String(settings.supportInterfaceSpeed)
     if (settings.bridgeSpeed != null) data.bridge_speed = String(settings.bridgeSpeed)
     if (settings.bridgeFlow != null) data.bridge_flow = String(settings.bridgeFlow)
     if (settings.acceleration != null) data.default_acceleration = String(settings.acceleration)

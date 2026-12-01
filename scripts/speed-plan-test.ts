@@ -1,17 +1,16 @@
 import { planAdaptiveSpeeds } from '../src/main/services/speedPlanner'
 import type { MaterialInfo, MeshAnalysis, PrintSettings } from '../src/shared/types'
 
-const profile = { outerWall: 200, innerWall: 300, infill: 270, travel: 450, initialLayer: 50, bridge: 60 }
-const petg: MaterialInfo = {
-  id: 'bambu-petg-basic', name: 'Bambu PETG Basic', type: 'PETG', color: '#888888', colorName: 'серый',
-  densityGPerCm3: 1.27, nozzleMin: 220, nozzleMax: 260, nozzleRecommended: 245, bedTemp: 70,
-  profileName: 'Bambu PETG Basic', profileReady: true, maxVolumetricSpeed: 12, fanMax: 80
-}
-const pla: MaterialInfo = {
-  id: 'bambu-pla-basic', name: 'Bambu PLA Basic', type: 'PLA', color: '#2F7EF7', colorName: 'синий',
-  densityGPerCm3: 1.24, nozzleMin: 190, nozzleMax: 240, nozzleRecommended: 220, bedTemp: 65,
-  profileName: 'Bambu PLA Basic', profileReady: true, maxVolumetricSpeed: 21, fanMax: 100
-}
+const profile = { outerWall: 200, innerWall: 300, infill: 270, travel: 450, initialLayer: 50, bridge: 60, support: 150 }
+const makeMaterial = (type: string, maxVolumetricSpeed: number): MaterialInfo => ({
+  id: `test-${type.toLowerCase()}`, name: `Test ${type}`, type, color: '#888888', colorName: 'серый',
+  densityGPerCm3: 1.24, nozzleMin: 190, nozzleMax: 270, nozzleRecommended: 230, bedTemp: 70,
+  profileName: `Test ${type}`, profileReady: true, maxVolumetricSpeed, fanMax: 100
+})
+const petg = makeMaterial('PETG', 12)
+const pla = makeMaterial('PLA', 21)
+const abs = makeMaterial('ABS', 18)
+const tpu = makeMaterial('TPU', 6)
 const baseSettings: PrintSettings = {
   layerHeight: 0.2, infillPercent: 15, walls: 3, supports: 'tree', speedMmS: 60, speedMode: 'auto', brimWidth: 3, plateType: 'Textured PEI Plate'
 }
@@ -23,17 +22,20 @@ const makeAnalysis = (overrides: Partial<MeshAnalysis> = {}): MeshAnalysis => ({
 })
 
 const cases = [
-  { name: 'PLA simple', material: pla, analysis: makeAnalysis(), expect: (p: ReturnType<typeof planAdaptiveSpeeds>) => p.settings.outerWallSpeed! > 110 },
+  { name: 'PLA simple', material: pla, analysis: makeAnalysis(), expect: (p: ReturnType<typeof planAdaptiveSpeeds>) => p.settings.outerWallSpeed! > 110 && p.strategy === 'fast' },
   { name: 'PETG overhangs', material: petg, analysis: makeAnalysis({ overhangPercent: 4, overhangAreaMm2: 900 }), expect: (p: ReturnType<typeof planAdaptiveSpeeds>) => p.settings.bridgeSpeed === 35 && p.strategy === 'quality' },
   { name: 'PETG thin tall', material: petg, analysis: makeAnalysis({ dimensions: { x: 20, y: 15, z: 90 }, overhangPercent: 1 }), expect: (p: ReturnType<typeof planAdaptiveSpeeds>) => p.settings.acceleration === 1500 && (p.settings.outerWallSpeed ?? 999) <= 90 },
-  { name: 'PETG small part', material: petg, analysis: makeAnalysis({ volumeMm3: 5000, dimensions: { x: 25, y: 25, z: 20 } }), expect: (p: ReturnType<typeof planAdaptiveSpeeds>) => (p.settings.outerWallSpeed ?? 999) <= 100 }
+  { name: 'PETG small part', material: petg, analysis: makeAnalysis({ volumeMm3: 5000, dimensions: { x: 25, y: 25, z: 20 } }), expect: (p: ReturnType<typeof planAdaptiveSpeeds>) => (p.settings.outerWallSpeed ?? 999) <= 100 },
+  { name: 'ABS overhangs', material: abs, analysis: makeAnalysis({ overhangPercent: 4, overhangAreaMm2: 900 }), expect: (p: ReturnType<typeof planAdaptiveSpeeds>) => (p.settings.outerWallSpeed ?? 999) <= 110 && p.settings.fanMax === 30 },
+  { name: 'TPU simple', material: tpu, analysis: makeAnalysis(), expect: (p: ReturnType<typeof planAdaptiveSpeeds>) => (p.settings.outerWallSpeed ?? 999) <= 60 && p.strategy === 'quality' }
 ]
 
 const results = cases.map((testCase) => {
   const plan = planAdaptiveSpeeds({ profile, material: testCase.material, analysis: testCase.analysis, settings: baseSettings })
   const ok = testCase.expect(plan)
   if (!ok) throw new Error(`scenario failed: ${testCase.name}`)
-  return { name: testCase.name, strategy: plan.strategy, outer: plan.settings.outerWallSpeed, infill: plan.settings.infillSpeed, bridge: plan.settings.bridgeSpeed, acceleration: plan.settings.acceleration }
+  if (plan.sources.length < 2) throw new Error(`sources missing: ${testCase.name}`)
+  return { name: testCase.name, strategy: plan.strategy, outer: plan.settings.outerWallSpeed, infill: plan.settings.infillSpeed, bridge: plan.settings.bridgeSpeed, support: plan.settings.supportSpeed, fan: plan.settings.fanMax }
 })
 console.table(results)
 const lowFlow = planAdaptiveSpeeds({ profile, material: { ...petg, maxVolumetricSpeed: 6 }, analysis: makeAnalysis({ overhangPercent: 4, overhangAreaMm2: 900 }), settings: baseSettings })

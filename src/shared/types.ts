@@ -388,6 +388,8 @@ export interface PrintSettings {
   outerWallSpeed?: number
   innerWallSpeed?: number
   infillSpeed?: number
+  supportSpeed?: number
+  supportInterfaceSpeed?: number
   travelSpeed?: number
   initialLayerSpeed?: number
   acceleration?: number
@@ -458,7 +460,7 @@ export interface SliceRecord {
   settingsVerification?: SettingsVerification[]
   purgeMatrix?: PurgeMatrix
   embeddedSettings?: boolean
-  speedPlan?: { strategy: 'quality' | 'balanced' | 'fast'; notes: string[] }
+  speedPlan?: { strategy: 'quality' | 'balanced' | 'fast'; notes: string[]; sources?: Array<{ title: string; url: string }> }
   error?: string
 }
 
