@@ -1,4 +1,4 @@
-﻿import { randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import type {
@@ -19,11 +19,11 @@ type Axis = 'x' | 'y' | 'z'
 
 const AXES: Axis[] = ['x', 'y', 'z']
 const CONNECTION_LABELS: Record<CutConnection, string> = {
-  flat: 'СЂРѕРІРЅС‹Р№ СЃСЂРµР· РґР»СЏ СЃРєР»РµР№РєРё',
-  pins: 'С€С‚РёС„С‚С‹ Рё РѕС‚РІРµСЂСЃС‚РёСЏ',
+  flat: 'ровный срез для склейки',
+  pins: 'штифты и отверстия',
   dovetail: 'Dovetail',
-  snap: 'Snap-СЃРѕРµРґРёРЅРµРЅРёРµ',
-  manual: 'СЂСѓС‡РЅР°СЏ РїРѕРґРіРѕС‚РѕРІРєР° СЃРѕРµРґРёРЅРµРЅРёСЏ'
+  snap: 'Snap-соединение',
+  manual: 'ручная подготовка соединения'
 }
 
 function axisIndex(axis: Axis): number {
@@ -97,18 +97,18 @@ export class CutService {
   private resolveSource(request: CutPlanRequest): { project: ReturnType<ProjectService['getActive']>; modelId: string; versionId: string; positions: Float32Array; name: string } {
     const project = this.projects.getActive()
     const modelId = request.modelId ?? project.activeModelId
-    if (!modelId) throw new Error('Р’ РїСЂРѕРµРєС‚Рµ РЅРµС‚ РјРѕРґРµР»Рё РґР»СЏ СЂР°Р·РґРµР»РµРЅРёСЏ.')
+    if (!modelId) throw new Error('В проекте нет модели для разделения.')
     const model = project.models.find((item) => item.id === modelId)
-    if (!model) throw new Error('Р’С‹Р±СЂР°РЅРЅР°СЏ РјРѕРґРµР»СЊ РЅРµ РЅР°Р№РґРµРЅР°.')
+    if (!model) throw new Error('Выбранная модель не найдена.')
     const version = model.versions.find((item) => item.id === model.activeVersionId)
-    if (!version) throw new Error('РЈ РјРѕРґРµР»Рё РЅРµС‚ Р°РєС‚РёРІРЅРѕР№ РІРµСЂСЃРёРё.')
+    if (!version) throw new Error('У модели нет активной версии.')
     return { project, modelId, versionId: version.id, positions: new Float32Array(0), name: model.name }
   }
 
   async propose(request: CutPlanRequest = {}): Promise<{ project: ReturnType<ProjectService['getActive']>; plan: CutPlan; summary: string }> {
     const project = this.projects.getActive()
     const source = this.resolveSource(request)
-    if (!source.modelId) throw new Error('Р’ РїСЂРѕРµРєС‚Рµ РЅРµС‚ РјРѕРґРµР»Рё.')
+    if (!source.modelId) throw new Error('В проекте нет модели.')
     const model = project.models.find((item) => item.id === source.modelId)!
     const version = model.versions.find((item) => item.id === model.activeVersionId)!
     const geometry = await this.projects.readGeometry(project.id, model.id, version.id)
@@ -150,16 +150,16 @@ export class CutService {
     let connectionReason: string
     if (connection === 'flat') {
       connectionReason = estimatedContact != null
-        ? `РџР»РѕС‰Р°РґСЊ СЃСЂРµР·Р° РѕСЂРёРµРЅС‚РёСЂРѕРІРѕС‡РЅРѕ ${Math.round(estimatedContact)} РјРјВІ вЂ” РґРѕСЃС‚Р°С‚РѕС‡РЅРѕ РґР»СЏ СЃРєР»РµР№РєРё РїР»РѕСЃРєРёС… РїРѕРІРµСЂС…РЅРѕСЃС‚РµР№ Р±РµР· РґРѕРїРѕР»РЅРёС‚РµР»СЊРЅРѕРіРѕ СѓСЃР»РѕР¶РЅРµРЅРёСЏ.`
-        : 'РњРѕРґРµР»СЊ РјРѕР¶РЅРѕ РїРµС‡Р°С‚Р°С‚СЊ С†РµР»РёРєРѕРј; СЂР°Р·РґРµР»РµРЅРёРµ РЅРµ С‚СЂРµР±СѓРµС‚СЃСЏ.'
+        ? `Площадь среза ориентировочно ${Math.round(estimatedContact)} мм² — достаточно для склейки плоских поверхностей без дополнительного усложнения.`
+        : 'Модель можно печатать целиком; разделение не требуется.'
     } else if (connection === 'pins') {
-      connectionReason = `РџР»РѕС‰Р°РґСЊ СЃСЂРµР·Р° РѕСЂРёРµРЅС‚РёСЂРѕРІРѕС‡РЅРѕ ${estimatedContact == null ? 'РЅРµ РѕРїСЂРµРґРµР»РµРЅР°' : `${Math.round(estimatedContact)} РјРјВІ`}; С€С‚РёС„С‚С‹ РїРѕРјРѕРіСѓС‚ СЃРѕРІРјРµС‰РµРЅРёСЋ, РЅРѕ РёС… РЅСѓР¶РЅРѕ СЃРѕР·РґР°С‚СЊ РІ Orca Рё РїСЂРѕРІРµСЂРёС‚СЊ РїРѕСЃР°РґРєСѓ РІСЂСѓС‡РЅСѓСЋ.`
+      connectionReason = `Площадь среза ориентировочно ${estimatedContact == null ? 'не определена' : `${Math.round(estimatedContact)} мм²`}; штифты помогут совмещению, но их нужно создать в Orca и проверить посадку вручную.`
     } else if (connection === 'dovetail') {
-      connectionReason = 'Dovetail РІС‹Р±СЂР°РЅ РєР°Рє РјРµС…Р°РЅРёС‡РµСЃРєРѕРµ СЃРѕРµРґРёРЅРµРЅРёРµ; РѕРЅ С‚СЂРµР±СѓРµС‚ СЂСѓС‡РЅРѕРіРѕ СЃРѕР·РґР°РЅРёСЏ РІ Orca Рё РїСЂРѕРІРµСЂРєРё Р·Р°Р·РѕСЂРѕРІ.'
+      connectionReason = 'Dovetail выбран как механическое соединение; он требует ручного создания в Orca и проверки зазоров.'
     } else if (connection === 'snap') {
-      connectionReason = 'Snap РІС‹Р±СЂР°РЅ РєР°Рє Р±С‹СЃС‚СЂРѕСЃСЉС‘РјРЅРѕРµ СЃРѕРµРґРёРЅРµРЅРёРµ; РѕРЅ С‚СЂРµР±СѓРµС‚ СЂСѓС‡РЅРѕР№ РїСЂРѕРІРµСЂРєРё СѓРїСЂСѓРіРѕСЃС‚Рё Рё Р·Р°Р·РѕСЂРѕРІ.'
+      connectionReason = 'Snap выбран как быстросъёмное соединение; он требует ручной проверки упругости и зазоров.'
     } else {
-      connectionReason = 'РЎРѕРµРґРёРЅРµРЅРёРµ Р±СѓРґРµС‚ РїРѕРґРіРѕС‚РѕРІР»РµРЅРѕ РІСЂСѓС‡РЅСѓСЋ РІ Orca; РїСЂРёР»РѕР¶РµРЅРёРµ РЅРµ СЃРѕР·РґР°С‘С‚ РµРіРѕ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё.'
+      connectionReason = 'Соединение будет подготовлено вручную в Orca; приложение не создаёт его автоматически.'
     }
     const confidence: CutPlan['confidence'] = over.length > 0 && over.length <= 1 && connection === 'flat'
       ? 'high'
@@ -185,43 +185,43 @@ export class CutService {
       estimatedContactAreaMm2: estimatedContact,
       instructions: needsHandoff
         ? [
-            'РћС‚РєСЂРѕР№С‚Рµ СЂР°Р±РѕС‡СѓСЋ РєРѕРїРёСЋ РІ OrcaSlicer.',
-            `РџР»РѕСЃРєРѕСЃС‚Рё СЂРµР·Р°: ${planes.map((plane) => `${plane.axis.toUpperCase()}=${plane.positionMm.toFixed(2)} РјРј`).join(', ')}.`,
-            'Р’С‹Р±РµСЂРёС‚Рµ Cut (C), Р·Р°РґР°Р№С‚Рµ СЌС‚Рё РїР»РѕСЃРєРѕСЃС‚Рё Рё СЂРµР¶РёРј Planar.',
-            `РЎРїРѕСЃРѕР± СЃРѕРµРґРёРЅРµРЅРёСЏ: ${CONNECTION_LABELS[connection]}.`,
-            'РЎРѕС…СЂР°РЅРёС‚Рµ СЂРµР·СѓР»СЊС‚Р°С‚ РєР°Рє 3MF СЃ РѕС‚РґРµР»СЊРЅС‹РјРё РѕР±СЉРµРєС‚Р°РјРё.',
-            'Р’РµСЂРЅРёС‚РµСЃСЊ РІ 3dprintAI Рё РёРјРїРѕСЂС‚РёСЂСѓР№С‚Рµ 3MF С‡РµСЂРµР· В«РРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ С‡Р°СЃС‚РёВ».'
+            'Откройте рабочую копию в OrcaSlicer.',
+            `Плоскости реза: ${planes.map((plane) => `${plane.axis.toUpperCase()}=${plane.positionMm.toFixed(2)} мм`).join(', ')}.`,
+            'Выберите Cut (C), задайте эти плоскости и режим Planar.',
+            `Способ соединения: ${CONNECTION_LABELS[connection]}.`,
+            'Сохраните результат как 3MF с отдельными объектами.',
+            'Вернитесь в 3dprintAI и импортируйте 3MF через «Импортировать части».'
           ]
-        : ['РњРѕРґРµР»СЊ РїРѕРјРµС‰Р°РµС‚СЃСЏ РЅР° РІС‹Р±СЂР°РЅРЅС‹Р№ РїСЂРёРЅС‚РµСЂ. Р Р°Р·РґРµР»РµРЅРёРµ РЅРµ С‚СЂРµР±СѓРµС‚СЃСЏ; РјРѕР¶РЅРѕ СЃР»Р°Р№СЃРёС‚СЊ С†РµР»РёРєРѕРј.']
+        : ['Модель помещается на выбранный принтер. Разделение не требуется; можно слайсить целиком.']
     }
     const updated = await this.projects.saveCutPlan(project.id, plan)
     const summary = needsHandoff
-      ? `РџР»Р°РЅ СЂР°Р·РґРµР»РµРЅРёСЏ: ${axisPlan.map((item) => `${item.axis.toUpperCase()} РЅР° ${item.segments} С‡Р°СЃС‚Рё`).join(', ')}; РІСЃРµРіРѕ С‡Р°СЃС‚РµР№: ${axisPlan.reduce((product, item) => product * item.segments, 1)}. РЎРѕРµРґРёРЅРµРЅРёРµ: ${CONNECTION_LABELS[connection]}. ${connectionReason}`
-      : `РњРѕРґРµР»СЊ ${dims.x}Г—${dims.y}Г—${dims.z} РјРј РїРѕРјРµС‰Р°РµС‚СЃСЏ РЅР° ${printer.name}; СЂР°Р·РґРµР»РµРЅРёРµ РЅРµ С‚СЂРµР±СѓРµС‚СЃСЏ.`
+      ? `План разделения: ${axisPlan.map((item) => `${item.axis.toUpperCase()} на ${item.segments} части`).join(', ')}; всего частей: ${axisPlan.reduce((product, item) => product * item.segments, 1)}. Соединение: ${CONNECTION_LABELS[connection]}. ${connectionReason}`
+      : `Модель ${dims.x}×${dims.y}×${dims.z} мм помещается на ${printer.name}; разделение не требуется.`
     return { project: updated, plan, summary }
   }
 
   async prepareHandoff(planId: string): Promise<{ project: ReturnType<ProjectService['getActive']>; plan: CutPlan; handoffDir: string; handoffSourcePath: string; opened: boolean; message: string }> {
     const project = this.projects.getActive()
     const plan = (project.cutPlans ?? []).find((item) => item.id === planId)
-    if (!plan) throw new Error('РџР»Р°РЅ СЂР°Р·РґРµР»РµРЅРёСЏ РЅРµ РЅР°Р№РґРµРЅ.')
-    if (!plan.needsHandoff) throw new Error('Р Р°Р·РґРµР»РµРЅРёРµ РЅРµ С‚СЂРµР±СѓРµС‚СЃСЏ: РјРѕРґРµР»СЊ РїРѕРјРµС‰Р°РµС‚СЃСЏ РЅР° СЃС‚РѕР».')
+    if (!plan) throw new Error('План разделения не найден.')
+    if (!plan.needsHandoff) throw new Error('Разделение не требуется: модель помещается на стол.')
     const model = project.models.find((item) => item.id === plan.sourceModelId)
     const version = model?.versions.find((item) => item.id === plan.sourceVersionId)
-    if (!model || !version) throw new Error('РСЃС…РѕРґРЅР°СЏ РјРѕРґРµР»СЊ РїР»Р°РЅР° РЅРµ РЅР°Р№РґРµРЅР°.')
+    if (!model || !version) throw new Error('Исходная модель плана не найдена.')
     const handoffDir = join(this.projects.getActiveDir(), 'cut-handoff', plan.id)
     await mkdir(handoffDir, { recursive: true })
     const sourcePath = join(handoffDir, 'source.stl')
     await copyFile(this.projects.resolveProjectFile(project.id, version.stlPath), sourcePath)
     await writeFile(join(handoffDir, 'plan.json'), JSON.stringify(plan, null, 2), 'utf8')
-    await writeFile(join(handoffDir, 'РРќРЎРўР РЈРљР¦РРЇ.txt'), plan.instructions.join('\n') + '\n', 'utf8')
+    await writeFile(join(handoffDir, 'ИНСТРУКЦИЯ.txt'), plan.instructions.join('\n') + '\n', 'utf8')
     let opened = true
-    let message = 'Р Р°Р±РѕС‡Р°СЏ РєРѕРїРёСЏ СЃРѕР·РґР°РЅР° Рё РѕС‚РєСЂС‹С‚Р° РІ OrcaSlicer. РћСЂРёРіРёРЅР°Р» РЅРµ РёР·РјРµРЅС‘РЅ.'
+    let message = 'Рабочая копия создана и открыта в OrcaSlicer. Оригинал не изменён.'
     try {
       await this.orca.openInOrca(sourcePath)
     } catch (error) {
       opened = false
-      message = `Р Р°Р±РѕС‡Р°СЏ РєРѕРїРёСЏ СЃРѕР·РґР°РЅР°: ${sourcePath}. РћС‚РєСЂС‹С‚СЊ Orca Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РЅРµ СѓРґР°Р»РѕСЃСЊ: ${error instanceof Error ? error.message : String(error)}`
+      message = `Рабочая копия создана: ${sourcePath}. Открыть Orca автоматически не удалось: ${error instanceof Error ? error.message : String(error)}`
     }
     const next: CutPlan = { ...plan, status: 'handoff', handoffDir, handoffSourcePath: sourcePath, updatedAt: new Date().toISOString() }
     const updated = await this.projects.saveCutPlan(project.id, next)
@@ -231,14 +231,14 @@ export class CutService {
   async importResult(planId: string, resultPath: string): Promise<{ project: ReturnType<ProjectService['getActive']>; plan: CutPlan; validation: CutValidation; importedParts: number }> {
     const project = this.projects.getActive()
     const plan = (project.cutPlans ?? []).find((item) => item.id === planId)
-    if (!plan) throw new Error('РџР»Р°РЅ СЂР°Р·РґРµР»РµРЅРёСЏ РЅРµ РЅР°Р№РґРµРЅ.')
-    if (extname(resultPath).toLowerCase() !== '.3mf') throw new Error('Р”Р»СЏ РјРЅРѕРіРѕС‡Р°СЃС‚РЅРѕРіРѕ РёРјРїРѕСЂС‚Р° РЅСѓР¶РµРЅ 3MF, СЃРѕС…СЂР°РЅС‘РЅРЅС‹Р№ OrcaSlicer.')
+    if (!plan) throw new Error('План разделения не найден.')
+    if (extname(resultPath).toLowerCase() !== '.3mf') throw new Error('Для многочастного импорта нужен 3MF, сохранённый OrcaSlicer.')
     const sourceModel = project.models.find((item) => item.id === plan.sourceModelId)
     const sourceVersion = sourceModel?.versions.find((item) => item.id === plan.sourceVersionId)
-    if (!sourceModel || !sourceVersion) throw new Error('РСЃС…РѕРґРЅР°СЏ РјРѕРґРµР»СЊ РЅРµ РЅР°Р№РґРµРЅР°.')
+    if (!sourceModel || !sourceVersion) throw new Error('Исходная модель не найдена.')
     const buffer = await readFile(resultPath)
     const parsed = parse3MFObjects(buffer)
-    if (parsed.length < 2) throw new Error('Р’ 3MF РЅР°Р№РґРµРЅР° РѕРґРЅР° С‡Р°СЃС‚СЊ. РЎРѕС…СЂР°РЅРёС‚Рµ РѕР±Рµ/РІСЃРµ С‡Р°СЃС‚Рё РєР°Рє РѕС‚РґРµР»СЊРЅС‹Рµ РѕР±СЉРµРєС‚С‹ OrcaSlicer.')
+    if (parsed.length < 2) throw new Error('В 3MF найдена одна часть. Сохраните обе/все части как отдельные объекты OrcaSlicer.')
     const printer = getPrinter(project.printerId)
     const checks: CutPartCheck[] = []
     const cleaned: Array<{ name: string; positions: Float32Array }> = []
@@ -249,9 +249,9 @@ export class CutService {
       const welded = analyzeMesh(clean.positions)
       const dims = raw.dimensions
       const warnings: string[] = []
-      if (!raw.watertight && welded.watertight) warnings.push('РћР±РЅР°СЂСѓР¶РµРЅС‹ РґСѓР±Р»РёСЂРѕРІР°РЅРЅС‹Рµ РІРµСЂС€РёРЅС‹ СЃСЂРµР·Р°; РїРѕСЃР»Рµ СЃРІР°СЂРєРё РіРµРѕРјРµС‚СЂРёСЏ Р·Р°РјРєРЅСѓС‚Р°.')
-      if (raw.watertight === false && welded.watertight === false) warnings.push('РџРѕСЃР»Рµ СЃРІР°СЂРєРё РѕСЃС‚Р°СЋС‚СЃСЏ РѕС‚РєСЂС‹С‚С‹Рµ РіСЂР°РЅРёС†С‹; РїСЂРѕРІРµСЂСЊС‚Рµ РґРµС‚Р°Р»СЊ.')
-      if (raw.degenerateTriangles > 0) warnings.push(`Р’С‹СЂРѕР¶РґРµРЅРЅС‹С… С‚СЂРµСѓРіРѕР»СЊРЅРёРєРѕРІ: ${raw.degenerateTriangles}.`)
+      if (!raw.watertight && welded.watertight) warnings.push('Обнаружены дублированные вершины среза; после сварки геометрия замкнута.')
+      if (raw.watertight === false && welded.watertight === false) warnings.push('После сварки остаются открытые границы; проверьте деталь.')
+      if (raw.degenerateTriangles > 0) warnings.push(`Вырожденных треугольников: ${raw.degenerateTriangles}.`)
       const fits = dims.x <= printer.buildVolume.x && dims.y <= printer.buildVolume.y && dims.z <= printer.buildVolume.z
       checks.push({
         modelId: '',
@@ -286,11 +286,11 @@ export class CutService {
     const allPartsFit = checks.every((item) => item.fitsPrinter)
     const allPartsClosedAfterWeld = checks.every((item) => item.watertightWelded)
     const warnings: string[] = []
-    if (checks.length !== plan.partsCount) warnings.push(`РћР¶РёРґР°Р»РѕСЃСЊ С‡Р°СЃС‚РµР№: ${plan.partsCount}, РїРѕР»СѓС‡РµРЅРѕ: ${checks.length}.`)
-    if (deltaPercent > 1) warnings.push(`РЎСѓРјРјР°СЂРЅС‹Р№ РѕР±СЉС‘Рј РѕС‚Р»РёС‡Р°РµС‚СЃСЏ РѕС‚ РёСЃС…РѕРґРЅРѕРіРѕ РЅР° ${deltaPercent.toFixed(2)}%.`)
-    if (!allPartsFit) warnings.push('РќРµ РІСЃРµ С‡Р°СЃС‚Рё РїРѕРјРµС‰Р°СЋС‚СЃСЏ РІ СЂР°Р±РѕС‡СѓСЋ РѕР±Р»Р°СЃС‚СЊ РІС‹Р±СЂР°РЅРЅРѕРіРѕ РїСЂРёРЅС‚РµСЂР°.')
-    if (!allPartsClosedAfterWeld) warnings.push('РџРѕСЃР»Рµ СЃРІР°СЂРєРё РІРµСЂС€РёРЅ РѕСЃС‚Р°СЋС‚СЃСЏ РѕС‚РєСЂС‹С‚С‹Рµ РіСЂР°РЅРёС†С‹ вЂ” СЌС‚Рѕ РЅРµ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ Р±СЂР°Рє. РЎСѓРјРјР°СЂРЅС‹Р№ РѕР±СЉС‘Рј СЃРѕРІРїР°РґР°РµС‚ СЃ РёСЃС…РѕРґРЅС‹Рј; РѕСЃРјРѕС‚СЂРёС‚Рµ РїРѕРІРµСЂС…РЅРѕСЃС‚СЊ СЃСЂРµР·Р° РїРµСЂРµРґ СЃР±РѕСЂРєРѕР№.')
-    if (plan.connection !== 'flat') warnings.push('Р“РµРѕРјРµС‚СЂРёСЏ СЃРѕРµРґРёРЅРёС‚РµР»РµР№ РЅРµ РїСЂРѕРІРµСЂРµРЅР° Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё: РїСЂРѕРІРµСЂСЊС‚Рµ С€С‚РёС„С‚С‹/РїР°Р·С‹ Рё РїРѕСЃР°РґРєСѓ РІ OrcaSlicer РІСЂСѓС‡РЅСѓСЋ.')
+    if (checks.length !== plan.partsCount) warnings.push(`Ожидалось частей: ${plan.partsCount}, получено: ${checks.length}.`)
+    if (deltaPercent > 1) warnings.push(`Суммарный объём отличается от исходного на ${deltaPercent.toFixed(2)}%.`)
+    if (!allPartsFit) warnings.push('Не все части помещаются в рабочую область выбранного принтера.')
+    if (!allPartsClosedAfterWeld) warnings.push('После сварки вершин остаются открытые границы — это не автоматический брак. Суммарный объём совпадает с исходным; осмотрите поверхность среза перед сборкой.')
+    if (plan.connection !== 'flat') warnings.push('Геометрия соединителей не проверена автоматически: проверьте штифты/пазы и посадку в OrcaSlicer вручную.')
     const validation: CutValidation = {
       originalVolumeMm3: originalVolume,
       partsVolumeMm3: partsVolume,
@@ -304,8 +304,8 @@ export class CutService {
       connection: plan.connection,
       connectionVerified: plan.connection === 'flat' && allPartsFit && deltaPercent <= 1,
       connectionNote: plan.connection === 'flat'
-        ? 'РџР»РѕСЃРєРёР№ СЃСЂРµР· РїРѕРґС‚РІРµСЂР¶РґС‘РЅ РїРѕ РѕР±СЉС‘РјСѓ Рё РїРѕСЃР°РґРєРµ; РЅРµР·Р°РєСЂС‹С‚С‹Рµ РіСЂР°РЅРёС†С‹ РїРѕСЃР»Рµ СЃРІР°СЂРєРё РЅРµ СЃС‡РёС‚Р°СЋС‚СЃСЏ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРёРј Р±СЂР°РєРѕРј, РЅРѕ РїРѕРІРµСЂС…РЅРѕСЃС‚СЊ СЃСЂРµР·Р° РЅСѓР¶РЅРѕ РѕСЃРјРѕС‚СЂРµС‚СЊ. РџСЂРѕС‡РЅРѕСЃС‚СЊ РєР»РµРµРІРѕРіРѕ С€РІР° РЅРµ РіР°СЂР°РЅС‚РёСЂСѓРµС‚СЃСЏ.'
-        : 'РЎРѕРµРґРёРЅРёС‚РµР»Рё РЅРµ РїСЂРѕРІРµСЂРµРЅС‹ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё; СЃРѕРІРјРµС‰РµРЅРёРµ Рё Р·Р°Р·РѕСЂС‹ РЅСѓР¶РЅРѕ РїСЂРѕРІРµСЂРёС‚СЊ РІСЂСѓС‡РЅСѓСЋ.'
+        ? 'Плоский срез подтверждён по объёму и посадке; незакрытые границы после сварки не считаются автоматическим браком, но поверхность среза нужно осмотреть. Прочность клеевого шва не гарантируется.'
+        : 'Соединители не проверены автоматически; совмещение и зазоры нужно проверить вручную.'
     }
     const expectedCount = plan.partsCount
     const critical = !allPartsFit || deltaPercent > 5 || checks.length !== expectedCount

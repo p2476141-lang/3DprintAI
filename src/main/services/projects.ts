@@ -15,6 +15,7 @@ import type {
   SliceRecord
 } from '../../shared/types'
 import { DEFAULT_PRINT_SETTINGS, getMaterial, getPrinter, MATERIALS, PRINTERS } from './catalog'
+import { repairMojibake } from './textRepair'
 import { analyzeMesh, boundsOfPositions, cleanMesh, meshToBinarySTL, parseSTL, sha256Buffer, transformMesh, triangleCountFromPositions } from './mesh'
 import { parse3MF, parse3MFMaterialInfo, parseEmbeddedSettings } from './threeMF'
 
@@ -680,6 +681,14 @@ export class ProjectService {
     parsed.deviceId ??= null
     parsed.materialColor ??= getMaterial(parsed.materialId).color
     parsed.settings = { ...DEFAULT_PRINT_SETTINGS, ...(parsed.settings ?? {}) }
+    parsed.cutPlans = (parsed.cutPlans ?? []).map((plan) => ({
+      ...plan,
+      connectionReason: repairMojibake(plan.connectionReason),
+      instructions: (plan.instructions ?? []).map(repairMojibake),
+      validation: plan.validation
+        ? { ...plan.validation, warnings: (plan.validation.warnings ?? []).map(repairMojibake) }
+        : plan.validation
+    }))
     return parsed
   }
 

@@ -252,7 +252,7 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
       segmentCount,
       bounds: printBounds,
       featureTotals,
-      parserLimitations: skipped > 0 ? [`РџРѕРєР°Р·Р°РЅРѕ РЅРµ Р±РѕР»РµРµ ${maxSegments.toLocaleString('ru-RU')} СЃРµРіРјРµРЅС‚РѕРІ; С‡Р°СЃС‚СЊ С‚СЂР°РµРєС‚РѕСЂРёР№ СЃРєСЂС‹С‚Р° РґР»СЏ СЃС‚Р°Р±РёР»СЊРЅРѕСЃС‚Рё РїСЂРѕСЃРјРѕС‚СЂР°.`] : []
+      parserLimitations: skipped > 0 ? [`Показано не более ${maxSegments.toLocaleString('ru-RU')} сегментов; часть траекторий скрыта для стабильности просмотра.`] : []
     },
     facts: {
       lineCount: lines.length,
@@ -309,43 +309,43 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
     return {
       status: 'invalid',
       checkedAt: new Date().toISOString(),
-      issues: [{ code: 'gcode_unreadable', severity: 'error', title: 'G-code РЅРµ РїСЂРѕС‡РёС‚Р°РЅ', description: error instanceof Error ? error.message : String(error) }],
+      issues: [{ code: 'gcode_unreadable', severity: 'error', title: 'G-code не прочитан', description: error instanceof Error ? error.message : String(error) }],
       facts: {}
     }
   }
   const f = parsed.facts
   const issues: GcodeIssue[] = []
   if (f.extrusionMoves === 0) {
-    issues.push({ code: 'no_extrusion', severity: 'error', title: 'РќРµС‚ СЌРєСЃС‚СЂСѓР·РёР№РЅС‹С… РїРµСЂРµРјРµС‰РµРЅРёР№', description: 'Р’ G-code РѕС‚СЃСѓС‚СЃС‚РІСѓСЋС‚ РєРѕРјР°РЅРґС‹ СЃ РїРѕРґР°С‡РµР№ РјР°С‚РµСЂРёР°Р»Р°.' })
+    issues.push({ code: 'no_extrusion', severity: 'error', title: 'Нет экструзийных перемещений', description: 'В G-code отсутствуют команды с подачей материала.' })
   }
   if (f.layerCount === 0) {
-    issues.push({ code: 'no_layers', severity: 'error', title: 'РќРµС‚ СЃР»РѕС‘РІ', description: 'РќРµ СѓРґР°Р»РѕСЃСЊ РІС‹РґРµР»РёС‚СЊ РЅРё РѕРґРЅРѕРіРѕ СЃР»РѕСЏ РїРµС‡Р°С‚Рё.' })
+    issues.push({ code: 'no_layers', severity: 'error', title: 'Нет слоёв', description: 'Не удалось выделить ни одного слоя печати.' })
   }
   if (f.maxZ > printer.buildVolume.z + 0.6) {
-    issues.push({ code: 'height_exceeds_volume', severity: 'error', title: 'Р’С‹СЃРѕС‚Р° Р±РѕР»СЊС€Рµ СЂР°Р±РѕС‡РµР№ РѕР±Р»Р°СЃС‚Рё', description: `G-code РїРѕРґРЅРёРјР°РµС‚СЃСЏ РґРѕ ${f.maxZ.toFixed(2)} РјРј РїСЂРё Р»РёРјРёС‚Рµ ${printer.buildVolume.z} РјРј.` })
+    issues.push({ code: 'height_exceeds_volume', severity: 'error', title: 'Высота больше рабочей области', description: `G-code поднимается до ${f.maxZ.toFixed(2)} мм при лимите ${printer.buildVolume.z} мм.` })
   }
   if (f.minX < -1 || f.minY < -1 || f.maxX > printer.buildVolume.x + 1 || f.maxY > printer.buildVolume.y + 1) {
-    issues.push({ code: 'xy_outside_bed', severity: 'warning', title: 'РўСЂР°РµРєС‚РѕСЂРёСЏ РІС‹С…РѕРґРёС‚ Р·Р° СЃС‚РѕР»', description: `X ${f.minX.toFixed(1)}вЂ¦${f.maxX.toFixed(1)} РјРј, Y ${f.minY.toFixed(1)}вЂ¦${f.maxY.toFixed(1)} РјРј РїСЂРё СЃС‚РѕР»Рµ ${printer.buildVolume.x}Г—${printer.buildVolume.y} РјРј.` })
+    issues.push({ code: 'xy_outside_bed', severity: 'warning', title: 'Траектория выходит за стол', description: `X ${f.minX.toFixed(1)}…${f.maxX.toFixed(1)} мм, Y ${f.minY.toFixed(1)}…${f.maxY.toFixed(1)} мм при столе ${printer.buildVolume.x}×${printer.buildVolume.y} мм.` })
   }
   const maxNozzle = f.nozzleTemps.length ? Math.max(...f.nozzleTemps) : null
   const maxBed = f.bedTemps.length ? Math.max(...f.bedTemps) : null
   if (maxNozzle !== null && (maxNozzle > material.nozzleMax + 5 || maxNozzle < material.nozzleMin - 10)) {
-    issues.push({ code: 'nozzle_temperature', severity: 'error', title: 'РўРµРјРїРµСЂР°С‚СѓСЂР° СЃРѕРїР»Р° РІРЅРµ РґРёР°РїР°Р·РѕРЅР° РјР°С‚РµСЂРёР°Р»Р°', description: `Р’ G-code ${maxNozzle} В°C; РґР»СЏ ${material.name} Р·Р°СЏРІР»РµРЅРѕ ${material.nozzleMin}вЂ“${material.nozzleMax} В°C.` })
+    issues.push({ code: 'nozzle_temperature', severity: 'error', title: 'Температура сопла вне диапазона материала', description: `В G-code ${maxNozzle} °C; для ${material.name} заявлено ${material.nozzleMin}–${material.nozzleMax} °C.` })
   }
   if (maxBed !== null && Math.abs(maxBed - material.bedTemp) > 12) {
-    issues.push({ code: 'bed_temperature', severity: 'warning', title: 'РўРµРјРїРµСЂР°С‚СѓСЂР° СЃС‚РѕР»Р° РѕС‚Р»РёС‡Р°РµС‚СЃСЏ', description: `Р’ G-code ${maxBed} В°C; РїСЂРѕС„РёР»СЊ РјР°С‚РµСЂРёР°Р»Р° РїСЂРµРґРїРѕР»Р°РіР°РµС‚ РѕРєРѕР»Рѕ ${material.bedTemp} В°C.` })
+    issues.push({ code: 'bed_temperature', severity: 'warning', title: 'Температура стола отличается', description: `В G-code ${maxBed} °C; профиль материала предполагает около ${material.bedTemp} °C.` })
   }
   if (f.maxFeedrateMmS > printer.maxSpeedMmS * 1.25) {
-    issues.push({ code: 'feedrate', severity: 'warning', title: 'РЎРєРѕСЂРѕСЃС‚СЊ РІС‹С€Рµ РїР°СЃРїРѕСЂС‚РЅРѕР№', description: `РњР°РєСЃРёРјР°Р»СЊРЅР°СЏ РїРѕРґР°С‡Р° РІ G-code ${f.maxFeedrateMmS.toFixed(0)} РјРј/СЃ, РїР°СЃРїРѕСЂС‚РЅР°СЏ вЂ” ${printer.maxSpeedMmS} РјРј/СЃ.` })
+    issues.push({ code: 'feedrate', severity: 'warning', title: 'Скорость выше паспортной', description: `Максимальная подача в G-code ${f.maxFeedrateMmS.toFixed(0)} мм/с, паспортная — ${printer.maxSpeedMmS} мм/с.` })
   }
   if (f.hasRelativeExtrusion && !f.hasG92PerLayer) {
-    issues.push({ code: 'missing_g92', severity: 'warning', title: 'РќРµС‚ СЃР±СЂРѕСЃР° E РЅР° СЃР»РѕСЏС…', description: 'РСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РѕС‚РЅРѕСЃРёС‚РµР»СЊРЅР°СЏ СЌРєСЃС‚СЂСѓР·РёСЏ, РЅРѕ РЅРµ РЅР°Р№РґРµРЅРѕ G92 E0 РЅР° СЃРјРµРЅРµ СЃР»РѕСЏ.' })
+    issues.push({ code: 'missing_g92', severity: 'warning', title: 'Нет сброса E на слоях', description: 'Используется относительная экструзия, но не найдено G92 E0 на смене слоя.' })
   }
   if (stats?.layerCount && f.layerCount && Math.abs(stats.layerCount - f.layerCount) > Math.max(3, stats.layerCount * 0.05)) {
-    issues.push({ code: 'layer_count_mismatch', severity: 'warning', title: 'Р§РёСЃР»Рѕ СЃР»РѕС‘РІ СЂР°СЃС…РѕРґРёС‚СЃСЏ', description: `Р’ G-code ${f.layerCount} СЃР»РѕС‘РІ, РІ СЃС‚Р°С‚РёСЃС‚РёРєРµ OrcaSlicer вЂ” ${stats.layerCount}.` })
+    issues.push({ code: 'layer_count_mismatch', severity: 'warning', title: 'Число слоёв расходится', description: `В G-code ${f.layerCount} слоёв, в статистике OrcaSlicer — ${stats.layerCount}.` })
   }
   if (f.endCommands.length === 0) {
-    issues.push({ code: 'no_end_commands', severity: 'warning', title: 'РќРµ РЅР°Р№РґРµРЅС‹ Р·Р°РІРµСЂС€Р°СЋС‰РёРµ РєРѕРјР°РЅРґС‹', description: 'Р’ РєРѕРЅС†Рµ С„Р°Р№Р»Р° РЅРµ РІРёРґРЅРѕ РѕС‚РєР»СЋС‡РµРЅРёСЏ РЅР°РіСЂРµРІР° РёР»Рё РїР°СЂРєРѕРІРєРё.' })
+    issues.push({ code: 'no_end_commands', severity: 'warning', title: 'Не найдены завершающие команды', description: 'В конце файла не видно отключения нагрева или парковки.' })
   }
   const status: GcodeValidation['status'] = issues.some((i) => i.severity === 'error') ? 'invalid' : issues.some((i) => i.severity === 'warning') ? 'warning' : 'valid'
   return {
@@ -358,8 +358,8 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
       extrusion_moves: f.extrusionMoves,
       layers: f.layerCount,
       max_z_mm: Number(f.maxZ.toFixed(2)),
-      x_range_mm: `${f.minX.toFixed(1)}вЂ¦${f.maxX.toFixed(1)}`,
-      y_range_mm: `${f.minY.toFixed(1)}вЂ¦${f.maxY.toFixed(1)}`,
+      x_range_mm: `${f.minX.toFixed(1)}…${f.maxX.toFixed(1)}`,
+      y_range_mm: `${f.minY.toFixed(1)}…${f.maxY.toFixed(1)}`,
       max_feedrate_mm_s: Number(f.maxFeedrateMmS.toFixed(1)),
       max_nozzle_temp_c: maxNozzle,
       max_bed_temp_c: maxBed,
