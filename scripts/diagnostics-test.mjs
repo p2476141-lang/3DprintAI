@@ -55,9 +55,9 @@ try {
   console.log(`zip=${zipPath}`)
   console.log(`files=${files.join(',')}`)
   console.log('sensitive-values=absent')
-  await page.getByText('Настройки', { exact: true }).first().click()
-  await page.waitForSelector('.settings-card', { timeout: 15000 })
-  await page.locator('.settings-card').filter({ hasText: 'Логи приложения' }).first().scrollIntoViewIfNeeded()
+  await page.getByText('О программе', { exact: true }).first().click()
+  await page.waitForSelector('.about-diagnostics', { timeout: 15000 })
+  await page.locator('.about-diagnostics').scrollIntoViewIfNeeded()
   await page.screenshot({ path: 'screenshots/diagnostics-settings.png' })
 } finally {
   await app.close()

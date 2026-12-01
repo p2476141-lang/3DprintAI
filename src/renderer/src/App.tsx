@@ -461,7 +461,7 @@ export default function App() {
           {view === 'settings' && (
             <SettingsView data={data} project={project} onBootstrap={setData} onProject={updateProject} notify={notify} onOpenSetup={() => setSetupOpen(true)} />
           )}
-          {view === 'about' && <AboutView data={data} />}
+          {view === 'about' && <AboutView data={data} notify={notify} />}
         </div>
       </div>
 

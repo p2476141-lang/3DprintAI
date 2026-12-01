@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Box, CheckCircle2, ChevronRight, Download, ExternalLink, Github, Info, Layers3, LoaderCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
+  Archive, Box, CheckCircle2, ChevronRight, Download, ExternalLink, Github, Info, Layers3, LoaderCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
   SlidersHorizontal, Star, Wrench
 } from 'lucide-react'
 import type { BootstrapData, CalibrationKind, PendingMaintenanceRecord, ProjectState, UpdateStatus } from '../../../shared/types'
@@ -200,10 +200,11 @@ function updateMessage(status: UpdateStatus, current: string): string {
   }
 }
 
-export function AboutView({ data }: { data: BootstrapData }) {
+export function AboutView({ data, notify }: { data: BootstrapData; notify: (tone: 'success' | 'error' | 'info', text: string) => void }) {
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ state: 'idle' })
   const [checking, setChecking] = useState(false)
   const [installing, setInstalling] = useState(false)
+  const [savingDiagnostics, setSavingDiagnostics] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -236,6 +237,22 @@ export function AboutView({ data }: { data: BootstrapData }) {
     if (!result.ok) {
       setInstalling(false)
       setUpdateStatus({ state: 'error', message: result.error ?? 'Не удалось установить обновление.' })
+    }
+  }
+
+  async function saveDiagnostics(): Promise<void> {
+    setSavingDiagnostics(true)
+    try {
+      const result = await window.api.saveDiagnostics()
+      if (!result.ok) {
+        notify('error', result.error ?? 'Не удалось собрать диагностику.')
+        return
+      }
+      if (result.data) notify('success', `Диагностика сохранена: ${result.data.path}`)
+    } catch (error) {
+      notify('error', error instanceof Error ? error.message : String(error))
+    } finally {
+      setSavingDiagnostics(false)
     }
   }
 
@@ -289,6 +306,18 @@ export function AboutView({ data }: { data: BootstrapData }) {
             )}
             <button className="secondary-button" onClick={() => void window.api.openExternal(RELEASES_URL)}>
               <ExternalLink size={15} /> Все релизы
+            </button>
+          </div>
+        </section>
+        <section className="about-updates about-diagnostics">
+          <div className="about-updates-copy">
+            <span className="eyebrow">Диагностика</span>
+            <h3>Логи приложения</h3>
+            <p>Архив для разбора проблем с принтерами и подключением. Без кодов доступа, API-ключей, имён принтеров, IP-адресов, серийных номеров, моделей, фотографий и G-code. Отправку выбираете вы.</p>
+          </div>
+          <div className="about-updates-actions">
+            <button className="primary-button" onClick={() => void saveDiagnostics()} disabled={savingDiagnostics}>
+              {savingDiagnostics ? <LoaderCircle size={15} className="spin" /> : <Archive size={15} />} Собрать логи и сохранить
             </button>
           </div>
         </section>
