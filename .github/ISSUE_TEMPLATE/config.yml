@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Безопасность
+    url: https://github.com/p2476141-lang/3DprintAI/security/policy
+    about: Не создавайте публичный issue для уязвимости — используйте приватный канал.
+  - name: Telegram-сообщество
+    url: https://t.me/+JmL1YToRr2o3NDUy
+    about: Вопросы, обсуждения и помощь по моделям и настройкам.

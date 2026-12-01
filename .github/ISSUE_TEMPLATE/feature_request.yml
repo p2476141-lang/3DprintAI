@@ -1,0 +1,42 @@
+name: Предложение функции
+description: Идея, которой не хватает в 3dprintAI
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Опишите задачу и предполагаемый результат. Не прикладывайте секреты и персональные данные.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу это решает?
+      description: Что сейчас неудобно или невозможно сделать?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Предлагаемое решение
+      description: Как это могло бы выглядеть в интерфейсе или работе приложения?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Альтернативы
+      description: Чем вы обходитесь сейчас?
+  - type: input
+    id: printer
+    attributes:
+      label: Принтер или материалы
+      description: Если предложение связано с конкретным производителем/моделью.
+      placeholder: Bambu Lab A1, PETG Basic
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Перед отправкой
+      options:
+        - label: Я проверил, нет ли уже похожего предложения
+        - label: Я не прикладываю коды доступа, API-ключи и личные данные
+          required: true

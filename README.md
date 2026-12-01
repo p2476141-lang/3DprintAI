@@ -202,8 +202,8 @@ npm run dist
 1. Поднять версию в `package.json`.
 2. Прогнать проверки.
 3. Поставить тег `v<версия>` и отправить его на GitHub.
-4. GitHub Actions соберёт и опубликует draft-релиз.
-5. Проверить установку и обновление, после чего опубликовать релиз.
+4. GitHub Actions соберёт и опубликует релиз.
+5. Проверить установку и обновление.
 
 Подробный чек-лист — в [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
@@ -217,5 +217,9 @@ npm run dist
 
 - Telegram: [t.me/+JmL1YToRr2o3NDUy](https://t.me/+JmL1YToRr2o3NDUy)
 - GitHub: [github.com/p2476141-lang/3DprintAI](https://github.com/p2476141-lang/3DprintAI)
+- [Как участвовать в разработке](CONTRIBUTING.md)
+- [Кодекс поведения](CODE_OF_CONDUCT.md)
+- [Политика безопасности](SECURITY.md)
+- [Доступность](ACCESSIBILITY.md)
 
 Если проект оказался полезен — поставьте звезду на GitHub. Это лучшая поддержка для домашнего открытого проекта.
