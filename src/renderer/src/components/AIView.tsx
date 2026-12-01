@@ -588,7 +588,7 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
       <div className="rail-card rail-settings">
         <div className="rail-card-head"><span>Настройки печати</span><button onClick={onOpenSettings}>Изменить</button></div>
         <RailSetting label="Поддержки" value={activeSettings.supports === 'tree' ? 'tree' : activeSettings.supports === 'normal' ? 'обычные' : 'выкл.'} />
-        <RailSetting label="Скорость" value={`${activeSettings.speedMmS} мм/с`} />
+        <RailSetting label="Скорость" value={(activeSettings.speedMode ?? 'auto') === 'auto' ? (slice?.settings.outerWallSpeed ? `авто · ${slice.settings.outerWallSpeed} мм/с` : 'авто под задачу') : `${activeSettings.speedMmS} мм/с`} />
         <RailSetting label="Слой" value={`${activeSettings.layerHeight.toFixed(2)} мм`} />
         <RailSetting label="Сопло" value={`${activeSettings.nozzleDiameter ?? device?.nozzleDiameter ?? 0.4} мм`} />
       </div>
