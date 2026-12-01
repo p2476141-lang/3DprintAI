@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  AlertCircle, Bot, CheckCircle2, ChevronRight, Cpu, ExternalLink, KeyRound, LoaderCircle, RefreshCw,
+  AlertCircle, Archive, Bot, CheckCircle2, ChevronRight, Cpu, ExternalLink, KeyRound, LoaderCircle, RefreshCw,
   Save, Server, Settings2, SlidersHorizontal, Sparkles, TerminalSquare, Wrench
 } from 'lucide-react'
 import type { AiStatus, BootstrapData, OrcaStatus, PrintSettings, ProjectState } from '../../../shared/types'
@@ -114,6 +114,22 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify, on
     else notify('error', result.error ?? 'OrcaSlicer не найден.')
   }
 
+  async function saveDiagnostics(): Promise<void> {
+    setBusy('diagnostics')
+    try {
+      const result = await window.api.saveDiagnostics()
+      if (!result.ok) {
+        notify('error', result.error ?? 'Не удалось собрать диагностику.')
+        return
+      }
+      if (result.data) notify('success', `Диагностика сохранена: ${result.data.path}`)
+    } catch (error) {
+      notify('error', error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   async function savePrintSettings(): Promise<void> {
     setBusy('print')
     if (activeDevice) {
@@ -209,6 +225,19 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify, on
             <div className="settings-actions">
               <button className="secondary-button" onClick={detectOrca} disabled={busy !== null}>{busy === 'orca-detect' ? <LoaderCircle size={16} className="spin" /> : <Server size={16} />} Найти автоматически</button>
               <button className="primary-button" onClick={saveOrca} disabled={busy !== null}>{busy === 'orca' ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />} Сохранить</button>
+            </div>
+          </article>
+
+          <article className="settings-card">
+            <div className="settings-card-head">
+              <span className="settings-card-icon amber"><Archive size={21} /></span>
+              <div><h2>Логи приложения</h2><p>Журнал для разбора проблем с принтерами и подключением</p></div>
+            </div>
+            <div className="settings-note"><InfoIcon /><span>В архив не попадают коды доступа, API-ключи, имена принтеров, IP-адреса, серийные номера, модели, фотографии и G-code. Пользователь сам решает, куда отправить файл.</span></div>
+            <div className="settings-actions">
+              <button className="primary-button" onClick={() => void saveDiagnostics()} disabled={busy !== null}>
+                {busy === 'diagnostics' ? <LoaderCircle size={16} className="spin" /> : <Archive size={16} />} Собрать логи и сохранить
+              </button>
             </div>
           </article>
         </section>

@@ -18,6 +18,7 @@ const api: RendererApi = {
   getAttachmentPreview: (attachmentId) => ipcRenderer.invoke('photos:preview', attachmentId),
   removeAttachment: (attachmentId) => ipcRenderer.invoke('photos:remove', attachmentId),
   clearChat: () => ipcRenderer.invoke('chat:clear'),
+  saveDiagnostics: () => ipcRenderer.invoke('diagnostics:save'),
   pickAndImportModels: () => ipcRenderer.invoke('models:pick-and-import'),
   importModelPaths: (paths) => ipcRenderer.invoke('models:import-paths', paths),
   selectPrinter: (printerId) => ipcRenderer.invoke('project:select-printer', printerId),

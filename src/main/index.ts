@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises'
+import { arch as osArch, platform as osPlatform, release as osRelease } from 'node:os'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import type { AppSettings, BootstrapData, GeometryPayload, PrintSettings, ProjectState, SliceRequest } from '../shared/types'
 import { resourcesRoot, userDataRoot } from './paths'
@@ -23,6 +24,8 @@ import { CalibrationService } from './services/calibration'
 import { CutService } from './services/cut'
 import { activeVersion } from './services/projects'
 import { UpdaterService } from './updater'
+import { buildDiagnosticsZip } from './services/diagnostics'
+import { initLogger, logError, logInfo, readLog } from './services/logger'
 
 let mainWindow: BrowserWindow | null = null
 let settingsService: SettingsService
@@ -616,6 +619,39 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('diagnostics:save', async () => {
+    try {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+      const options = {
+        title: 'Сохранить диагностику 3dprintAI',
+        defaultPath: join(app.getPath('downloads'), `3dprintAI-diagnostics-${stamp}.zip`),
+        filters: [{ name: 'ZIP-архив', extensions: ['zip'] }]
+      }
+      const picked = mainWindow && !mainWindow.isDestroyed()
+        ? await dialog.showSaveDialog(mainWindow, options)
+        : await dialog.showSaveDialog(options)
+      if (picked.canceled || !picked.filePath) return { ok: true, data: null }
+      const [aiStatus, orcaStatus] = await Promise.all([ai.status(), orca.status()])
+      const archive = buildDiagnosticsZip({
+        appVersion: app.getVersion(),
+        platform: osPlatform(),
+        arch: osArch(),
+        osRelease: osRelease(),
+        setupCompleted: settingsService.get().setupCompleted,
+        aiStatus,
+        orcaStatus,
+        devices: devices.list(),
+        log: readLog()
+      })
+      await writeFile(picked.filePath, archive)
+      logInfo('diagnostics.saved', { bytes: archive.length })
+      return { ok: true, data: { path: picked.filePath } }
+    } catch (error) {
+      logError('diagnostics.save.failed', { error: error instanceof Error ? error.message : String(error) })
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+
   ipcMain.handle('settings:update', async (_event, patch: { ai?: Partial<AppSettings['ai']>; orcaPath?: string }) => {
     try {
       if (patch.ai?.endpoint !== undefined && !/^https?:\/\//i.test(patch.ai.endpoint)) throw new Error('Адрес AI должен начинаться с http:// или https://')
@@ -658,24 +694,49 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('devices:discover', async (_event, timeoutMs = 5000) => {
-    try { return { ok: true, data: await devices.discover(Math.min(10_000, Math.max(1000, Number(timeoutMs) || 5000))) } }
-    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+    logInfo('devices.discover.start')
+    try {
+      const result = await devices.discover(Math.min(10_000, Math.max(1000, Number(timeoutMs) || 5000)))
+      logInfo('devices.discover.done', { devices: result.devices.length, status: result.status })
+      return { ok: true, data: result }
+    } catch (error) {
+      logError('devices.discover.failed', { error: error instanceof Error ? error.message : String(error) })
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
   })
   ipcMain.handle('devices:add-discovered', async (_event, input: any) => {
-    try { return { ok: true, data: await devices.addDiscovered(input) } }
-    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+    try {
+      const device = await devices.addDiscovered(input)
+      logInfo('devices.add.discovered', { profile: device.profileId ?? 'none' })
+      return { ok: true, data: device }
+    } catch (error) {
+      logError('devices.add.discovered.failed', { error: error instanceof Error ? error.message : String(error) })
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
   })
   ipcMain.handle('devices:add-manual', async (_event, input: any) => {
-    try { return { ok: true, data: await devices.addManual(input) } }
-    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+    try {
+      const device = await devices.addManual(input)
+      logInfo('devices.add.manual', { profile: device.profileId ?? 'none', manufacturer: device.manufacturer })
+      return { ok: true, data: device }
+    } catch (error) {
+      logError('devices.add.manual.failed', { profile: input?.profileId ?? 'none', error: error instanceof Error ? error.message : String(error) })
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
   })
   ipcMain.handle('devices:remove', async (_event, deviceId: string) => {
-    try { await devices.remove(deviceId); return { ok: true } }
-    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+    try { await devices.remove(deviceId); logInfo('devices.removed'); return { ok: true } }
+    catch (error) { logError('devices.remove.failed', { error: error instanceof Error ? error.message : String(error) }); return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
   ipcMain.handle('devices:connect', async (_event, deviceId: string) => {
-    try { return { ok: true, data: await devices.connect(deviceId) } }
-    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+    try {
+      const device = await devices.connect(deviceId)
+      logInfo('devices.connect.done', { profile: device.profileId ?? 'none', connection: device.connection })
+      return { ok: true, data: device }
+    } catch (error) {
+      logError('devices.connect.failed', { error: error instanceof Error ? error.message : String(error) })
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
   })
   ipcMain.handle('devices:disconnect', async (_event, deviceId: string) => {
     try { return { ok: true, data: await devices.disconnect(deviceId) } }
@@ -970,6 +1031,8 @@ function registerIpc(): void {
 }
 
 async function bootstrapServices(): Promise<void> {
+  initLogger(userDataRoot())
+  logInfo('app.bootstrap.start', { version: app.getVersion(), packaged: app.isPackaged })
   settingsService = new SettingsService(userDataRoot())
   await settingsService.load()
   profileRepo = new ProfileRepository(resourcesRoot())
