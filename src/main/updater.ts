@@ -57,6 +57,10 @@ export class UpdaterService {
   }
 
   start(): void {
+    if (!app.isPackaged && process.env.DSH_3DPRINT_TEST_FAKE_UPDATE) {
+      this.set({ state: 'available', version: process.env.DSH_3DPRINT_TEST_FAKE_UPDATE })
+      return
+    }
     if (!app.isPackaged) {
       this.set({ state: 'disabled', message: 'Проверка обновлений доступна в установленной версии.' })
       return

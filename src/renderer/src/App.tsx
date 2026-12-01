@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, CheckCircle2, Info, LoaderCircle, X } from 'lucide-react'
-import type { AiEvent, BootstrapData, ChatAttachment, PrinterDevice, ProjectState, SliceRecord } from '../../shared/types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AlertCircle, CheckCircle2, Download, Info, LoaderCircle, RotateCcw, X } from 'lucide-react'
+import type { AiEvent, BootstrapData, ChatAttachment, PrinterDevice, ProjectState, SliceRecord, UpdateStatus } from '../../shared/types'
 import { TitleBar } from './components/TitleBar'
 import { Sidebar, type AppView } from './components/Sidebar'
 import { AIView, type LiveRun } from './components/AIView'
@@ -26,6 +26,8 @@ interface FullscreenViewer {
   versionId?: string
 }
 
+type UpdatePrompt = Extract<UpdateStatus, { state: 'available' | 'downloading' | 'downloaded' }>
+
 export default function App() {
   const [data, setData] = useState<BootstrapData | null>(null)
   const [view, setView] = useState<AppView>('ai')
@@ -41,6 +43,9 @@ export default function App() {
   const [maintenanceDialog, setMaintenanceDialog] = useState<{ initial: { deviceId: string; procedureId: string; title: string; sourceUrl: string } | null; deviceId?: string } | null>(null)
   const [printerSettingsDeviceId, setPrinterSettingsDeviceId] = useState<string | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
+  const [updatePrompt, setUpdatePrompt] = useState<UpdatePrompt | null>(null)
+  const dismissedUpdateRef = useRef('')
+  const installAfterDownloadRef = useRef(false)
 
   const project = data?.project ?? null
   const model = project ? activeModel(project) : null
@@ -82,21 +87,29 @@ export default function App() {
   }, [data?.showSetup])
 
   useEffect(() => {
-    let lastNotified = ''
-    const announce = (status: { state: string; version?: string; message?: string }) => {
-      if (status.state !== 'available' && status.state !== 'downloaded') return
-      if (!status.version || status.version === lastNotified) return
-      lastNotified = status.version
-      setToast({
-        tone: 'info',
-        text: status.state === 'downloaded'
-          ? `Новая версия ${status.version} скачана. Откройте «О программе», чтобы установить.`
-          : `Доступна новая версия ${status.version}. Скачиваем обновление…`
-      })
+    const handleStatus = (status: UpdateStatus): void => {
+      if (status.state === 'available' || status.state === 'downloading' || status.state === 'downloaded') {
+        if (!status.version || status.version === dismissedUpdateRef.current) return
+        setUpdatePrompt(status)
+        if (status.state === 'downloaded' && installAfterDownloadRef.current) {
+          installAfterDownloadRef.current = false
+          void installUpdateFromPrompt()
+        }
+        return
+      }
+      if (status.state === 'error') {
+        installAfterDownloadRef.current = false
+        setUpdatePrompt(null)
+        setToast({ tone: 'error', text: status.message ?? 'Не удалось проверить обновления.' })
+        return
+      }
+      if (status.state === 'not-available' || status.state === 'disabled' || status.state === 'portable') {
+        setUpdatePrompt(null)
+      }
     }
-    const remove = window.api.onUpdateStatus((status) => announce(status))
+    const remove = window.api.onUpdateStatus((status) => handleStatus(status))
     void window.api.getUpdateStatus().then((result) => {
-      if (result.ok && result.data) announce(result.data)
+      if (result.ok && result.data) handleStatus(result.data)
     })
     return remove
   }, [])
@@ -303,6 +316,31 @@ export default function App() {
   async function stopRun(): Promise<void> {
     if (!liveRun) return
     await window.api.cancelAiRun(liveRun.runId)
+  }
+
+  async function installUpdateFromPrompt(): Promise<void> {
+    const result = await window.api.installUpdate()
+    if (!result.ok) {
+      installAfterDownloadRef.current = false
+      setToast({ tone: 'error', text: result.error ?? 'Не удалось установить обновление.' })
+    }
+  }
+
+  function dismissUpdate(): void {
+    if (updatePrompt?.version) dismissedUpdateRef.current = updatePrompt.version
+    installAfterDownloadRef.current = false
+    setUpdatePrompt(null)
+  }
+
+  async function updateNow(): Promise<void> {
+    if (!updatePrompt) return
+    if (updatePrompt.state === 'downloaded') {
+      await installUpdateFromPrompt()
+      return
+    }
+    // autoDownload already starts on update-available; just remember that
+    // installation should happen as soon as the archive is ready.
+    installAfterDownloadRef.current = true
   }
 
   async function importFiles(paths?: string[]): Promise<void> {
@@ -512,6 +550,41 @@ export default function App() {
           onOpenSettings={() => { setSetupOpen(false); setView('settings') }}
           notify={notify}
         />
+      )}
+
+      {updatePrompt && (
+        <div className="update-modal-backdrop" role="dialog" aria-modal="true" aria-label="Доступно обновление 3dprintAI">
+          <div className="update-modal">
+            <div className="update-modal-head">
+              <span className="update-modal-icon"><Download size={21} /></span>
+              <div>
+                <span className="eyebrow">Обновление 3dprintAI</span>
+                <h2>{updatePrompt.state === 'downloaded' ? `Версия ${updatePrompt.version} готова` : `Доступна версия ${updatePrompt.version ?? ''}`}</h2>
+              </div>
+              <button className="icon-button" onClick={dismissUpdate} title="Закрыть"><X size={16} /></button>
+            </div>
+            <p className="update-modal-text">
+              {updatePrompt.state === 'downloaded'
+                ? 'Обновление скачано. Перезапустить приложение и установить сейчас?'
+                : updatePrompt.state === 'downloading'
+                  ? 'Скачиваем обновление в фоне. Можно подождать или отложить установку.'
+                  : 'Скачаем обновление в фоне. После загрузки приложение предложит перезапуск.'}
+            </p>
+            {updatePrompt.state === 'downloading' && (
+              <div className="update-modal-progress">
+                <div className="update-progress"><span style={{ width: `${updatePrompt.percent ?? 0}%` }} /></div>
+                <span>{updatePrompt.percent ?? 0}%</span>
+              </div>
+            )}
+            <div className="update-modal-actions">
+              <button className="secondary-button" onClick={dismissUpdate}>Позже</button>
+              <button className="primary-button" onClick={() => void updateNow()} disabled={updatePrompt.state === 'downloading'}>
+                {updatePrompt.state === 'downloading' ? <LoaderCircle size={15} className="spin" /> : updatePrompt.state === 'downloaded' ? <RotateCcw size={15} /> : <Download size={15} />}
+                {updatePrompt.state === 'downloading' ? 'Скачивается…' : updatePrompt.state === 'downloaded' ? 'Обновить и перезапустить' : 'Обновить'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {toast && (
