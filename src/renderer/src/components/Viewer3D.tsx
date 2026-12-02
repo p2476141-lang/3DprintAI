@@ -3,6 +3,14 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { Box, Cuboid, Focus, LoaderCircle, Maximize2 } from 'lucide-react'
 
+export interface PlatePreviewModel {
+  modelId: string
+  versionId?: string
+  x: number
+  y: number
+  rotation: 0 | 90
+}
+
 interface Viewer3DProps {
   modelId?: string
   versionId?: string
@@ -11,15 +19,21 @@ interface Viewer3DProps {
   className?: string
   onExpand?: () => void
   emptyLabel?: string
+  /** When set, the viewer renders a whole plate instead of one model. */
+  plateModels?: PlatePreviewModel[]
+  bedWidth?: number
+  bedDepth?: number
 }
 
-export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = false, className = '', onExpand, emptyLabel = 'Модель ещё не загружена' }: Viewer3DProps) {
+export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = false, className = '', onExpand, emptyLabel = 'Модель ещё не загружена', plateModels, bedWidth = 256, bedDepth = 256 }: Viewer3DProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
   const modelRef = useRef<THREE.Mesh | null>(null)
+  const plateGroupRef = useRef<THREE.Group | null>(null)
+  const plateBedRef = useRef<{ plate: THREE.Mesh; grid: THREE.GridHelper; border: THREE.Line } | null>(null)
   const fitRef = useRef<() => void>(() => {})
   const renderRef = useRef<() => void>(() => {})
   const [loading, setLoading] = useState(Boolean(modelId))
@@ -63,7 +77,7 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
     fill.position.set(-200, 120, 80)
     scene.add(fill)
 
-    const plateGeometry = new THREE.PlaneGeometry(256, 256)
+    const plateGeometry = new THREE.PlaneGeometry(bedWidth, bedDepth)
     const plateMaterial = new THREE.MeshStandardMaterial({
       map: makePlateTexture(),
       color: 0xffffff,
@@ -71,28 +85,30 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
       metalness: 0
     })
     const plate = new THREE.Mesh(plateGeometry, plateMaterial)
-    plate.position.set(128, 128, -0.12)
+    plate.position.set(bedWidth / 2, bedDepth / 2, -0.12)
     plate.receiveShadow = true
     scene.add(plate)
 
-    const grid = new THREE.GridHelper(256, 32, 0xb6c9e4, 0xdbe6f4)
+    const grid = new THREE.GridHelper(Math.max(bedWidth, bedDepth), 32, 0xb6c9e4, 0xdbe6f4)
     grid.rotation.x = Math.PI / 2
-    grid.position.set(128, 128, 0.01)
+    grid.position.set(bedWidth / 2, bedDepth / 2, 0.01)
+    grid.scale.set(bedWidth / Math.max(bedWidth, bedDepth), bedDepth / Math.max(bedWidth, bedDepth), 1)
     ;(grid.material as THREE.Material).transparent = true
     ;(grid.material as THREE.Material).opacity = 0.55
     scene.add(grid)
 
     const borderPoints = [
-      new THREE.Vector3(0, 0, 0.03), new THREE.Vector3(256, 0, 0.03),
-      new THREE.Vector3(256, 256, 0.03), new THREE.Vector3(0, 256, 0.03),
+      new THREE.Vector3(0, 0, 0.03), new THREE.Vector3(bedWidth, 0, 0.03),
+      new THREE.Vector3(bedWidth, bedDepth, 0.03), new THREE.Vector3(0, bedDepth, 0.03),
       new THREE.Vector3(0, 0, 0.03)
     ]
     const border = new THREE.Line(new THREE.BufferGeometry().setFromPoints(borderPoints), new THREE.LineBasicMaterial({ color: 0x9fb8d8, transparent: true, opacity: 0.65 }))
     scene.add(border)
+    plateBedRef.current = { plate, grid, border }
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = false
-    controls.target.set(128, 128, 40)
+    controls.target.set(bedWidth / 2, bedDepth / 2, 40)
     controls.minDistance = 15
     controls.maxDistance = 1600
     controls.zoomSpeed = 0.75
@@ -118,16 +134,17 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
     resize()
 
     fitRef.current = () => {
+      const group = plateGroupRef.current
       const mesh = modelRef.current
-      if (!mesh) {
-        camera.position.set(180, -190, 170)
-        controls.target.set(128, 128, 40)
+      const target = group ?? mesh
+      if (!target) {
+        camera.position.set(bedWidth * 0.7, -bedDepth * 0.75, Math.max(bedWidth, bedDepth) * 0.66)
+        controls.target.set(bedWidth / 2, bedDepth / 2, 40)
         controls.update()
         return
       }
-      mesh.geometry.computeBoundingBox()
-      const box = mesh.geometry.boundingBox
-      if (!box) return
+      const box = new THREE.Box3().setFromObject(target)
+      if (box.isEmpty()) return
       const center = box.getCenter(new THREE.Vector3())
       const size = box.getSize(new THREE.Vector3())
       const maxSize = Math.max(size.x, size.y, size.z, 8)
@@ -159,6 +176,16 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
         modelRef.current.geometry.dispose()
         ;(modelRef.current.material as THREE.Material).dispose()
       }
+      if (plateGroupRef.current) {
+        for (const child of plateGroupRef.current.children) {
+          if (child instanceof THREE.Mesh) {
+            child.geometry.dispose()
+            ;(child.material as THREE.Material).dispose()
+          }
+        }
+        scene.remove(plateGroupRef.current)
+        plateGroupRef.current = null
+      }
       if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement)
       sceneRef.current = null
       rendererRef.current = null
@@ -172,18 +199,96 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
     let canceled = false
     const scene = sceneRef.current
     if (!scene) return
-    if (!modelId) {
+    if (!modelId && !plateModels?.length) {
       if (modelRef.current) {
         scene.remove(modelRef.current)
         modelRef.current.geometry.dispose()
         modelRef.current = null
+      }
+      if (plateGroupRef.current) {
+        for (const child of plateGroupRef.current.children) {
+          if (child instanceof THREE.Mesh) {
+            child.geometry.dispose()
+            ;(child.material as THREE.Material).dispose()
+          }
+        }
+        scene.remove(plateGroupRef.current)
+        plateGroupRef.current = null
       }
       setLoading(false)
       return
     }
     setLoading(true)
     setError(null)
-    window.api.getGeometry(modelId, versionId).then((payload) => {
+    const clearPlate = (): void => {
+      const group = plateGroupRef.current
+      if (!group) return
+      for (const child of group.children) {
+        if (child instanceof THREE.Mesh) {
+          child.geometry.dispose()
+          ;(child.material as THREE.Material).dispose()
+        }
+      }
+      sceneRef.current?.remove(group)
+      plateGroupRef.current = null
+    }
+    if (plateModels?.length) {
+      if (modelRef.current) {
+        sceneRef.current?.remove(modelRef.current)
+        modelRef.current.geometry.dispose()
+        modelRef.current = null
+      }
+      void Promise.all(plateModels.map(async (item) => ({
+        item,
+        payload: await window.api.getGeometry(item.modelId, item.versionId)
+      }))).then((entries) => {
+        if (canceled || !sceneRef.current) return
+        clearPlate()
+        const group = new THREE.Group()
+        for (const { item, payload } of entries) {
+          const geometry = new THREE.BufferGeometry()
+          geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(payload.positions), 3))
+          geometry.computeVertexNormals()
+          const material = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(color),
+            roughness: 0.42,
+            metalness: 0.04,
+            clearcoat: 0.25,
+            clearcoatRoughness: 0.55,
+            side: THREE.DoubleSide
+          })
+          const mesh = new THREE.Mesh(geometry, material)
+          mesh.castShadow = !compact
+          mesh.frustumCulled = false
+          geometry.computeBoundingBox()
+          const bounds = geometry.boundingBox
+          if (bounds) {
+            const minX = bounds.min.x
+            const minY = bounds.min.y
+            const maxY = bounds.max.y
+            const minZ = bounds.min.z
+            if (item.rotation === 90) {
+              mesh.rotation.z = Math.PI / 2
+              mesh.position.set(item.x + (maxY - minY), item.y - minX, -minZ)
+            } else {
+              mesh.position.set(item.x - minX, item.y - minY, -minZ)
+            }
+          }
+          group.add(mesh)
+        }
+        sceneRef.current.add(group)
+        plateGroupRef.current = group
+        fitRef.current()
+        setLoading(false)
+      }).catch((reason) => {
+        if (!canceled) {
+          setError(reason instanceof Error ? reason.message : String(reason))
+          setLoading(false)
+        }
+      })
+      return () => { canceled = true }
+    }
+    window.api.getGeometry(modelId!, versionId).then((payload) => {
       if (canceled || !sceneRef.current) return
       if (modelRef.current) {
         sceneRef.current.remove(modelRef.current)
@@ -216,9 +321,21 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
       }
     })
     return () => { canceled = true }
-  }, [modelId, versionId, compact])
+  }, [modelId, versionId, compact, JSON.stringify(plateModels ?? []), color])
 
   useEffect(() => {
+    const group = plateGroupRef.current
+    if (group) {
+      for (const child of group.children) {
+        const material = child instanceof THREE.Mesh ? child.material as THREE.MeshPhysicalMaterial : null
+        if (material) {
+          material.color = new THREE.Color(color)
+          material.needsUpdate = true
+        }
+      }
+      renderRef.current()
+      return
+    }
     const mesh = modelRef.current
     if (!mesh) return
     const material = mesh.material as THREE.MeshPhysicalMaterial
@@ -231,7 +348,7 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
   return (
     <div className={`viewer3d ${compact ? 'compact' : ''} ${className}`}>
       <div className="viewer-canvas-wrap" ref={containerRef}>
-        {!modelId && (
+        {!modelId && !plateModels?.length && (
           <div className="viewer-empty">
             <span className="viewer-empty-icon"><Box size={28} /></span>
             <span>{emptyLabel}</span>

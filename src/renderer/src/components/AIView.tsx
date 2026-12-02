@@ -570,6 +570,7 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
     : null
   const model = activeModel(project)
   const version = activeVersion(project)
+  const activePlate = project.plates?.find((plate) => plate.id === project.activePlateId) ?? project.plates?.[0] ?? null
   const activeSettings = device ? { ...device.settings, nozzleDiameter: device.nozzleDiameter } : project.settings
   const validation = slice?.validation
   const label = !slice ? 'Ожидает подготовки' : validation?.status === 'valid' ? 'Ошибок не найдено' : validation?.status === 'warning' ? 'Есть предупреждения' : validation?.status === 'invalid' ? 'Есть ошибки' : 'Слайсинг выполнен'
@@ -595,9 +596,31 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
           })}
         </div>
       )}
-      {model && version ? (
+      {activePlate ? (
+        <div className="rail-model-card rail-plate-card">
+          <Viewer3D
+            compact
+            plateModels={activePlate.placements.map((placement) => ({
+              modelId: placement.modelId,
+              versionId: project.models.find((item) => item.id === placement.modelId)?.activeVersionId,
+              x: placement.x,
+              y: placement.y,
+              rotation: placement.rotation
+            }))}
+            bedWidth={printer?.buildVolume.x ?? 256}
+            bedDepth={printer?.buildVolume.y ?? 256}
+            color={materialColor}
+            emptyLabel="Пластина пуста"
+          />
+          <div className="rail-model-info">
+            <span className="file-badge"><FileCode2 size={13} /></span>
+            <span title={`Пластина ${activePlate.index}`}>Пластина {activePlate.index} · {activePlate.placements.length} дет.</span>
+          </div>
+          <div className="rail-model-meta">Стол {printer?.buildVolume.x ?? 256}×{printer?.buildVolume.y ?? 256} мм · раскладка с поворотом</div>
+        </div>
+      ) : model && version ? (
         <button className="rail-model-card" onClick={onOpenViewer}>
-          <Viewer3D compact modelId={model.id} versionId={version.id} color={materialColor} />
+          <Viewer3D compact modelId={model.id} versionId={version.id} color={materialColor} bedWidth={printer?.buildVolume.x ?? 256} bedDepth={printer?.buildVolume.y ?? 256} />
           <div className="rail-model-info">
             <span className="file-badge"><FileCode2 size={13} /></span>
             <span title={model.name}>{model.name}</span>
