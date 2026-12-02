@@ -419,12 +419,13 @@ export default function App() {
     if (operation) return
     setOperation({ stage: 'preparing', message: 'Раскладываю детали по пластинам…', percent: 4 })
     try {
-      const result = await window.api.slicePlates({})
+      const result = await window.api.planPlates({})
       setOperation(null)
       if (result.ok && result.data) {
         updateProject(result.data.project)
         const skipped = result.data.skipped.length
-        notify('success', `Готово пластин: ${result.data.plates.length}.${skipped ? ` Не поместилось: ${skipped}.` : ''}`)
+        const count = result.data.project.plates?.length ?? 0
+        notify('success', `Разложено пластин: ${count}.${skipped ? ` Не поместилось: ${skipped}.` : ''}`)
       } else {
         notify('error', result.error ?? 'Не удалось разложить детали по пластинам.')
       }

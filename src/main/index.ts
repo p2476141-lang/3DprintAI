@@ -570,6 +570,22 @@ function registerIpc(): void {
     }
   })
 
+  ipcMain.handle('plates:plan', async (_event, request: SliceRequest = {}) => {
+    try {
+      let project = projectService.getActive()
+      if (request.printerId) project = await projectService.setPrinter(project.id, request.printerId)
+      if (request.materialId) project = await projectService.setMaterial(project.id, request.materialId)
+      if (request.settings) project = await updateActivePrinterSettings(request.settings)
+      const outcome = await slices.planPlates(project.id, request, (progress) => send('operation:progress', { ...progress, operation: 'slice' }))
+      broadcastProject()
+      void broadcastBootstrap()
+      return { ok: true, data: outcome }
+    } catch (error) {
+      broadcastProject()
+      return { ok: false, error: slices.summarizeFailure(error) }
+    }
+  })
+
   ipcMain.handle('slice:plate', async (_event, plateId: string) => {
     try {
       const project = projectService.getActive()

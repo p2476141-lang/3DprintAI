@@ -587,6 +587,60 @@ export class SliceService {
     return { project: updatedProject, plates, skipped }
   }
 
+  /** Computes the packing only and stores the plates without slicing. */
+  async planPlates(projectId: string, request: SliceRequest = {}, onProgress?: (progress: SliceProgress) => void): Promise<{ project: SlicePlatesOutcome['project']; skipped: SlicePlatesOutcome['skipped'] }> {
+    const project = await this.projects.openProject(projectId)
+    const printer = getPrinter(request.printerId ?? project.printerId)
+    const material = getMaterial(request.materialId ?? project.materialId)
+    const activeDevice = project.deviceId ? this.devices?.get(project.deviceId) : undefined
+    const baseSettings = activeDevice
+      ? { ...activeDevice.settings, nozzleDiameter: activeDevice.nozzleDiameter }
+      : project.settings
+    const settings = { ...baseSettings, nozzleDiameter: baseSettings.nozzleDiameter ?? printer.nozzleDiameter, ...(request.settings ?? {}) }
+    const materialAvailability = this.profiles.materialAvailability(material.id, printer.id)
+    if (!materialAvailability.ready) {
+      throw new Error(`Материал ${material.name} не имеет проверенного профиля для ${printer.name}. ${materialAvailability.note ?? ''} Слайсинг остановлен.`)
+    }
+    const skipped: SlicePlatesOutcome['skipped'] = []
+    const items: PlateItem[] = []
+    for (const model of project.models) {
+      const version = activeVersion(project, model.id)
+      if (!version) {
+        skipped.push({ id: model.id, name: model.name, reason: 'У модели нет готовой версии.' })
+        continue
+      }
+      if ((version.materials?.maxExtruder ?? 1) > 1) {
+        skipped.push({ id: model.id, name: model.name, reason: 'Многокрасочная модель: упаковка пластин пока поддерживает только один материал.' })
+        continue
+      }
+      const dims = version.analysis.dimensions
+      if (dims.z > printer.buildVolume.z + 0.01) {
+        skipped.push({ id: model.id, name: model.name, reason: `Высота ${dims.z.toFixed(1)} мм больше рабочей области ${printer.buildVolume.z} мм.` })
+        continue
+      }
+      items.push({ id: model.id, name: model.name, width: dims.x, depth: dims.y, height: dims.z })
+    }
+    onProgress?.({ stage: 'layout', percent: 8, message: `Раскладываю ${items.length} деталей по пластинам…` })
+    const plan = packPlates(items, { bedWidth: printer.buildVolume.x, bedDepth: printer.buildVolume.y })
+    skipped.push(...plan.skipped)
+    if (plan.plates.length === 0) throw new Error('Ни одна деталь не помещается на стол принтера.')
+    const storedPlates = plan.plates.map((plate) => ({
+      id: crypto.randomUUID(),
+      index: plate.index,
+      modelIds: plate.placements.map((placement) => placement.id),
+      placements: plate.placements.map((placement) => ({
+        modelId: placement.id,
+        x: placement.x,
+        y: placement.y,
+        width: placement.width,
+        depth: placement.depth,
+        rotation: placement.rotation
+      }))
+    }))
+    const updatedProject = await this.projects.setPlates(project.id, storedPlates, storedPlates[0]?.id)
+    return { project: updatedProject, skipped }
+  }
+
   /** Slices one stored plate again (after switching plates in the UI). */
   async slicePlate(projectId: string, plateId: string, onProgress?: (progress: SliceProgress) => void): Promise<SliceOutcome> {
     const project = await this.projects.openProject(projectId)

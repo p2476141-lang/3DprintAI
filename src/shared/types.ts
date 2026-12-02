@@ -1116,6 +1116,7 @@ export type RendererApi = {
   updatePrintSettings: (patch: Partial<PrintSettings>) => Promise<IpcResult<ProjectState>>
   sliceCurrent: (request?: SliceRequest) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   slicePlates: (request?: SliceRequest) => Promise<IpcResult<SlicePlatesOutcome>>
+  planPlates: (request?: SliceRequest) => Promise<IpcResult<{ project: ProjectState; skipped: Array<{ id: string; name: string; reason: string }> }>>
   slicePlate: (plateId: string) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   selectPlate: (plateId: string) => Promise<IpcResult<ProjectState>>
   sliceEmbedded: () => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>

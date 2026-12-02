@@ -52,9 +52,14 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const model = activeModel(project)
   const version = activeVersion(project)
-  const slice = latestSlice(project, model?.id)
+  const activePlate = project.plates?.find((plate) => plate.id === project.activePlateId) ?? project.plates?.[0] ?? null
+  // When the project is split into plates, the rail must show the slice and job
+  // of the selected plate, not the newest slice of the active model.
+  const plateSlice = activePlate?.sliceId ? project.slices.find((item) => item.id === activePlate.sliceId) ?? null : null
+  const slice = plateSlice ?? latestSlice(project, model?.id)
   const printJob: PrintJob | null = slice
-    ? project.jobs.find((job) => job.sliceId === slice.id) ?? project.jobs.filter((job) => job.modelId === slice.modelId).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0] ?? null
+    ? project.jobs.find((job) => job.sliceId === slice.id)
+      ?? (plateSlice ? null : project.jobs.filter((job) => job.modelId === slice.modelId).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0] ?? null)
     : null
   const printDevice = printJob ? data.devices.find((device) => device.id === printJob.deviceId) : undefined
   const ready = data.aiStatus.available
@@ -631,6 +636,13 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
         <button className="rail-empty-model" onClick={onImport}><Paperclip size={18} /><span>Прикрепить модель</span></button>
       )}
 
+      {slice?.status === 'completed' && (
+        <>
+          <PrintStatusBar device={printDevice} job={printJob} />
+          <PrintJobControl job={printJob} device={printDevice} slice={slice} onBootstrap={onBootstrap} notify={notify} />
+        </>
+      )}
+
       <div className="rail-card rail-settings">
         <div className="rail-card-head"><span>Настройки печати</span><button onClick={onOpenSettings}>Изменить</button></div>
         <RailSetting label="Поддержки" value={activeSettings.supports === 'tree' ? 'tree' : activeSettings.supports === 'normal' ? 'обычные' : 'выкл.'} />
@@ -665,15 +677,10 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
         )}
       </div>
 
-      {slice?.status === 'completed' ? (
+      {slice?.status !== 'completed' ? (
         <>
-          <PrintStatusBar device={printDevice} job={printJob} />
-          <PrintJobControl job={printJob} device={printDevice} slice={slice} onBootstrap={onBootstrap} notify={notify} />
-        </>
-      ) : (
-        <>
-          <button className="rail-primary" onClick={onPrepare} disabled={aiBusy || !model}><Sparkles size={16} /> {aiBusy ? 'Подготовка…' : 'Подготовить G-code'}</button>
-          {project.models.length > 1 && (
+          <button className="rail-primary" onClick={onPrepare} disabled={aiBusy || !model}><Sparkles size={16} /> {aiBusy ? 'Подготовка…' : activePlate ? `Подготовить пластину ${activePlate.index}` : 'Подготовить G-code'}</button>
+          {project.models.length > 1 && !project.plates?.length && (
             <button className="rail-primary" onClick={onPreparePlates} disabled={aiBusy || !model} title="Разложить все объекты по пластинам с поворотом и напечатать по очереди">
               <FileCode2 size={16} /> Разложить по пластинам ({project.models.length})
             </button>
@@ -684,7 +691,11 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
             </button>
           )}
         </>
-      )}
+      ) : project.plates && project.plates.length > 1 ? (
+        <button className="rail-primary" onClick={onPreparePlates} disabled={aiBusy || !model} title="Пересчитать раскладку и заново подготовить все пластины">
+          <FileCode2 size={16} /> Пересчитать пластины
+        </button>
+      ) : null}
     </>
   )
 }

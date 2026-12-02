@@ -224,6 +224,9 @@ export class ProjectService {
     }
     project.models.push(model)
     project.activeModelId = model.id
+    // A new model invalidates the old plate layout: the user must re-pack.
+    project.plates = undefined
+    project.activePlateId = null
     project.updatedAt = now()
     await this.writeProject(project)
     if (this.activeId === project.id) this.active = structuredClone(project)
@@ -238,6 +241,9 @@ export class ProjectService {
     const version = await this.createVersionFiles(project, modelId, nextVersion, positions, label, 'stl')
     model.versions.push(version)
     model.activeVersionId = version.id
+    // Geometry changed, so the previous plate layout is stale.
+    project.plates = undefined
+    project.activePlateId = null
     project.updatedAt = now()
     await this.writeProject(project)
     if (this.activeId === project.id) this.active = structuredClone(project)
@@ -338,6 +344,8 @@ export class ProjectService {
     const project = await this.loadProject(projectId)
     project.models = project.models.filter((m) => m.id !== modelId)
     if (project.activeModelId === modelId) project.activeModelId = project.models[0]?.id ?? null
+    project.plates = undefined
+    project.activePlateId = null
     project.updatedAt = now()
     await this.writeProject(project)
     if (this.activeId === projectId) this.active = structuredClone(project)
@@ -702,6 +710,22 @@ export class ProjectService {
     parsed.deviceId ??= null
     parsed.materialColor ??= getMaterial(parsed.materialId).color
     parsed.settings = { ...DEFAULT_PRINT_SETTINGS, ...(parsed.settings ?? {}) }
+    // Drop a stale plate layout: every plate must reference existing models and
+    // (when sliced) an existing slice. Otherwise the rail shows phantom plates.
+    if (parsed.plates?.length) {
+      const modelIds = new Set(parsed.models.map((model) => model.id))
+      const sliceIds = new Set(parsed.slices.map((slice) => slice.id))
+      const valid = parsed.plates.filter((plate) =>
+        plate.modelIds.length > 0
+        && plate.modelIds.every((id) => modelIds.has(id))
+        && (!plate.sliceId || sliceIds.has(plate.sliceId))
+      )
+      parsed.plates = valid.length > 1 ? valid : undefined
+      parsed.activePlateId = parsed.plates?.some((plate) => plate.id === parsed.activePlateId) ? parsed.activePlateId : parsed.plates?.[0]?.id ?? null
+    } else {
+      parsed.plates = undefined
+      parsed.activePlateId = null
+    }
     parsed.cutPlans = (parsed.cutPlans ?? []).map((plan) => ({
       ...plan,
       connectionReason: repairMojibake(plan.connectionReason),

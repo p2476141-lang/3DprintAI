@@ -268,8 +268,10 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
             const maxY = bounds.max.y
             const minZ = bounds.min.z
             if (item.rotation === 90) {
+              // Rotate +90° around Z: (x, y) -> (-y, x). Shift the rotated
+              // bounding box so its minimum lands exactly on the placement.
               mesh.rotation.z = Math.PI / 2
-              mesh.position.set(item.x + (maxY - minY), item.y - minX, -minZ)
+              mesh.position.set(item.x + maxY, item.y - minX, -minZ)
             } else {
               mesh.position.set(item.x - minX, item.y - minY, -minZ)
             }
