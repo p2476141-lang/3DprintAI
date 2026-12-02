@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import { createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import mqtt, { type MqttClient } from 'mqtt'
@@ -68,9 +68,14 @@ function stateFrom(value: string): AnycubicSnapshot['state'] {
   return 'unknown'
 }
 
+export interface AnycubicLanClientOptions {
+  mqttFactory?: (url: string, options: Record<string, unknown>) => MqttClient
+}
+
 /** Anycubic Kobra S1 LAN mode: /info handshake, encrypted MQTT credentials, MQTT control and HTTP upload. */
 export class AnycubicLanClient {
   readonly host: string
+  private readonly mqttFactory: (url: string, options: Record<string, unknown>) => MqttClient
   private info: AnycubicInfo | null = null
   private credentials: AnycubicCredentials | null = null
   private client: MqttClient | null = null
@@ -80,8 +85,9 @@ export class AnycubicLanClient {
   private currentFile: { name: string; size: number; md5: string } | null = null
   private snapshot: AnycubicSnapshot | null = null
 
-  constructor(host: string) {
+  constructor(host: string, options: AnycubicLanClientOptions = {}) {
     this.host = normalizeHost(host)
+    this.mqttFactory = options.mqttFactory ?? ((url, mqttOptions) => mqtt.connect(url, mqttOptions))
   }
 
   private async fetchJson(url: string, init: RequestInit = {}): Promise<any> {
@@ -145,7 +151,7 @@ export class AnycubicLanClient {
   async connect(): Promise<{ version: string; api: string; snapshot: AnycubicSnapshot }> {
     await this.handshake()
     const credentials = this.credentials!
-    const client = mqtt.connect(`mqtts://${this.host}:${MQTT_PORT}`, {
+    const client = this.mqttFactory(`mqtts://${this.host}:${MQTT_PORT}`, {
       username: credentials.username,
       password: credentials.password,
       clientId: `3dprintai_${randomBytes(4).toString('hex')}`,
