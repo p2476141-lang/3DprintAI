@@ -387,16 +387,6 @@ export default function App() {
     }
   }
 
-  async function selectModel(modelId: string): Promise<void> {
-    try {
-      const result = await window.api.selectModel(modelId)
-      if (result.ok && result.data) updateProject(result.data)
-      else if (!result.ok) notify('error', result.error ?? 'Не удалось выбрать модель.')
-    } catch (error) {
-      notify('error', error instanceof Error ? error.message : String(error))
-    }
-  }
-
   async function openGcode(sliceId?: string): Promise<void> {
     const result = await window.api.openGcode(sliceId)
     if (!result.ok) notify('error', result.error ?? 'Не удалось открыть G-code.')
@@ -463,7 +453,6 @@ export default function App() {
               onRemovePhoto={(photoId) => void removePhoto(photoId)}
               onClearChat={() => void clearChat()}
               onPrepare={() => void prepare()}
-              onSelectModel={(modelId) => void selectModel(modelId)}
               onOpenViewer={openViewer}
               onOpenSettings={() => setView('settings')}
               onOpenProcedure={(invite) => setMaintenanceDialog({ initial: invite, deviceId: invite.deviceId })}

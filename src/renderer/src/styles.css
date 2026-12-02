@@ -222,9 +222,6 @@ h1, h2, h3, p { margin: 0; }
 .rail-head { display: flex; align-items: center; justify-content: space-between; padding: 0 3px 2px; font-size: 15px; font-weight: 700; color: #21344e; }
 .rail-count { font-size: 10.5px; color: #91a0b5; font-weight: 500; }
 .rail-plates { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
-.rail-models { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; max-height: 92px; overflow-y: auto; }
-.rail-model-chip { max-width: 100%; padding: 3px 7px; border: 1px solid #e2ebf7; border-radius: 7px; background: #fff; color: #5b6b80; font-size: 10px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.rail-model-chip.active { border-color: #2d7eea; background: #f2f7ff; color: #1c5fc4; font-weight: 600; }
 .rail-plate-tab { flex: 1 1 auto; min-width: 84px; padding: 6px 9px; border: 1px solid #dfe9f6; border-radius: 9px; background: #fff; text-align: left; cursor: pointer; }
 .rail-plate-tab span { display: block; font-size: 11.5px; font-weight: 650; color: #33465e; }
 .rail-plate-tab small { display: block; margin-top: 1px; font-size: 9.5px; color: #93a1b4; }
