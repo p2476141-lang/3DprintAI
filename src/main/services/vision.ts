@@ -155,21 +155,24 @@ export class VisionService {
     }
   }
 
-  async analyze(attachments: ChatAttachment[], userQuestion: string, options: { mode?: 'part' | 'equipment'; procedureContext?: string } = {}): Promise<VisionAnalysis> {
+  async analyze(attachments: ChatAttachment[], userQuestion: string, options: { mode?: 'part' | 'equipment' | 'calibration'; procedureContext?: string } = {}): Promise<VisionAnalysis> {
     if (attachments.length === 0) throw new VisionError('no_photos', 'Не передано ни одной фотографии.')
     const project = this.projects.getActive()
     const config = this.visionConfig()
     const visionModel = await this.resolveModel()
     const images = await this.photos.visionImages(project, attachments.slice(0, MAX_PHOTOS))
     const equipment = options.mode === 'equipment'
+    const calibration = options.mode === 'calibration'
     // Only compare with the active project model when the user explicitly asks.
     // The photo may belong to another project that is currently printing.
-    const compareWithModel = !equipment && /(сравн|соответств|эталон|та же модель|это модель|сходится|похож)/i.test(userQuestion)
+    const compareWithModel = !equipment && !calibration && /(сравн|соответств|эталон|та же модель|это модель|сходится|похож)/i.test(userQuestion)
     const reference = compareWithModel ? await this.photos.referenceViews(project) : []
     const payloadImages: string[] = [...reference.map((view) => view.data.toString('base64')), ...images.map((image) => image.base64)]
-    const prompt = equipment
-      ? buildEquipmentPrompt(project, attachments, userQuestion, options.procedureContext)
-      : buildVisionPrompt(project, attachments, reference, userQuestion, compareWithModel)
+    const prompt = calibration
+      ? buildCalibrationPrompt(attachments, userQuestion)
+      : equipment
+        ? buildEquipmentPrompt(project, attachments, userQuestion, options.procedureContext)
+        : buildVisionPrompt(project, attachments, reference, userQuestion, compareWithModel)
     let rawText = ''
     let usedProvider = config.provider === 'ollama' ? 'Ollama' : 'OpenAI-совместимый API'
     if (config.provider === 'ollama') {
@@ -226,7 +229,7 @@ export class VisionService {
       analyzedAt: new Date().toISOString(),
       provider: usedProvider,
       model: visionModel,
-      subject: equipment ? 'equipment' : 'print',
+      subject: equipment || calibration ? 'equipment' : 'print',
       equipmentNode: parsed.equipmentNode,
       visibleCondition: parsed.visibleCondition,
       summary: parsed.summary,
@@ -235,7 +238,7 @@ export class VisionService {
       notVisible: parsed.notVisible,
       needs: parsed.needs,
       photoQuality: parsed.photoQuality,
-      materialRecognition: equipment ? null : parsed.materialRecognition,
+      materialRecognition: equipment || calibration ? null : parsed.materialRecognition,
       modelComparison: {
         used: !equipment && reference.length > 0,
         summary: reference.length > 0 ? parsed.modelComparisonSummary : null,
@@ -248,11 +251,17 @@ export class VisionService {
             'Внутренний дефект, износ подшипника или неисправность датчика нельзя подтвердить только по фото.',
             'Оценка не заменяет разборку, измерение и официальную сервисную процедуру.'
           ]
-        : [
-            'Vision-анализ описывает только видимые признаки на фотографиях.',
-            'Причины дефектов являются вероятностными гипотезами, а не измеренными фактами.',
-            'Оценка не заменяет осмотр изделия и проверку G-code.'
-          ],
+        : calibration
+          ? [
+              'Vision читает только то, что видно на скриншоте или фото.',
+              'Значения настроек нужно подтверждать в OrcaSlicer, а не по картинке.',
+              'Один шаг калибровки за сообщение; печать выполняет пользователь.'
+            ]
+          : [
+              'Vision-анализ описывает только видимые признаки на фотографиях.',
+              'Причины дефектов являются вероятностными гипотезами, а не измеренными фактами.',
+              'Оценка не заменяет осмотр изделия и проверку G-code.'
+            ],
       additionalPhotos: parsed.additionalPhotos,
       photoIds: attachments.map((item) => item.id)
     }
@@ -303,6 +312,36 @@ interface ParsedVision {
   equipmentNode: string | null
   visibleCondition: string[]
   additionalPhotos: string[]
+}
+
+function buildCalibrationPrompt(attachments: ChatAttachment[], userQuestion: string): string {
+  const imageLabels = attachments.map((_, index) => `изображение ${index + 1} — скриншот OrcaSlicer или фото теста пользователя;`).join('\n')
+  return [
+    'Ты помогаешь пользователю пройти калибровку в OrcaSlicer. Это не анализ дефектов изделия.',
+    'Сначала определи, что на изображении:',
+    '— скриншот окна OrcaSlicer: прочитай видимые настройки (принтер, материал, flow rate, pressure advance, температура, выбранный тест) и скажи, куда нажать или что выбрать дальше;',
+    '— фото напечатанного теста: оцени результат (равномерность линий, недоподача/переподача, лучший участок) и попроси точное значение, которое пользователь видит в OrcaSlicer.',
+    'Не ищи дефекты печати на скриншоте интерфейса и не описывай модель проекта.',
+    'Не выдавай всю инструкцию сразу: только один следующий шаг и один вопрос в конце.',
+    'Если на скриншоте не видно нужного окна, честно скажи, что именно открыть.',
+    'Верни строго один JSON-объект без markdown:',
+    JSON.stringify({
+      summary: 'что видно и какой следующий шаг',
+      photo_quality: 'достаточно|частично|недостаточно',
+      findings: [],
+      assumptions: ['что нельзя подтвердить по изображению'],
+      not_visible: ['что не видно'],
+      needs: ['какой скриншот или данные нужны'],
+      material_recognition: { present: false, manufacturer: null, material_type: null, product_line: null, color: null, evidence: '', confidence: 'low', uncertain_fields: [] },
+      model_comparison: null,
+      recommendations: ['ровно одно следующее действие'],
+      limitations: ['калибровка выполняется в OrcaSlicer, приложение только подсказывает']
+    }, null, 2),
+    '',
+    `Вопрос пользователя: ${userQuestion || 'Помоги с текущим шагом калибровки.'}`,
+    'Порядок изображений:',
+    imageLabels || 'изображение пользователя'
+  ].join('\n')
 }
 
 function buildVisionPrompt(project: ProjectState, attachments: ChatAttachment[], reference: ReferenceView[], userQuestion: string, compareWithModel: boolean): string {

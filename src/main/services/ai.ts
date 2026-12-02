@@ -41,6 +41,9 @@ export interface AiCallbacks {
 export class AIService {
   private activeRuns = new Map<string, ActiveRun>()
   private runningProject: string | null = null
+  // Calibration is a multi-message dialog: screenshots and values must stay in
+  // this context instead of being treated as ordinary print-defect photos.
+  private calibrationSession: { active: boolean; step: string } = { active: false, step: 'flow' }
 
   constructor(
     private readonly settings: SettingsService,
@@ -187,7 +190,19 @@ export class AIService {
     }
     const active = this.projects.getActive()
     const cleaned = text.trim()
-    const userText = cleaned || (attachments.length ? 'Проанализируй фотографии и найди видимые дефекты печати.' : '')
+    const calibrationRequest = /(калибров|flow rate|pressure advance|temperature tower|температурн\w* башн|максимальн\w* поток|volumetric)/i.test(cleaned)
+    const calibrationStop = /(закончил\w*|хватит|готово с калибровк|не надо калибров)/i.test(cleaned)
+    if (calibrationRequest) {
+      this.calibrationSession.active = true
+      if (!this.calibrationSession.step) this.calibrationSession.step = 'flow'
+    }
+    if (calibrationStop) this.calibrationSession.active = false
+    const calibrationActive = this.calibrationSession.active
+    const userText = cleaned || (attachments.length
+      ? (calibrationActive
+        ? 'Пользователь прислал скриншот OrcaSlicer или фото теста в рамках калибровки. Помоги с текущим шагом.'
+        : 'Проанализируй фотографии и найди видимые дефекты печати.')
+      : '')
     if (!userText) throw new Error('Введите запрос.')
     const runId = randomUUID()
     const messageId = randomUUID()
@@ -219,6 +234,7 @@ export class AIService {
   }
 
   private async run(runId: string, messageId: string, projectId: string, userText: string, attachments: ChatAttachment[], signal: AbortSignal): Promise<void> {
+    const calibrationActive = this.calibrationSession.active
     const steps: ToolStep[] = []
     let finalText = ''
     let sliceId: string | undefined
@@ -273,26 +289,20 @@ export class AIService {
 
       const intentText = `${visionQuestion}\n${userText}`
       const filamentChangeIntent = /(поменял|сменил|заменил|поставил|установил)[^.!?]{0,60}(катушк|пластик|филамент|пруток|бобин)|(катушк|пластик|филамент|пруток|бобин)[^.!?]{0,40}(поменял|сменил|заменил|нов)/i.test(intentText)
-      const calibrationIntent = /(калибров|flow rate|pressure advance|temperature tower|температурн\w* башн|максимальн\w* поток|volumetric)/i.test(intentText)
-      if (calibrationIntent) {
+      if (calibrationActive) {
         conversation.push({
           role: 'system',
           content: [
-            'ПОЛЬЗОВАТЕЛЬ СПРАШИВАЕТ О КАЛИБРОВКЕ — ВЕДИ ЕГО ПО ШАГАМ, А НЕ ЧИТАЙ ЛЕКЦИЮ.',
-            'Не ищи и не предлагай смазку, чистку или обслуживание направляющих.',
-            'Не пиши всю программу калибровки сразу, не делай больших таблиц и не расписывай пять тестов в одном ответе.',
-            'В одном сообщении: максимум 3–5 коротких пунктов по ТЕКУЩЕМУ шагу и один конкретный вопрос или просьба в конце.',
-            'Начни с flow rate. По умолчанию веди через встроенные калибровки OrcaSlicer: открой Orca (open_orca_slicer) и объясни, какой тест запустить.',
-            'Не загружай OrcaCube автоматически и не вызывай load_calibration_cube без согласия пользователя. Кубик предлагай только как альтернативу, если у пользователя нет OrcaSlicer или он хочет простой тест.',
-            'Первый шаг: flow rate. Попроси скриншот окна калибровки OrcaSlicer с результатом и фото напечатанного теста.',
-            'После скриншота прочитай значения с экрана, после фото оцени результат визуально. Затем попроси точное число, которое пользователь ввёл или получил.',
-            'Не переходи к следующему шагу, пока не получил результат текущего.',
-            'Если G-code уже создан, не проси нажимать «Подготовить G-code». Скажи: «G-code готов, отправьте печать в разделе Принтеры».',
-            'Для flow rate не проси измерять объём куба. Попроси фото результата и значение из теста OrcaSlicer (например, коэффициент flow).',
-            'Не упоминай OctoPrint или Moonraker, если принтер Bambu: отправка идёт через раздел «Принтеры».',
-            'После печати попроси фото результата и конкретное измеренное значение. Сравни фото, сохрани значение через apply_calibration_result.',
-            'Только после получения результата переходи к следующему шагу: pressure advance → temperature tower → максимальный объёмный поток.',
-            'Физическую печать выполняет пользователь; не утверждай, что тест уже напечатан или калибровка выполнена.'
+            'РЕЖИМ КАЛИБРОВКИ АКТИВЕН. Это многошаговый диалог, а не разовый вопрос.',
+            'Текущий шаг: flow rate. Не переходи к следующему шагу, пока пользователь не прислал результат текущего.',
+            'Не анализируй модель проекта, не ищи дефекты печати и не показывай оценку изделия, если пользователь не просит об этом отдельно.',
+            'Если пользователь прислал скриншот OrcaSlicer — прочитай, что на экране, и скажи РОВНО ОДНО следующее действие: куда нажать или что выбрать. Не выдавай сразу всю инструкцию.',
+            'Если прислал фото напечатанного теста — оцени результат и попроси точное значение, которое он видит в OrcaSlicer.',
+            'После каждого действия проси скриншот или фото и жди ответа. Один шаг за сообщение.',
+            'Ответ — максимум 2–3 предложения: одно действие и один вопрос. Не используй нумерованные списки и не расписывай будущие шаги.',
+            'Не загружай OrcaCube автоматически. Кубик — только альтернатива, если нет OrcaSlicer.',
+            'Не предлагай подготовку G-code и не упоминай OctoPrint или Moonraker, если принтер Bambu: печать запускается в разделе «Принтеры».',
+            'Физическую печать выполняет пользователь; не утверждай, что тест напечатан или калибровка выполнена.'
           ].join('\n')
         })
       }
@@ -322,7 +332,9 @@ export class AIService {
         this.callbacks.emit({ type: 'step', runId, step: { ...step } })
         try {
           const equipmentIntent = /(сопл|хотэнд|hotend|экструдер|ремен|натяж|направляющ|вентилятор|кабел|разъ[её]м|ptfe|датчик|hms|каретк|подшипник|нагрев|термистор|дисплей|шестерн|хот-энд|дюза)/i.test(intentText)
-          const analysis = await this.vision.analyze(attachments, visionQuestion, { mode: equipmentIntent ? 'equipment' : 'part' })
+          const analysis = await this.vision.analyze(attachments, visionQuestion, {
+            mode: calibrationActive ? 'calibration' : equipmentIntent ? 'equipment' : 'part'
+          })
           visionReport = analysis.report
           step.status = 'done'
           step.detail = analysis.report.summary
@@ -330,14 +342,21 @@ export class AIService {
           this.callbacks.emit({ type: 'step', runId, step: { ...step } })
           conversation.push({
             role: 'system',
-            content: [
+            content: (calibrationActive ? [
+              'РЕЗУЛЬТАТ VISION-АНАЛИЗА В РЕЖИМЕ КАЛИБРОВКИ.',
+              'Если это скриншот OrcaSlicer — перечисли видимые настройки (принтер, материал, flow, PA, температура) и скажи РОВНО ОДНО следующее действие: куда нажать или что изменить.',
+              'Если это фото напечатанного теста — оцени результат и попроси точное значение из OrcaSlicer.',
+              'Не ищи дефекты изделия и не показывай оценку модели, если пользователь не просит.',
+              'Один шаг за сообщение, затем жди скриншот или ответ.',
+              JSON.stringify(analysis.report).slice(0, 40_000)
+            ] : [
               'РЕЗУЛЬТАТ РЕАЛЬНОГО VISION-АНАЛИЗА ФОТОГРАФИЙ.',
               'Используй только эти наблюдения как визуальные факты. Поле confirmed=true — подтверждённое наблюдение; confirmed=false — предположение.',
               'Сопоставляй отчёт с моделью проекта только если пользователь явно просил сравнение. Он может печатать другой проект, поэтому не заявляй, что объект «не соответствует модели», без такого запроса.',
               'Если на фото другой объект, всё равно используй подтверждённые видимые дефекты печати. Несовпадение с моделью не отменяет диагноз по самому изделию.',
               'Если пользователь просит исправить, можешь применить допустимые изменения настроек или геометрии инструментами. Не запускай физическую печать.',
               JSON.stringify(analysis.report).slice(0, 40_000)
-            ].join('\n')
+            ]).join('\n')
           })
         } catch (error) {
           step.status = 'error'
@@ -422,7 +441,7 @@ export class AIService {
       conversation.push({ role: 'user', content: userText })
 
       const wantsProcedure = /(как|помог|инструкц|покаж|подтян|почист|замен|открой|проведи|пройди|научи)/i.test(userText)
-      const maintenanceIntent = !calibrationIntent && /(обслуж|регламент|почист|смаз|натяж|ремен|сопл|хотэнд|hotend|экструдер|вентилятор|направляющ|ремонт|замен)/i.test(userText)
+      const maintenanceIntent = !calibrationActive && /(обслуж|регламент|почист|смаз|натяж|ремен|сопл|хотэнд|hotend|экструдер|вентилятор|направляющ|ремонт|замен)/i.test(userText)
       if (wantsProcedure && maintenanceIntent && project.deviceId) {
         const plannerStep: ToolStep = {
           id: randomUUID(),
@@ -548,6 +567,9 @@ export class AIService {
           this.callbacks.emit({ type: 'step', runId, step: { ...step } })
           try {
             const args = normalizeArguments(call.function.arguments)
+            if (calibrationActive && /^(slice_model|prepare_model|validate_gcode|analyze_model|repair_model|auto_orient|load_calibration_cube)$/.test(call.function.name)) {
+              throw new Error('Во время калибровки не запускай подготовку модели, слайсинг и ремонт. Помоги пользователю с текущим шагом OrcaSlicer.')
+            }
             if (defectFix && call.function.name === 'update_print_settings') {
               throw new Error('Настройки уже применены автоматически по плану исправления. Повторное изменение запрещено, чтобы не перезаписать безопасные значения.')
             }
@@ -615,7 +637,7 @@ export class AIService {
           'create_custom_material'
         ])
         const machineFactsChanged = steps.some((step) => step.status === 'done' && criticalTools.has(step.name))
-        if (!finalText || (machineFactsChanged && !filamentChangeIntent && !calibrationIntent && !numbersAreGrounded(finalText, verifiedProject))) {
+        if (!finalText || (machineFactsChanged && !filamentChangeIntent && !calibrationActive && !numbersAreGrounded(finalText, verifiedProject))) {
           finalText = factualSummary(verifiedProject, visionReport)
         }
       }
