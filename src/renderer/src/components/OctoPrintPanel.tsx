@@ -193,12 +193,12 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
               <option value="prusalink">PrusaLink</option>
               <option value="crealityprint">CrealityPrint (экспериментально)</option>
               <option value="anycubic" disabled>Anycubic — пока не реализовано</option>
-              <option value="flashforge" disabled>Flashforge — пока не реализовано</option>
+              <option value="flashforge">Flashforge (экспериментально)</option>
               <option value="elegoo" disabled>Elegoo — пока не реализовано</option>
             </select>
           </label>
-          <label><span>API-ключ</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={transport === 'moonraker' || transport === 'qidi' ? 'Можно оставить пустым, если Moonraker без ключа' : 'Из настроек принтера'} /></label>
-          <button className="primary-button" disabled={busy === 'add' || !name.trim() || !baseUrl.trim() || ((transport === 'auto' || transport === 'octoprint' || transport === 'prusalink') && apiKey.trim().length < 8)} onClick={() => { void add() }}>
+          <label><span>API-ключ</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={transport === 'flashforge' ? 'serialNumber:checkCode' : transport === 'moonraker' || transport === 'qidi' ? 'Можно оставить пустым, если Moonraker без ключа' : 'Из настроек принтера'} /></label>
+          <button className="primary-button" disabled={busy === 'add' || !name.trim() || !baseUrl.trim() || ((transport === 'auto' || transport === 'octoprint' || transport === 'prusalink' || transport === 'flashforge') && apiKey.trim().length < 8)} onClick={() => { void add() }}>
             {busy === 'add' ? <LoaderCircle size={15} className="spin" /> : <Plug size={15} />} Добавить
           </button>
         </div>

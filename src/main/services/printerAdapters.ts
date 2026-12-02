@@ -5,6 +5,7 @@ import { MoonrakerClient, MoonrakerError, type MoonrakerSnapshot } from './moonr
 import { OctoPrintClient, OctoPrintError, type OctoPrintSnapshot } from './octoprintClient'
 import { PrusaLinkClient, PrusaLinkError, type PrusaLinkSnapshot } from './prusaLinkClient'
 import { CrealityPrintClient, CrealityPrintError } from './crealityPrintClient'
+import { FlashforgeClient, FlashforgeError } from './flashforgeClient'
 
 export type AdapterSnapshot = OctoPrintSnapshot | MoonrakerSnapshot | PrusaLinkSnapshot
 
@@ -198,6 +199,40 @@ class CrealityPrintAdapter implements PrinterAdapter {
   }
 }
 
+class FlashforgeAdapter implements PrinterAdapter {
+  readonly transport = 'flashforge' as const
+  readonly capabilities: PrinterAdapterCapabilities = {
+    connect: true, status: true, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false
+  }
+  private readonly client: FlashforgeClient
+
+  constructor(baseUrl: string, apiKey: string) {
+    const [serial, checkCode] = apiKey.split(':', 2)
+    if (!serial || !checkCode) throw new FlashforgeError('auth_missing', 'Для Flashforge укажите ключ в формате serialNumber:checkCode.')
+    this.client = new FlashforgeClient({ baseUrl, serial, checkCode })
+  }
+
+  connect(): Promise<AdapterConnectResult> {
+    return this.client.connect()
+  }
+
+  status(): Promise<AdapterSnapshot> {
+    return this.client.status()
+  }
+
+  upload(localPath: string, remoteName?: string): Promise<{ remoteName: string; size: number }> {
+    return this.client.upload(localPath, remoteName)
+  }
+
+  start(remoteName: string): Promise<void> {
+    return this.client.start(remoteName)
+  }
+
+  control(): Promise<void> {
+    return this.client.control()
+  }
+}
+
 class PrusaLinkAdapter implements PrinterAdapter {
   readonly transport = 'prusalink' as const
   readonly capabilities = FULL
@@ -290,6 +325,8 @@ export function createPrinterAdapter(transport: PrinterTransportId, baseUrl: str
       return new PrusaLinkAdapter(baseUrl, apiKey)
     case 'crealityprint':
       return new CrealityPrintAdapter(baseUrl, apiKey)
+    case 'flashforge':
+      return new FlashforgeAdapter(baseUrl, apiKey)
     case 'export':
       return new ExportOnlyAdapter()
     default:
@@ -309,4 +346,5 @@ export function isAdapterAuthError(error: unknown): boolean {
     || (error instanceof MoonrakerError && error.auth)
     || (error instanceof PrusaLinkError && error.auth)
     || (error instanceof CrealityPrintError && error.auth)
+    || (error instanceof FlashforgeError && error.auth)
 }

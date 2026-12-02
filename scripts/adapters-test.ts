@@ -109,6 +109,25 @@ async function testCrealityPrint(): Promise<void> {
   }
 }
 
+async function testFlashforge(): Promise<void> {
+  const server = await startServer((request, response) => {
+    if (request.url === '/detail') return json(response, 200, { code: 0, detail: { status: 'idle' } })
+    if (request.url === '/uploadGcode') return json(response, 200, { code: 0 })
+    response.writeHead(404); response.end()
+  })
+  try {
+    const adapter = createPrinterAdapter('flashforge', server.url, 'TESTSERIAL:TESTCHECK')
+    const connected = await adapter.connect()
+    if (connected.snapshot.state !== 'idle') throw new Error('Flashforge state')
+    const uploaded = await adapter.upload(gcode)
+    if (uploaded.remoteName !== 'test.gcode') throw new Error('Flashforge upload')
+    if (!adapter.capabilities.upload || !adapter.capabilities.start) throw new Error('Flashforge capabilities')
+    console.log('flashforge-adapter=ok')
+  } finally {
+    await server.close()
+  }
+}
+
 async function testPrusaLink(): Promise<void> {
   let paused = false
   const server = await startServer((request, response, body) => {
@@ -147,6 +166,7 @@ async function main(): Promise<void> {
     await testMoonraker()
     await testPrusaLink()
     await testCrealityPrint()
+    await testFlashforge()
     if (!TRANSPORT_CAPABILITIES.crealityprint.connect || !TRANSPORT_CAPABILITIES.crealityprint.upload || TRANSPORT_CAPABILITIES.crealityprint.status) throw new Error('CrealityPrint capabilities')
     const bambu = createBambuAdapter({ host: '127.0.0.1', serial: 'TESTSERIAL', accessCode: '12345678' })
     if (bambu.transport !== 'bambu' || !bambu.capabilities.ams || !bambu.capabilities.start) throw new Error('Bambu adapter capabilities')

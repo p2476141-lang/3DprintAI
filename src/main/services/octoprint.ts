@@ -122,7 +122,7 @@ export class OctoPrintManager {
       throw new Error(`Подключение ${requested} пока не реализовано. Используйте OctoPrint, Moonraker или PrusaLink.`)
     }
     const apiKey = input.apiKey.trim()
-    if ((requested === 'octoprint' || requested === 'prusalink') && apiKey.length < 8) {
+    if ((requested === 'octoprint' || requested === 'prusalink' || requested === 'flashforge') && apiKey.length < 8) {
       throw new Error('Для этого протокола нужен API-ключ.')
     }
     if (requested === 'auto' && apiKey.length < 8) {

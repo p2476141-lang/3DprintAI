@@ -29,7 +29,7 @@ export const TRANSPORT_CAPABILITIES: Record<PrinterTransportId, PrinterAdapterCa
   prusalink: FULL,
   crealityprint: { connect: true, status: false, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false },
   anycubic: UNSUPPORTED,
-  flashforge: UNSUPPORTED,
+  flashforge: { connect: true, status: true, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false },
   elegoo: UNSUPPORTED,
   export: UNSUPPORTED
 }
@@ -39,7 +39,7 @@ export const TRANSPORT_NOTES: Partial<Record<PrinterTransportId, string>> = {
   prusalink: 'PrusaLink: загрузка, запуск, пауза и отмена задания через HTTP API.',
   crealityprint: 'CrealityPrint (экспериментально): HTTP-загрузка и запуск через WebSocket; статус и пауза пока не поддерживаются.',
   anycubic: 'Локальный протокол Anycubic пока не реализован: используйте OctoPrint/Moonraker, облако Anycubic или SD-карту.',
-  flashforge: 'Протокол Flashforge пока не реализован: используйте OctoPrint/Moonraker или SD-карту.',
+  flashforge: 'Flashforge (экспериментально): локальный API 8898 и запуск по TCP 8899. Ключ указывается как serialNumber:checkCode.',
   elegoo: 'Протокол Elegoo пока не реализован: используйте OctoPrint/Moonraker или SD-карту.',
   export: 'G-code можно нарезать и скачать, но управление принтером недоступно.'
 }
