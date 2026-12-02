@@ -51,6 +51,7 @@
     "test:qidi": "node scripts/qidi-slice-test.mjs",
     "test:anycubic-lan": "tsx scripts/anycubic-lan-test.ts",
     "test:job-upload": "tsx scripts/job-upload-store-test.ts",
+    "test:start-gcode": "tsx scripts/start-gcode-test.ts",
     "test:other-guide": "node scripts/other-printers-guide-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",

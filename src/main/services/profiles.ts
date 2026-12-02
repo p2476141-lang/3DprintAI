@@ -369,7 +369,20 @@ export class ProfileRepository {
     // slices. Multi-material must keep the vendor AMS macros, otherwise Orca
     // silently emits a four-colour header with no actual tool changes.
     if (!options.multiMaterial && !options.vendorGcode) {
-      data.machine_start_gcode = 'G28\nG1 Z5 F600\nG92 E0\nG1 X5 Y5 F6000\nG1 Z0.3\nG1 X100 E8 F1200\nG1 E4 F1800\nG92 E0\n'
+      data.machine_start_gcode = [
+        'G28',
+        'M190 S[bed_temperature_initial_layer_single]',
+        'M109 S[nozzle_temperature_initial_layer]',
+        'G1 Z5 F600',
+        'G92 E0',
+        'G1 X5 Y5 F6000',
+        'G1 Z0.3',
+        'M83',
+        'G1 X100 E8 F1200',
+        'G1 E4 F1800',
+        'G92 E0',
+        ''
+      ].join('\n')
       data.machine_end_gcode = 'M104 S0\nM140 S0\nG91\nG1 Z10 F600\nG90\nG28 X0 Y0\nM84\n'
       data.change_filament_gcode = ''
       data.time_lapse_gcode = ''
