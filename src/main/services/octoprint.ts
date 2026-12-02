@@ -197,7 +197,9 @@ export class OctoPrintManager {
         device.protocol = transport === 'moonraker' || transport === 'qidi' ? 'moonraker' : transport === 'octoprint' ? 'octoprint' : null
         await this.persist()
         this.stop(deviceId)
-        runtime.timer = setInterval(() => { void this.poll(deviceId) }, 3_000)
+        if (adapter.capabilities.status) {
+          runtime.timer = setInterval(() => { void this.poll(deviceId) }, 3_000)
+        }
         this.onChange()
         return this.view(device)
       } catch (error) {
@@ -215,7 +217,7 @@ export class OctoPrintManager {
   private async poll(deviceId: string): Promise<void> {
     const runtime = this.runtime.get(deviceId)
     const device = this.devices.find((item) => item.id === deviceId)
-    if (!runtime?.adapter || !device || runtime.busy) return
+    if (!runtime?.adapter || !device || runtime.busy || !runtime.adapter.capabilities.status) return
     runtime.busy = true
     try {
       runtime.snapshot = await runtime.adapter.status()

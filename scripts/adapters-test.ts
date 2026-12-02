@@ -89,6 +89,25 @@ async function testMoonraker(): Promise<void> {
   }
 }
 
+async function testCrealityPrint(): Promise<void> {
+  const server = await startServer((request, response) => {
+    if (request.url === '/info') return json(response, 200, { model: 'K1', version: '1.0' })
+    if (request.url?.startsWith('/upload/')) { response.writeHead(201); response.end(); return }
+    response.writeHead(404); response.end()
+  })
+  try {
+    const adapter = createPrinterAdapter('crealityprint', server.url, '')
+    const connected = await adapter.connect()
+    if (connected.snapshot.state !== 'idle') throw new Error('CrealityPrint state')
+    const uploaded = await adapter.upload(gcode)
+    if (uploaded.remoteName !== 'test.gcode') throw new Error('CrealityPrint upload')
+    if (!adapter.capabilities.upload || !adapter.capabilities.start || adapter.capabilities.status) throw new Error('CrealityPrint capabilities')
+    console.log('crealityprint-adapter=ok')
+  } finally {
+    await server.close()
+  }
+}
+
 async function testPrusaLink(): Promise<void> {
   let paused = false
   const server = await startServer((request, response, body) => {
@@ -126,7 +145,8 @@ async function main(): Promise<void> {
     await testOctoPrint()
     await testMoonraker()
     await testPrusaLink()
-    if (TRANSPORT_CAPABILITIES.crealityprint.connect) throw new Error('CrealityPrint should stay unsupported')
+    await testCrealityPrint()
+    if (!TRANSPORT_CAPABILITIES.crealityprint.connect || !TRANSPORT_CAPABILITIES.crealityprint.upload || TRANSPORT_CAPABILITIES.crealityprint.status) throw new Error('CrealityPrint capabilities')
     const bambu = createBambuAdapter({ host: '127.0.0.1', serial: 'TESTSERIAL', accessCode: '12345678' })
     if (bambu.transport !== 'bambu' || !bambu.capabilities.ams || !bambu.capabilities.start) throw new Error('Bambu adapter capabilities')
     const exportOnly = createPrinterAdapter('export', 'http://127.0.0.1', '')

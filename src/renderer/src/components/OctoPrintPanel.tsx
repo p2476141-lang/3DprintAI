@@ -161,7 +161,7 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
               <option value="moonraker">Moonraker / Klipper</option>
               <option value="qidi">QIDI (Moonraker)</option>
               <option value="prusalink">PrusaLink</option>
-              <option value="crealityprint" disabled>CrealityPrint — пока не реализовано</option>
+              <option value="crealityprint">CrealityPrint (экспериментально)</option>
               <option value="anycubic" disabled>Anycubic — пока не реализовано</option>
               <option value="flashforge" disabled>Flashforge — пока не реализовано</option>
               <option value="elegoo" disabled>Elegoo — пока не реализовано</option>

@@ -3,6 +3,7 @@ import { BambuLanClient } from './bambuProtocol'
 import { MoonrakerClient, MoonrakerError, type MoonrakerSnapshot } from './moonrakerClient'
 import { OctoPrintClient, OctoPrintError, type OctoPrintSnapshot } from './octoprintClient'
 import { PrusaLinkClient, PrusaLinkError, type PrusaLinkSnapshot } from './prusaLinkClient'
+import { CrealityPrintClient, CrealityPrintError } from './crealityPrintClient'
 
 export type AdapterSnapshot = OctoPrintSnapshot | MoonrakerSnapshot | PrusaLinkSnapshot
 
@@ -164,6 +165,38 @@ class QidiAdapter extends MoonrakerAdapter {
   }
 }
 
+class CrealityPrintAdapter implements PrinterAdapter {
+  readonly transport = 'crealityprint' as const
+  readonly capabilities: PrinterAdapterCapabilities = {
+    connect: true, status: false, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false
+  }
+  private readonly client: CrealityPrintClient
+
+  constructor(baseUrl: string, apiKey: string) {
+    this.client = new CrealityPrintClient({ baseUrl, apiKey })
+  }
+
+  connect(): Promise<AdapterConnectResult> {
+    return this.client.connect()
+  }
+
+  status(): Promise<AdapterSnapshot> {
+    return this.client.status()
+  }
+
+  upload(localPath: string, remoteName?: string): Promise<{ remoteName: string; size: number }> {
+    return this.client.upload(localPath, remoteName)
+  }
+
+  start(remoteName: string): Promise<void> {
+    return this.client.start(remoteName)
+  }
+
+  control(_action: 'pause' | 'resume' | 'cancel'): Promise<void> {
+    return this.client.control()
+  }
+}
+
 class PrusaLinkAdapter implements PrinterAdapter {
   readonly transport = 'prusalink' as const
   readonly capabilities = FULL
@@ -255,7 +288,7 @@ export const TRANSPORT_CAPABILITIES: Record<PrinterTransportId, PrinterAdapterCa
   moonraker: FULL,
   qidi: FULL,
   prusalink: FULL,
-  crealityprint: UNSUPPORTED,
+  crealityprint: { connect: true, status: false, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false },
   anycubic: UNSUPPORTED,
   flashforge: UNSUPPORTED,
   elegoo: UNSUPPORTED,
@@ -265,7 +298,7 @@ export const TRANSPORT_CAPABILITIES: Record<PrinterTransportId, PrinterAdapterCa
 export const TRANSPORT_NOTES: Partial<Record<PrinterTransportId, string>> = {
   qidi: 'QIDI подключается через Moonraker/Klipper. QIDI Box и фирменные филаментные слоты пока не поддерживаются.',
   prusalink: 'PrusaLink: загрузка, запуск, пауза и отмена задания через HTTP API.',
-  crealityprint: 'Протокол CrealityPrint пока не реализован: используйте OctoPrint/Moonraker или экспорт G-code.',
+  crealityprint: 'CrealityPrint (экспериментально): HTTP-загрузка и запуск через WebSocket; статус и пауза пока не поддерживаются.',
   anycubic: 'Локальный протокол Anycubic пока не реализован: используйте OctoPrint/Moonraker, облако Anycubic или SD-карту.',
   flashforge: 'Протокол Flashforge пока не реализован: используйте OctoPrint/Moonraker или SD-карту.',
   elegoo: 'Протокол Elegoo пока не реализован: используйте OctoPrint/Moonraker или SD-карту.'
@@ -287,6 +320,8 @@ export function createPrinterAdapter(transport: PrinterTransportId, baseUrl: str
       return new QidiAdapter(baseUrl, apiKey)
     case 'prusalink':
       return new PrusaLinkAdapter(baseUrl, apiKey)
+    case 'crealityprint':
+      return new CrealityPrintAdapter(baseUrl, apiKey)
     case 'export':
       return new ExportOnlyAdapter()
     default:
@@ -305,4 +340,5 @@ export function isAdapterAuthError(error: unknown): boolean {
   return (error instanceof OctoPrintError && error.auth)
     || (error instanceof MoonrakerError && error.auth)
     || (error instanceof PrusaLinkError && error.auth)
+    || (error instanceof CrealityPrintError && error.auth)
 }
