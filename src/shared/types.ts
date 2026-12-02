@@ -888,11 +888,34 @@ export type UpdateStatus =
 export type OctoPrintConnection = 'offline' | 'connecting' | 'online' | 'auth_required' | 'error'
 export type OctoPrintState = 'idle' | 'preparing' | 'printing' | 'paused' | 'finished' | 'failed' | 'cancelled' | 'unknown'
 
+export type PrinterTransportId =
+  | 'octoprint'
+  | 'moonraker'
+  | 'qidi'
+  | 'prusalink'
+  | 'crealityprint'
+  | 'anycubic'
+  | 'flashforge'
+  | 'elegoo'
+
+export interface PrinterAdapterCapabilities {
+  connect: boolean
+  status: boolean
+  upload: boolean
+  start: boolean
+  pause: boolean
+  cancel: boolean
+  camera: boolean
+  ams: boolean
+}
+
 export interface OctoPrintDevice {
   id: string
   name: string
   baseUrl: string
   protocol: 'octoprint' | 'moonraker' | null
+  transport?: PrinterTransportId
+  capabilities?: PrinterAdapterCapabilities
   connection: OctoPrintConnection
   status: OctoPrintState
   rawState: string
@@ -913,6 +936,7 @@ export interface OctoPrintAddInput {
   baseUrl: string
   apiKey: string
   protocol?: 'auto' | 'octoprint' | 'moonraker'
+  transport?: PrinterTransportId
 }
 
 export interface BootstrapData {

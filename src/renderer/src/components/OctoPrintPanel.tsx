@@ -1,6 +1,6 @@
 import { useState, type JSX } from 'react'
 import { Info, LoaderCircle, Network, Plug, RefreshCw, Trash2, Upload, Play, Pause, Square, FileCode2, Usb } from 'lucide-react'
-import type { BootstrapData, OctoPrintDevice } from '../../../shared/types'
+import type { BootstrapData, OctoPrintDevice, PrinterTransportId } from '../../../shared/types'
 import './OctoPrintPanel.css'
 
 interface OctoPrintPanelProps {
@@ -20,8 +20,10 @@ function connectionLabel(device: OctoPrintDevice): string {
 }
 
 function protocolLabel(device: OctoPrintDevice): string {
-  if (device.protocol === 'moonraker') return 'Moonraker / Klipper'
-  if (device.protocol === 'octoprint') return 'OctoPrint'
+  if (device.transport === 'qidi') return 'QIDI · Moonraker'
+  if (device.transport === 'prusalink') return 'PrusaLink'
+  if (device.transport === 'moonraker' || device.protocol === 'moonraker') return 'Moonraker / Klipper'
+  if (device.transport === 'octoprint' || device.protocol === 'octoprint') return 'OctoPrint'
   return 'HTTP'
 }
 
@@ -43,7 +45,7 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
   const [name, setName] = useState('')
   const [baseUrl, setBaseUrl] = useState('')
   const [apiKey, setApiKey] = useState('')
-  const [protocol, setProtocol] = useState<'auto' | 'octoprint' | 'moonraker'>('auto')
+  const [transport, setTransport] = useState<PrinterTransportId | 'auto'>('auto')
   const [busy, setBusy] = useState<string | null>(null)
   const [confirmed, setConfirmed] = useState<Record<string, string>>({})
   const [uploaded, setUploaded] = useState<Record<string, string>>({})
@@ -55,7 +57,7 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
   async function add(): Promise<void> {
     setBusy('add')
     try {
-      const result = await window.api.octoPrintAdd({ name, baseUrl, apiKey, protocol })
+      const result = await window.api.octoPrintAdd({ name, baseUrl, apiKey, transport: transport === 'auto' ? undefined : transport })
       if (!result.ok) throw new Error(result.error)
       setName('')
       setBaseUrl('')
@@ -105,8 +107,8 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
     <section className="octoprint-panel">
       <div className="octoprint-head">
         <div>
-          <h3><Plug size={16} /> Другие принтеры · OctoPrint / Moonraker</h3>
-          <p>Ручное подключение по URL и API-ключу. Протокол определяется автоматически. Приложение не угадывает профиль и не проверяет G-code под конкретную модель принтера.</p>
+          <h3><Plug size={16} /> Другие принтеры · адаптеры подключения</h3>
+          <p>OctoPrint, Moonraker/Klipper, QIDI и PrusaLink по URL и API-ключу. Для каждого протокола показываются только реально поддерживаемые действия.</p>
         </div>
         <button className="secondary-button" onClick={() => setOpen((value) => !value)}>{open ? 'Свернуть' : 'Добавить'}</button>
       </div>
@@ -124,15 +126,22 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
           <div className="other-printers-path">
             <span className="other-printers-icon"><Network size={17} /></span>
             <div>
-              <strong>Moonraker / Klipper</strong>
-              <p>Для Klipper-принтеров с Mainsail/Fluidd. Укажите URL Moonraker (обычно порт 7125) и API-ключ, если он включён. Профиль слайсинга выбирается в проекте отдельно.</p>
+              <strong>Moonraker / Klipper и QIDI</strong>
+              <p>Укажите URL Moonraker (обычно порт 7125). API-ключ нужен, только если он включён. QIDI подключается через Moonraker; QIDI Box пока не поддерживается.</p>
+            </div>
+          </div>
+          <div className="other-printers-path">
+            <span className="other-printers-icon"><FileCode2 size={17} /></span>
+            <div>
+              <strong>PrusaLink</strong>
+              <p>Для Prusa MK3/MK4/MINI с PrusaLink. Нужны URL принтера и API-ключ. Доступны загрузка G-code, запуск, пауза и отмена.</p>
             </div>
           </div>
           <div className="other-printers-path">
             <span className="other-printers-icon"><FileCode2 size={17} /></span>
             <div>
               <strong>Профили Creality / Prusa / Anycubic</strong>
-              <p>Эти профили уже есть в каталоге для нарезки. Они не заменяют локальный мост: для запуска нужен OctoPrint/Moonraker или ручная отправка готового файла. PrusaLink не поддерживается напрямую — используйте OctoPrint/Moonraker.</p>
+              <p>Эти профили есть в каталоге для нарезки. Для запуска нужен поддерживаемый адаптер: OctoPrint, Moonraker, PrusaLink или ручная отправка файла.</p>
             </div>
           </div>
           <div className="other-printers-note">
@@ -146,14 +155,20 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
           <label><span>Название</span><input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ender 3 · мастерская" /></label>
           <label><span>URL API</span><input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="http://192.168.1.50:5000 или :7125" /></label>
           <label><span>Протокол</span>
-            <select value={protocol} onChange={(event) => setProtocol(event.target.value as 'auto' | 'octoprint' | 'moonraker')}>
-              <option value="auto">Определить автоматически</option>
+            <select value={transport} onChange={(event) => setTransport(event.target.value as PrinterTransportId | 'auto')}>
+              <option value="auto">Определить автоматически (OctoPrint/Moonraker)</option>
               <option value="octoprint">OctoPrint</option>
               <option value="moonraker">Moonraker / Klipper</option>
+              <option value="qidi">QIDI (Moonraker)</option>
+              <option value="prusalink">PrusaLink</option>
+              <option value="crealityprint" disabled>CrealityPrint — пока не реализовано</option>
+              <option value="anycubic" disabled>Anycubic — пока не реализовано</option>
+              <option value="flashforge" disabled>Flashforge — пока не реализовано</option>
+              <option value="elegoo" disabled>Elegoo — пока не реализовано</option>
             </select>
           </label>
-          <label><span>API-ключ</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Из настроек OctoPrint/Moonraker" /></label>
-          <button className="primary-button" disabled={busy === 'add' || !name.trim() || !baseUrl.trim() || apiKey.trim().length < 8} onClick={() => { void add() }}>
+          <label><span>API-ключ</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={transport === 'moonraker' || transport === 'qidi' ? 'Можно оставить пустым, если Moonraker без ключа' : 'Из настроек принтера'} /></label>
+          <button className="primary-button" disabled={busy === 'add' || !name.trim() || !baseUrl.trim() || ((transport === 'auto' || transport === 'octoprint' || transport === 'prusalink') && apiKey.trim().length < 8)} onClick={() => { void add() }}>
             {busy === 'add' ? <LoaderCircle size={15} className="spin" /> : <Plug size={15} />} Добавить
           </button>
         </div>
@@ -188,17 +203,17 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
                 ) : (
                   <button className="secondary-button" disabled={busy === device.id} onClick={() => { void run(device.id, () => window.api.octoPrintRefresh(device.id), 'Статус обновлён') }}><RefreshCw size={14} /> Обновить</button>
                 )}
-                <button className="secondary-button" disabled={busy === device.id || device.connection !== 'online'} onClick={() => { void upload(device) }}><Upload size={14} /> Выбрать G-code</button>
-                {device.status === 'printing' && <button className="secondary-button" disabled={busy === device.id} onClick={() => { void run(device.id, () => window.api.octoPrintControl(device.id, 'pause'), 'Пауза отправлена') }}><Pause size={14} /> Пауза</button>}
-                {device.status === 'paused' && <button className="secondary-button" disabled={busy === device.id} onClick={() => { void run(device.id, () => window.api.octoPrintControl(device.id, 'resume'), 'Продолжение отправлено') }}><Play size={14} /> Продолжить</button>}
-                {(device.status === 'printing' || device.status === 'paused') && <button className="secondary-button danger" disabled={busy === device.id} onClick={() => { void run(device.id, () => window.api.octoPrintControl(device.id, 'cancel'), 'Отмена отправлена') }}><Square size={14} /> Отмена</button>}
+                <button className="secondary-button" disabled={busy === device.id || device.connection !== 'online' || device.capabilities?.upload === false} onClick={() => { void upload(device) }}><Upload size={14} /> Выбрать G-code</button>
+                {device.status === 'printing' && <button className="secondary-button" disabled={busy === device.id || device.capabilities?.pause === false} onClick={() => { void run(device.id, () => window.api.octoPrintControl(device.id, 'pause'), 'Пауза отправлена') }}><Pause size={14} /> Пауза</button>}
+                {device.status === 'paused' && <button className="secondary-button" disabled={busy === device.id || device.capabilities?.pause === false} onClick={() => { void run(device.id, () => window.api.octoPrintControl(device.id, 'resume'), 'Продолжение отправлено') }}><Play size={14} /> Продолжить</button>}
+                {(device.status === 'printing' || device.status === 'paused') && <button className="secondary-button danger" disabled={busy === device.id || device.capabilities?.cancel === false} onClick={() => { void run(device.id, () => window.api.octoPrintControl(device.id, 'cancel'), 'Отмена отправлена') }}><Square size={14} /> Отмена</button>}
                 <button className="icon-button" title="Удалить" disabled={busy === device.id} onClick={() => { void run(device.id, () => window.api.octoPrintRemove(device.id), 'HTTP-принтер удалён') }}><Trash2 size={14} /></button>
               </div>
               {uploaded[device.id] && (
                 <div className="octoprint-start">
                   <div><FileCode2 size={14} /> Загружен файл: <b>{uploaded[device.id]}</b></div>
                   <input value={confirmed[device.id] ?? ''} onChange={(event) => setConfirmed((current) => ({ ...current, [device.id]: event.target.value }))} placeholder="Введите ПЕЧАТЬ" />
-                  <button className="primary-button" disabled={busy === device.id || confirmed[device.id]?.trim().toUpperCase() !== 'ПЕЧАТЬ'} onClick={() => {
+                  <button className="primary-button" disabled={busy === device.id || device.capabilities?.start === false || confirmed[device.id]?.trim().toUpperCase() !== 'ПЕЧАТЬ'} onClick={() => {
                     void run(device.id, () => window.api.octoPrintStart(device.id, uploaded[device.id], confirmed[device.id] ?? ''), 'Команда печати отправлена')
                     setConfirmed((current) => ({ ...current, [device.id]: '' }))
                   }}><Play size={14} /> Начать печать</button>

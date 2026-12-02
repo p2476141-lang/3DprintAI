@@ -66,7 +66,6 @@ export class MoonrakerClient {
   constructor(options: MoonrakerClientOptions) {
     this.baseUrl = normalizeBaseUrl(options.baseUrl)
     this.apiKey = options.apiKey.trim()
-    if (!this.apiKey) throw new MoonrakerError('api_key_missing', 'Укажите API-ключ Moonraker.')
     this.timeoutMs = options.timeoutMs ?? 15_000
   }
 
@@ -80,7 +79,7 @@ export class MoonrakerClient {
         signal: controller.signal,
         headers: {
           Accept: 'application/json',
-          'X-Api-Key': this.apiKey,
+          ...(this.apiKey ? { 'X-Api-Key': this.apiKey } : {}),
           ...(init.headers ?? {})
         }
       })

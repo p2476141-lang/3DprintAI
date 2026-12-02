@@ -45,6 +45,8 @@
     "test:settings-fingerprint": "tsx scripts/settings-fingerprint-test.ts",
     "test:gcode-layers": "tsx scripts/gcode-layer-test.ts",
     "test:multi-project": "node scripts/multi-project-speed-test.mjs",
+    "test:adapters": "tsx scripts/adapters-test.ts",
+    "test:http-migration": "tsx scripts/http-printer-migration-test.ts",
     "test:other-guide": "node scripts/other-printers-guide-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",
