@@ -1,4 +1,7 @@
 import type { ChatMessage, GcodeValidation, ProjectState, PrintSettings } from '../../shared/types'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { resourcesRoot } from '../paths'
 import { getMaterial, getPrinter, MATERIALS, PRINTERS } from './catalog'
 import type { GeometryService } from './geometry'
 import type { OrcaService, SliceService } from './slicer'
@@ -1144,6 +1147,23 @@ export class ToolRegistry {
       }
     }
 
+    const loadCalibrationCube: ToolDefinition = {
+      name: 'load_calibration_cube',
+      label: 'Загрузка OrcaCube v2',
+      description: 'Добавляет официальную калибровочную модель OrcaCube v2 в текущий проект. Используйте перед первым шагом калибровки, чтобы пользователю было что напечатать.',
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      execute: async () => {
+        const project = this.projects.getActive()
+        const sample = join(resourcesRoot(), 'samples', 'OrcaCube-v2.3mf')
+        if (!existsSync(sample)) throw new Error('Файл OrcaCube v2 не найден в resources/samples.')
+        const imported = await this.projects.importModel(project.id, sample, 'OrcaCube v2 — калибровка')
+        return {
+          summary: 'OrcaCube v2 добавлен в проект. Подготовьте G-code и напечатайте тест.',
+          data: { project: projectSummary(imported.project), model_id: imported.model.id, physical_print_started: false }
+        }
+      }
+    }
+
     const applyCalibration: ToolDefinition = {
       name: 'apply_calibration_result',
       label: 'Сохранение калибровки',
@@ -1193,7 +1213,7 @@ export class ToolRegistry {
       }
     }
 
-    return [projectState, listPrinters, listDevices, getAmsSlots, selectAmsSlot, openMaterialCatalog, proposeCutPlan, prepareCutHandoff, listMaterials, createMaterial, selectPrinter, selectDevice, selectMaterial, selectModel, analyze, repair, transform, resize, orient, center, clone, settingsTool, sliceTool, embeddedSliceTool, validate, latest, knowledgeSearch, maintenanceStatus, maintenanceProcedure, maintenanceRequest, manualHours, knowledgeArticle, applyCalibration, openOrca]
+    return [projectState, listPrinters, listDevices, getAmsSlots, selectAmsSlot, openMaterialCatalog, proposeCutPlan, prepareCutHandoff, listMaterials, createMaterial, selectPrinter, selectDevice, selectMaterial, selectModel, analyze, repair, transform, resize, orient, center, clone, settingsTool, sliceTool, embeddedSliceTool, validate, latest, knowledgeSearch, maintenanceStatus, maintenanceProcedure, maintenanceRequest, manualHours, knowledgeArticle, loadCalibrationCube, applyCalibration, openOrca]
   }
 }
 
@@ -1246,7 +1266,7 @@ export function buildSystemPrompt(project: ProjectState): string {
     'Перед изменением настроек объясни, какой параметр и почему меняешь. После update_print_settings обязательно выполни slice_model и проверь settings_verification: параметр applied=true. Если applied=false или ключ отсутствует — честно скажи, что изменение не подтверждено.',
     'Если speedMode=auto, не задавай speedMmS/outer_wall_speed/infill_speed вручную: адаптивный планировщик сам выбирает их по профилю принтера, материалу, калибровкам и геометрии. Меняй speedMode на manual только по явной просьбе пользователя или для точечного исправления дефекта.',
     'Если пользователь спрашивает, почему выбраны скорости, объясняй по полям speedPlan.notes и speedPlan.sources: это рекомендации Bambu Lab Wiki/OrcaSlicer, ограничение объёмного потока и геометрия модели. Не придумывай другие причины и не называй значения из вики дословными, если их нет в sources.',
-    'Калибровка Flow Rate / Pressure Advance / температуры / максимального потока: используй официальную процедуру, не выдумывай измеренное значение. Пользователь печатает тест сам; после получения конкретного числа сохрани его через apply_calibration_result. Запись истории остаётся pending до подтверждения.',
+    'Калибровка Flow Rate / Pressure Advance / температуры / максимального потока: веди пользователя по шагам, а не выдавай всю инструкцию сразу. Один шаг за сообщение: что напечатать, затем попросить фото и измеренное значение, сохранить через apply_calibration_result и только потом перейти дальше. Не выдумывай измеренное значение. Пользователь печатает тест сам.',
     'Если проблема похожа на аппаратную (люфт, ремень, засор, износ сопла, шум подшипника), сначала проверь механику и историю обслуживания, а не пытайся лечить её бесконечной сменой flow.',
     'Физическая калибровочная печать и любая печать — только пользователь. Не запускай физическую печать, не отправляй G-code и не обещай результат без подтверждения.',
     'Для фото оборудования определяй узел и только видимые признаки. Не утверждай внутренний износ, засор или неисправность датчика по одной фотографии; запрашивай ракурс.',

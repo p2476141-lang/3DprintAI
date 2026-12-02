@@ -278,12 +278,17 @@ export class AIService {
         conversation.push({
           role: 'system',
           content: [
-            'ПОЛЬЗОВАТЕЛЬ СПРАШИВАЕТ О КАЛИБРОВКЕ.',
-            'Не ищи и не предлагай процедуру смазки, чистки или обслуживания направляющих: это другая тема.',
-            'Объясни порядок первой калибровки: 1) проверить диаметр и просушить филамент; 2) flow rate; 3) pressure advance; 4) temperature tower; 5) максимальный объёмный поток.',
-            'Тесты печатает пользователь в OrcaSlicer (Calibration), приложение не запускает физическую печать.',
-            'Когда пользователь сообщит измеренное значение — сохрани его через apply_calibration_result. Запись истории останется pending до подтверждения.',
-            'Не выдумывай измеренные значения и не говори, что калибровка уже выполнена.'
+            'ПОЛЬЗОВАТЕЛЬ СПРАШИВАЕТ О КАЛИБРОВКЕ — ВЕДИ ЕГО ПО ШАГАМ, А НЕ ЧИТАЙ ЛЕКЦИЮ.',
+            'Не ищи и не предлагай смазку, чистку или обслуживание направляющих.',
+            'Не пиши всю программу калибровки сразу, не делай больших таблиц и не расписывай пять тестов в одном ответе.',
+            'В одном сообщении: максимум 3–5 коротких пунктов по ТЕКУЩЕМУ шагу и один конкретный вопрос или просьба в конце.',
+            'Начни с flow rate. Если в проекте нет калибровочной модели — вызови load_calibration_cube, затем попроси подготовить G-code и напечатать OrcaCube v2.',
+            'Если G-code уже создан, не проси нажимать «Подготовить G-code». Скажи: «G-code готов, отправьте печать в разделе Принтеры».',
+            'Для flow rate не проси измерять объём куба. Попроси фото результата и значение из теста OrcaSlicer (например, коэффициент flow).',
+            'Не упоминай OctoPrint или Moonraker, если принтер Bambu: отправка идёт через раздел «Принтеры».',
+            'После печати попроси фото результата и конкретное измеренное значение. Сравни фото, сохрани значение через apply_calibration_result.',
+            'Только после получения результата переходи к следующему шагу: pressure advance → temperature tower → максимальный объёмный поток.',
+            'Физическую печать выполняет пользователь; не утверждай, что тест уже напечатан или калибровка выполнена.'
           ].join('\n')
         })
       }
@@ -606,7 +611,7 @@ export class AIService {
           'create_custom_material'
         ])
         const machineFactsChanged = steps.some((step) => step.status === 'done' && criticalTools.has(step.name))
-        if (!finalText || (machineFactsChanged && !filamentChangeIntent && !numbersAreGrounded(finalText, verifiedProject))) {
+        if (!finalText || (machineFactsChanged && !filamentChangeIntent && !calibrationIntent && !numbersAreGrounded(finalText, verifiedProject))) {
           finalText = factualSummary(verifiedProject, visionReport)
         }
       }
