@@ -6,6 +6,7 @@ import { OctoPrintClient, OctoPrintError, type OctoPrintSnapshot } from './octop
 import { PrusaLinkClient, PrusaLinkError, type PrusaLinkSnapshot } from './prusaLinkClient'
 import { CrealityPrintClient, CrealityPrintError } from './crealityPrintClient'
 import { FlashforgeClient, FlashforgeError } from './flashforgeClient'
+import { ElegooLinkClient, ElegooLinkError } from './elegooLinkClient'
 
 export type AdapterSnapshot = OctoPrintSnapshot | MoonrakerSnapshot | PrusaLinkSnapshot
 
@@ -233,6 +234,38 @@ class FlashforgeAdapter implements PrinterAdapter {
   }
 }
 
+class ElegooLinkAdapter implements PrinterAdapter {
+  readonly transport = 'elegoo' as const
+  readonly capabilities: PrinterAdapterCapabilities = {
+    connect: true, status: false, upload: true, start: false, pause: false, cancel: false, camera: false, ams: false
+  }
+  private readonly client: ElegooLinkClient
+
+  constructor(baseUrl: string, token: string) {
+    this.client = new ElegooLinkClient({ baseUrl, token })
+  }
+
+  connect(): Promise<AdapterConnectResult> {
+    return this.client.connect()
+  }
+
+  status(): Promise<AdapterSnapshot> {
+    return this.client.status()
+  }
+
+  upload(localPath: string, remoteName?: string): Promise<{ remoteName: string; size: number }> {
+    return this.client.upload(localPath, remoteName)
+  }
+
+  start(): Promise<void> {
+    return this.client.start()
+  }
+
+  control(): Promise<void> {
+    return this.client.control()
+  }
+}
+
 class PrusaLinkAdapter implements PrinterAdapter {
   readonly transport = 'prusalink' as const
   readonly capabilities = FULL
@@ -327,6 +360,8 @@ export function createPrinterAdapter(transport: PrinterTransportId, baseUrl: str
       return new CrealityPrintAdapter(baseUrl, apiKey)
     case 'flashforge':
       return new FlashforgeAdapter(baseUrl, apiKey)
+    case 'elegoo':
+      return new ElegooLinkAdapter(baseUrl, apiKey)
     case 'export':
       return new ExportOnlyAdapter()
     default:
@@ -347,4 +382,5 @@ export function isAdapterAuthError(error: unknown): boolean {
     || (error instanceof PrusaLinkError && error.auth)
     || (error instanceof CrealityPrintError && error.auth)
     || (error instanceof FlashforgeError && error.auth)
+    || (error instanceof ElegooLinkError && error.auth)
 }

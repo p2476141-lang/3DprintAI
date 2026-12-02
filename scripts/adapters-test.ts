@@ -128,6 +128,25 @@ async function testFlashforge(): Promise<void> {
   }
 }
 
+async function testElegoo(): Promise<void> {
+  const server = await startServer((request, response) => {
+    if (request.url?.startsWith('/system/info')) return json(response, 200, { error_code: 0, system_info: { sn: 'TESTSN' } })
+    if (request.url === '/upload') return json(response, 200, { error_code: 0 })
+    response.writeHead(404); response.end()
+  })
+  try {
+    const adapter = createPrinterAdapter('elegoo', server.url, '123456')
+    const connected = await adapter.connect()
+    if (connected.snapshot.state !== 'idle') throw new Error('Elegoo state')
+    const uploaded = await adapter.upload(gcode)
+    if (uploaded.remoteName !== 'test.gcode') throw new Error('Elegoo upload')
+    if (!adapter.capabilities.upload || adapter.capabilities.start) throw new Error('Elegoo capabilities')
+    console.log('elegoo-adapter=ok')
+  } finally {
+    await server.close()
+  }
+}
+
 async function testPrusaLink(): Promise<void> {
   let paused = false
   const server = await startServer((request, response, body) => {
@@ -167,6 +186,7 @@ async function main(): Promise<void> {
     await testPrusaLink()
     await testCrealityPrint()
     await testFlashforge()
+    await testElegoo()
     if (!TRANSPORT_CAPABILITIES.crealityprint.connect || !TRANSPORT_CAPABILITIES.crealityprint.upload || TRANSPORT_CAPABILITIES.crealityprint.status) throw new Error('CrealityPrint capabilities')
     const bambu = createBambuAdapter({ host: '127.0.0.1', serial: 'TESTSERIAL', accessCode: '12345678' })
     if (bambu.transport !== 'bambu' || !bambu.capabilities.ams || !bambu.capabilities.start) throw new Error('Bambu adapter capabilities')

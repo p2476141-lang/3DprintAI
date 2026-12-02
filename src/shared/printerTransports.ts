@@ -30,7 +30,7 @@ export const TRANSPORT_CAPABILITIES: Record<PrinterTransportId, PrinterAdapterCa
   crealityprint: { connect: true, status: false, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false },
   anycubic: UNSUPPORTED,
   flashforge: { connect: true, status: true, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false },
-  elegoo: UNSUPPORTED,
+  elegoo: { connect: true, status: false, upload: true, start: false, pause: false, cancel: false, camera: false, ams: false },
   export: UNSUPPORTED
 }
 
@@ -40,7 +40,7 @@ export const TRANSPORT_NOTES: Partial<Record<PrinterTransportId, string>> = {
   crealityprint: 'CrealityPrint (экспериментально): HTTP-загрузка и запуск через WebSocket; статус и пауза пока не поддерживаются.',
   anycubic: 'Локальный протокол Anycubic пока не реализован: используйте OctoPrint/Moonraker, облако Anycubic или SD-карту.',
   flashforge: 'Flashforge (экспериментально): локальный API 8898 и запуск по TCP 8899. Ключ указывается как serialNumber:checkCode.',
-  elegoo: 'Протокол Elegoo пока не реализован: используйте OctoPrint/Moonraker или SD-карту.',
+  elegoo: 'Elegoo CC2 (экспериментально): загрузка G-code по HTTP. Запуск печати через этот API не поддерживается — запустите на экране принтера.',
   export: 'G-code можно нарезать и скачать, но управление принтером недоступно.'
 }
 
