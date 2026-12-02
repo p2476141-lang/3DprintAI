@@ -89,6 +89,7 @@ export class ProfileRepository {
       { path: join(resourcesRoot, 'profiles'), priority: 5 },
       { path: join(pf, 'Bambu Studio', 'resources', 'profiles', 'BBL'), priority: 10 },
       { path: join(pf, 'OrcaSlicer', 'resources', 'profiles', 'BBL'), priority: 20 },
+      { path: join(pf, 'OrcaSlicer', 'resources', 'profiles', 'Qidi'), priority: 20 },
       { path: join(appData, 'BambuStudio', 'ota', 'presets', 'BBL'), priority: 30 },
       { path: join(appData, 'OrcaSlicer', 'user'), priority: 40 },
       { path: join(appData, 'BambuStudio', 'user'), priority: 45 }

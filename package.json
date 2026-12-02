@@ -48,6 +48,7 @@
     "test:adapters": "tsx scripts/adapters-test.ts",
     "test:http-migration": "tsx scripts/http-printer-migration-test.ts",
     "test:printer-knowledge": "tsx scripts/printer-knowledge-test.ts",
+    "test:qidi": "node scripts/qidi-slice-test.mjs",
     "test:other-guide": "node scripts/other-printers-guide-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",

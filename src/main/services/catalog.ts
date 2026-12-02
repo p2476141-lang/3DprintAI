@@ -61,6 +61,30 @@ export const PRINTERS: PrinterInfo[] = [
     profileReady: true
   },
   {
+    id: 'qidi-x-max-3',
+    name: 'QIDI X-Max 3',
+    vendor: 'QIDI',
+    buildVolume: { x: 325, y: 325, z: 315 },
+    nozzleDiameter: 0.4,
+    maxSpeedMmS: 500,
+    maxNozzleTemp: 350,
+    image: 'printer',
+    profileName: 'Qidi X-Max 3 0.4 nozzle',
+    profileReady: true
+  },
+  {
+    id: 'qidi-q1-pro',
+    name: 'QIDI Q1 Pro',
+    vendor: 'QIDI',
+    buildVolume: { x: 245, y: 245, z: 240 },
+    nozzleDiameter: 0.4,
+    maxSpeedMmS: 500,
+    maxNozzleTemp: 350,
+    image: 'printer',
+    profileName: 'Qidi Q1 Pro 0.4 nozzle',
+    profileReady: true
+  },
+  {
     id: 'bambu-a1-mini',
     name: 'Bambu Lab A1 mini',
     vendor: 'Bambu Lab',
@@ -215,6 +239,8 @@ export const PRINTER_PROCESS_MAP: Record<string, PrinterProcessMapEntry> = {
   'creality-ender3-v3': { process: '0.20mm Standard @Creality Ender-3 V3', materialSuffix: '@Ender-3V3-all' },
   'prusa-mk4': { process: '0.20mm Standard @MK4', materialSuffix: '@MK4' },
   'anycubic-kobra3': { process: '0.20mm Standard @Anycubic Kobra 3 0.4 nozzle', materialSuffix: '@Anycubic Kobra 3 0.4 nozzle' },
+  'qidi-x-max-3': { process: '0.20mm Standard @Qidi XMax3', materialSuffix: '@Qidi X-Max 3 0.4 nozzle' },
+  'qidi-q1-pro': { process: '0.20mm Standard @Qidi Q1 Pro', materialSuffix: '@Qidi Q1 Pro 0.4 nozzle' },
   'bambu-a1': { process: '0.20mm Standard @BBL A1', materialSuffix: '@BBL A1' },
   'bambu-a1-mini': { process: '0.20mm Standard @BBL A1M', materialSuffix: '@BBL A1M' },
   'bambu-x1c': { process: '0.20mm Standard @BBL X1C', materialSuffix: '@BBL X1C' }
