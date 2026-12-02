@@ -10,6 +10,7 @@ import type {
   ModelVersion,
   PrintJob,
   PrintSettings,
+  ProjectPlate,
   ProjectState,
   ProjectSummary,
   SliceRecord
@@ -463,6 +464,26 @@ export class ProjectService {
       }
     }
     return names
+  }
+
+  async setPlates(projectId: string, plates: ProjectPlate[] | undefined, activePlateId?: string | null): Promise<ProjectState> {
+    const project = await this.loadProject(projectId)
+    project.plates = plates && plates.length > 1 ? plates : undefined
+    project.activePlateId = project.plates ? (activePlateId ?? project.plates[0]?.id ?? null) : null
+    project.updatedAt = now()
+    await this.writeProject(project)
+    if (this.activeId === projectId) this.active = structuredClone(project)
+    return structuredClone(project)
+  }
+
+  async setActivePlate(projectId: string, plateId: string): Promise<ProjectState> {
+    const project = await this.loadProject(projectId)
+    if (!project.plates?.some((plate) => plate.id === plateId)) throw new Error('Пластина не найдена.')
+    project.activePlateId = plateId
+    project.updatedAt = now()
+    await this.writeProject(project)
+    if (this.activeId === projectId) this.active = structuredClone(project)
+    return structuredClone(project)
   }
 
   async saveJob(projectId: string, job: PrintJob): Promise<ProjectState> {

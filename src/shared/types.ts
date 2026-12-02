@@ -794,6 +794,16 @@ export interface CalibrationApplyResult {
   needsReslice: true
 }
 
+export interface ProjectPlate {
+  id: string
+  index: number
+  modelIds: string[]
+  /** Placement of each model on the bed, in millimetres. */
+  placements: Array<{ modelId: string; x: number; y: number; width: number; depth: number; rotation: 0 | 90 }>
+  sliceId?: string
+  jobId?: string
+}
+
 export interface ProjectState {
   id: string
   name: string
@@ -801,6 +811,9 @@ export interface ProjectState {
   updatedAt: string
   models: ModelRecord[]
   activeModelId: string | null
+  /** Non-empty only for projects that need more than one plate. */
+  plates?: ProjectPlate[]
+  activePlateId?: string | null
   printerId: string
   deviceId: string | null
   materialId: string
@@ -1103,6 +1116,8 @@ export type RendererApi = {
   updatePrintSettings: (patch: Partial<PrintSettings>) => Promise<IpcResult<ProjectState>>
   sliceCurrent: (request?: SliceRequest) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   slicePlates: (request?: SliceRequest) => Promise<IpcResult<SlicePlatesOutcome>>
+  slicePlate: (plateId: string) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
+  selectPlate: (plateId: string) => Promise<IpcResult<ProjectState>>
   sliceEmbedded: () => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   prepareModel: (options?: { modelId?: string; printerId?: string; deviceId?: string; materialId?: string; settings?: Partial<PrintSettings> }) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   validateSlice: (sliceId: string) => Promise<IpcResult<GcodeValidation>>

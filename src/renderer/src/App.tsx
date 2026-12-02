@@ -371,6 +371,24 @@ export default function App() {
 
   async function prepare(): Promise<void> {
     if (operation) return
+    const plateId = project?.plates?.length ? project.activePlateId ?? project.plates[0]?.id : null
+    if (plateId) {
+      setOperation({ stage: 'preparing', message: 'Готовлю выбранную пластину…', percent: 4 })
+      try {
+        const result = await window.api.slicePlate(plateId)
+        setOperation(null)
+        if (result.ok && result.data) {
+          updateProject(result.data.project)
+          notify('success', `Пластина готова: ${result.data.slice.stats?.layerCount ?? '—'} слоёв, ${result.data.slice.stats?.weightGrams?.toFixed(1) ?? '—'} г.`)
+        } else {
+          notify('error', result.error ?? 'Не удалось подготовить пластину.')
+        }
+      } catch (error) {
+        setOperation(null)
+        notify('error', error instanceof Error ? error.message : String(error))
+      }
+      return
+    }
     setOperation({ stage: 'preparing', message: 'Готовлю профили и запускаю OrcaSlicer…', percent: 4 })
     try {
       const result = await window.api.prepareModel({})
@@ -383,6 +401,16 @@ export default function App() {
       }
     } catch (error) {
       setOperation(null)
+      notify('error', error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  async function selectPlate(plateId: string): Promise<void> {
+    try {
+      const result = await window.api.selectPlate(plateId)
+      if (result.ok && result.data) updateProject(result.data)
+      else if (!result.ok) notify('error', result.error ?? 'Не удалось выбрать пластину.')
+    } catch (error) {
       notify('error', error instanceof Error ? error.message : String(error))
     }
   }
@@ -473,6 +501,7 @@ export default function App() {
               onClearChat={() => void clearChat()}
               onPrepare={() => void prepare()}
               onPreparePlates={() => void preparePlates()}
+              onSelectPlate={(plateId) => void selectPlate(plateId)}
               onOpenViewer={openViewer}
               onOpenSettings={() => setView('settings')}
               onOpenProcedure={(invite) => setMaintenanceDialog({ initial: invite, deviceId: invite.deviceId })}

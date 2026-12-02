@@ -106,29 +106,9 @@ function addPlacement(plate: WorkingPlate, item: PlateItem, rect: Rect, width: n
   plate.free = splitFree(plate.free, { x: rect.x, y: rect.y, w: width, h: depth }, gap)
 }
 
-/**
- * Greedy MaxRects packing with 0°/90° rotation. It keeps a safety gap between
- * parts so brims, supports and the moving gantry do not collide.
- */
-export function packPlates(items: PlateItem[], options: PackOptions): PlatePlanResult {
-  const margin = options.margin ?? 6
-  const gap = options.gap ?? 3
-  const usableWidth = options.bedWidth - margin * 2
-  const usableDepth = options.bedDepth - margin * 2
-  if (usableWidth <= 0 || usableDepth <= 0) throw new Error('Рабочая область принтера слишком мала для упаковки.')
-
-  const skipped: PlatePlanResult['skipped'] = []
-  const usable = items.filter((item) => {
-    const fits = (item.width <= usableWidth + 0.001 && item.depth <= usableDepth + 0.001)
-      || (item.depth <= usableWidth + 0.001 && item.width <= usableDepth + 0.001)
-    if (!fits) skipped.push({ id: item.id, name: item.name, reason: `Деталь ${item.width.toFixed(1)}×${item.depth.toFixed(1)} мм не помещается на стол ${options.bedWidth}×${options.bedDepth} мм даже с поворотом.` })
-    return fits
-  })
-
-  usable.sort((a, b) => Math.max(b.width, b.depth) - Math.max(a.width, a.depth) || b.width * b.depth - a.width * a.depth)
+function packWithOrder(items: PlateItem[], order: PlateItem[], usableWidth: number, usableDepth: number, margin: number, gap: number): WorkingPlate[] {
   const plates: WorkingPlate[] = []
-
-  for (const item of usable) {
+  for (const item of order) {
     const candidates: Array<{ rotation: 0 | 90; width: number; depth: number }> = [
       { rotation: 0, width: item.width, depth: item.depth },
       { rotation: 90, width: item.depth, depth: item.width }
@@ -157,10 +137,47 @@ export function packPlates(items: PlateItem[], options: PackOptions): PlatePlanR
       usedArea: 0
     }
     const rotation = rotations[0]
-    const rect = { x: margin, y: margin, w: rotation.width, h: rotation.depth }
-    addPlacement(plate, item, rect, rotation.width, rotation.depth, rotation.rotation, gap)
+    addPlacement(plate, item, { x: margin, y: margin, w: rotation.width, h: rotation.depth }, rotation.width, rotation.depth, rotation.rotation, gap)
     plates.push(plate)
   }
+  return plates
+}
+
+/**
+ * Greedy MaxRects packing with 0°/90° rotation. It keeps a safety gap between
+ * parts so brims, supports and the moving gantry do not collide. Several sort
+ * orders are tried and the plan with the fewest plates wins, which avoids
+ * splitting a project into more plates than necessary.
+ */
+export function packPlates(items: PlateItem[], options: PackOptions): PlatePlanResult {
+  const margin = options.margin ?? 6
+  const gap = options.gap ?? 3
+  const usableWidth = options.bedWidth - margin * 2
+  const usableDepth = options.bedDepth - margin * 2
+  if (usableWidth <= 0 || usableDepth <= 0) throw new Error('Рабочая область принтера слишком мала для упаковки.')
+
+  const skipped: PlatePlanResult['skipped'] = []
+  const usable = items.filter((item) => {
+    const fits = (item.width <= usableWidth + 0.001 && item.depth <= usableDepth + 0.001)
+      || (item.depth <= usableWidth + 0.001 && item.width <= usableDepth + 0.001)
+    if (!fits) skipped.push({ id: item.id, name: item.name, reason: `Деталь ${item.width.toFixed(1)}×${item.depth.toFixed(1)} мм не помещается на стол ${options.bedWidth}×${options.bedDepth} мм даже с поворотом.` })
+    return fits
+  })
+
+  const byArea = (a: PlateItem, b: PlateItem): number => b.width * b.depth - a.width * a.depth
+  const byLongSide = (a: PlateItem, b: PlateItem): number => Math.max(b.width, b.depth) - Math.max(a.width, a.depth) || byArea(a, b)
+  const byPerimeter = (a: PlateItem, b: PlateItem): number => (b.width + b.depth) - (a.width + a.depth) || byArea(a, b)
+  const orders = [byArea, byLongSide, byPerimeter]
+
+  let bestPlates: WorkingPlate[] | null = null
+  for (const order of orders) {
+    const plates = packWithOrder(usable, [...usable].sort(order), usableWidth, usableDepth, margin, gap)
+    if (!bestPlates || plates.length < bestPlates.length) {
+      bestPlates = plates
+      if (plates.length <= 1) break
+    }
+  }
+  const plates = bestPlates ?? []
 
   return {
     plates: plates.map((plate, index) => ({ index: index + 1, placements: plate.placements, usedArea: plate.usedArea })),

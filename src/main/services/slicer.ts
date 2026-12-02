@@ -565,7 +565,152 @@ export class SliceService {
       })
     }
     onProgress?.({ stage: 'done', percent: 100, message: `Готово пластин: ${plates.length}.` })
-    return { project: this.projects.getActive(), plates, skipped }
+    const storedPlates = plates.map((summary) => {
+      const planPlate = plan.plates.find((item) => item.index === summary.index)
+      return {
+        id: crypto.randomUUID(),
+        index: summary.index,
+        modelIds: summary.modelIds,
+        placements: (planPlate?.placements ?? []).map((placement) => ({
+          modelId: placement.id,
+          x: placement.x,
+          y: placement.y,
+          width: placement.width,
+          depth: placement.depth,
+          rotation: placement.rotation
+        })),
+        sliceId: summary.slice.id,
+        jobId: summary.jobId
+      }
+    })
+    const updatedProject = await this.projects.setPlates(project.id, storedPlates, storedPlates[0]?.id)
+    return { project: updatedProject, plates, skipped }
+  }
+
+  /** Slices one stored plate again (after switching plates in the UI). */
+  async slicePlate(projectId: string, plateId: string, onProgress?: (progress: SliceProgress) => void): Promise<SliceOutcome> {
+    const project = await this.projects.openProject(projectId)
+    const plate = project.plates?.find((item) => item.id === plateId)
+    if (!plate) throw new Error('Пластина не найдена. Нажмите «Разложить по пластинам», чтобы построить раскладку заново.')
+    const printer = getPrinter(project.printerId)
+    const material = getMaterial(project.materialId)
+    const activeDevice = project.deviceId ? this.devices?.get(project.deviceId) : undefined
+    const baseSettings = activeDevice
+      ? { ...activeDevice.settings, nozzleDiameter: activeDevice.nozzleDiameter }
+      : project.settings
+    const settings = { ...baseSettings, nozzleDiameter: baseSettings.nozzleDiameter ?? printer.nozzleDiameter }
+    const materialColor = project.materialColor || material.color
+    let speedPlan: SliceRecord['speedPlan']
+    if ((settings.speedMode ?? 'auto') === 'auto') {
+      const profileSpeeds = await this.profiles.speedDefaults(printer.id, settings.nozzleDiameter ?? printer.nozzleDiameter)
+      const analysis = project.models.find((model) => plate.modelIds.includes(model.id))?.versions[0]?.analysis
+      const plan = planAdaptiveSpeeds({ profile: profileSpeeds, material, analysis: analysis ?? ({ dimensions: { x: 0, y: 0, z: 0 } } as any), settings })
+      Object.assign(settings, plan.settings, { speedMode: 'auto' })
+      speedPlan = { strategy: plan.strategy, notes: plan.notes, sources: plan.sources }
+    }
+
+    const items: Array<PlateItem & { positions: Float32Array; versionId: string }> = []
+    for (const placement of plate.placements) {
+      const model = project.models.find((item) => item.id === placement.modelId)
+      const version = model ? activeVersion(project, model.id) : null
+      if (!model || !version) throw new Error('Модель пластины не найдена. Постройте раскладку заново.')
+      const mesh = await this.projects.readGeometry(project.id, model.id, version.id)
+      items.push({
+        id: model.id,
+        name: model.name,
+        width: placement.width,
+        depth: placement.depth,
+        height: version.analysis.dimensions.z,
+        positions: new Float32Array(mesh.buffer.buffer, mesh.buffer.byteOffset, mesh.buffer.byteLength / 4),
+        versionId: version.id
+      })
+    }
+    const planPlate: PlatePlan = {
+      index: plate.index,
+      placements: plate.placements.map((placement) => ({
+        id: placement.modelId,
+        name: project.models.find((model) => model.id === placement.modelId)?.name ?? 'Деталь',
+        x: placement.x,
+        y: placement.y,
+        width: placement.width,
+        depth: placement.depth,
+        rotation: placement.rotation
+      })),
+      usedArea: plate.placements.reduce((sum, placement) => sum + placement.width * placement.depth, 0)
+    }
+
+    const plateLabel = `Пластина ${plate.index}`
+    onProgress?.({ stage: 'slicing', percent: 20, message: `${plateLabel}: ${planPlate.placements.length} дет. — режет OrcaSlicer…` })
+    const sliceId = crypto.randomUUID()
+    const sliceDir = join(this.projects.getActiveDir(), 'slices', sliceId)
+    const profileDir = join(sliceDir, 'profiles')
+    await mkdir(profileDir, { recursive: true })
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, settings, materialColor)
+    const inputPath = join(sliceDir, 'input.3mf')
+    await writeFile(inputPath, buildPlate3MF(items, planPlate))
+    const startedAt = new Date()
+    const result = await this.orca.slice({
+      modelPath: inputPath,
+      outputDir: join(sliceDir, 'sliced'),
+      profilesDir: profileDir,
+      logPath: join(sliceDir, 'orca.log'),
+      settingsPath: prepared.settingsPath,
+      filamentPath: prepared.filamentPath,
+      effectivePath: join(sliceDir, 'effective-settings.json')
+    })
+    let stats: SliceStats | null = null
+    try {
+      if (result.statsPath) stats = parseSliceStats(JSON.parse(await readFile(result.statsPath, 'utf8')))
+    } catch {
+      stats = null
+    }
+    let validation: GcodeValidation | null = null
+    if (result.gcodePath) {
+      try {
+        validation = await validateGcode(result.gcodePath, printer, material, stats)
+      } catch (error) {
+        validation = {
+          status: 'invalid',
+          checkedAt: new Date().toISOString(),
+          issues: [{ code: 'validation_failed', severity: 'error', title: 'Проверка G-code не выполнена', description: error instanceof Error ? error.message : String(error) }],
+          facts: {}
+        }
+      }
+    }
+    const first = planPlate.placements[0]
+    const firstItem = items.find((item) => item.id === first.id)!
+    const slice: SliceRecord = {
+      id: sliceId,
+      modelId: first.id,
+      versionId: firstItem.versionId,
+      printerId: printer.id,
+      deviceId: activeDevice?.id ?? project.deviceId ?? undefined,
+      materialId: material.id,
+      materialColor,
+      settings,
+      status: result.ok ? 'completed' : 'failed',
+      createdAt: startedAt.toISOString(),
+      durationMs: result.durationMs,
+      gcodePath: result.gcodePath ? this.projects.rel(project.id, result.gcodePath) : undefined,
+      threeMfPath: result.threeMfPath ? this.projects.rel(project.id, result.threeMfPath) : undefined,
+      statsPath: result.statsPath ? this.projects.rel(project.id, result.statsPath) : undefined,
+      settingsPath: this.projects.rel(project.id, prepared.settingsPath),
+      logPath: existsSync(join(sliceDir, 'orca.log')) ? this.projects.rel(project.id, join(sliceDir, 'orca.log')) : undefined,
+      profileNotes: [...prepared.notes, `${plateLabel}: ${planPlate.placements.length} деталей.`],
+      stats,
+      validation,
+      speedPlan,
+      plateIndex: plate.index,
+      plateLabel,
+      error: result.ok ? undefined : (result.stderr.trim() || `OrcaSlicer завершился с кодом ${result.exitCode ?? '—'} без G-code.`)
+    }
+    const updated = await this.projects.saveSlice(project.id, slice)
+    if (!result.ok) throw new Error(slice.error || `${plateLabel}: OrcaSlicer не создал G-code.`)
+    const withJob = await this.jobs.createPrepared(updated, slice)
+    const job = withJob.jobs.find((item) => item.sliceId === slice.id)
+    const nextPlates = (this.projects.getActive().plates ?? []).map((item) => item.id === plate.id ? { ...item, sliceId: slice.id, jobId: job?.id } : item)
+    const finalProject = await this.projects.setPlates(project.id, nextPlates, plate.id)
+    return { slice, project: finalProject }
   }
 
   async sliceEmbedded(onProgress?: (progress: SliceProgress) => void): Promise<SliceOutcome> {

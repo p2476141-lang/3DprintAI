@@ -221,6 +221,12 @@ h1, h2, h3, p { margin: 0; }
 .rail-inner { padding: 20px 16px 22px; display: flex; flex-direction: column; gap: 10px; }
 .rail-head { display: flex; align-items: center; justify-content: space-between; padding: 0 3px 2px; font-size: 15px; font-weight: 700; color: #21344e; }
 .rail-count { font-size: 10.5px; color: #91a0b5; font-weight: 500; }
+.rail-plates { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.rail-plate-tab { flex: 1 1 auto; min-width: 84px; padding: 6px 9px; border: 1px solid #dfe9f6; border-radius: 9px; background: #fff; text-align: left; cursor: pointer; }
+.rail-plate-tab span { display: block; font-size: 11.5px; font-weight: 650; color: #33465e; }
+.rail-plate-tab small { display: block; margin-top: 1px; font-size: 9.5px; color: #93a1b4; }
+.rail-plate-tab.active { border-color: #2d7eea; background: #f2f7ff; box-shadow: 0 0 0 1px #2d7eea inset; }
+.rail-plate-tab.active span { color: #1c5fc4; }
 .rail-model-card { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid #e3ebf7; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-sm); }
 .rail-model-card .viewer3d { height: 160px; border-radius: 0; }
 .rail-model-info { display: flex; align-items: center; gap: 7px; padding: 10px 11px 4px; font-size: 11.5px; font-weight: 650; color: #3a4c64; min-width: 0; }

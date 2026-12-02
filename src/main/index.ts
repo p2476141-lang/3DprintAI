@@ -570,6 +570,29 @@ function registerIpc(): void {
     }
   })
 
+  ipcMain.handle('slice:plate', async (_event, plateId: string) => {
+    try {
+      const project = projectService.getActive()
+      const outcome = await slices.slicePlate(project.id, plateId, (progress) => send('operation:progress', { ...progress, operation: 'slice' }))
+      broadcastProject()
+      void broadcastBootstrap()
+      return { ok: true, data: { project: outcome.project, slice: outcome.slice } }
+    } catch (error) {
+      broadcastProject()
+      return { ok: false, error: slices.summarizeFailure(error) }
+    }
+  })
+
+  ipcMain.handle('project:select-plate', async (_event, plateId: string) => {
+    try {
+      const project = await projectService.setActivePlate(projectService.getActive().id, plateId)
+      broadcastProject()
+      return { ok: true, data: project }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+
   ipcMain.handle('slice:embedded', async () => {
     try {
       const outcome = await slices.sliceEmbedded((progress) => send('operation:progress', { ...progress, operation: 'slice' }))

@@ -35,6 +35,7 @@ interface AIViewProps {
   onClearChat: () => void
   onPrepare: () => void
   onPreparePlates: () => void
+  onSelectPlate: (plateId: string) => void
   onOpenViewer: () => void
   onOpenSettings: () => void
   onOpenProcedure: (invite: { deviceId: string; procedureId: string; title: string; sourceUrl: string }) => void
@@ -42,7 +43,7 @@ interface AIViewProps {
   notify: (tone: 'success' | 'error' | 'info', text: string) => void
 }
 
-export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onClearChat, onPrepare, onPreparePlates, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
+export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onClearChat, onPrepare, onPreparePlates, onSelectPlate, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [lightbox, setLightbox] = useState<string | null>(null)
@@ -226,7 +227,7 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
 
       <div className="project-rail">
         <div className="rail-inner">
-          <ProjectRail project={project} data={data} slice={slice} printJob={printJob} printDevice={printDevice} onBootstrap={onBootstrap} notify={notify} onOpenSettings={onOpenSettings} onImport={onImport} onPrepare={onPrepare} onPreparePlates={onPreparePlates} onOpenViewer={onOpenViewer} aiBusy={aiBusy} />
+          <ProjectRail project={project} data={data} slice={slice} printJob={printJob} printDevice={printDevice} onBootstrap={onBootstrap} notify={notify} onOpenSettings={onOpenSettings} onImport={onImport} onPrepare={onPrepare} onPreparePlates={onPreparePlates} onSelectPlate={onSelectPlate} onOpenViewer={onOpenViewer} aiBusy={aiBusy} />
           <CutPlanPanel project={project} onBootstrap={onBootstrap} notify={notify} />
         </div>
       </div>
@@ -544,7 +545,7 @@ function TaskRow({ done, label, detail, active = false }: { done: boolean; label
   )
 }
 
-function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettings, onImport, onPrepare, onPreparePlates, onOpenViewer, aiBusy, onBootstrap, notify }: {
+function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettings, onImport, onPrepare, onPreparePlates, onSelectPlate, onOpenViewer, aiBusy, onBootstrap, notify }: {
   project: ProjectState
   data: BootstrapData
   slice: SliceRecord | null
@@ -554,6 +555,7 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
   onImport: () => void
   onPrepare: () => void
   onPreparePlates: () => void
+  onSelectPlate: (plateId: string) => void
   onOpenViewer: () => void
   aiBusy: boolean
   onBootstrap: (data: BootstrapData) => void
@@ -574,6 +576,25 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
   return (
     <>
       <div className="rail-head"><span>Проект</span><span className="rail-count">{project.models.length} {project.models.length === 1 ? 'модель' : 'модели'}</span></div>
+      {project.plates && project.plates.length > 1 && (
+        <div className="rail-plates">
+          {project.plates.map((plate) => {
+            const job = project.jobs.find((item) => item.id === plate.jobId)
+            const state = job?.status === 'completed' ? 'готово' : job?.status === 'printing' || job?.status === 'starting' ? 'печать' : job?.status === 'uploaded' ? 'на принтере' : job ? 'подготовлено' : 'не подготовлено'
+            return (
+              <button
+                key={plate.id}
+                className={`rail-plate-tab ${plate.id === project.activePlateId ? 'active' : ''}`}
+                onClick={() => onSelectPlate(plate.id)}
+                title={`${plate.modelIds.length} деталей · ${state}`}
+              >
+                <span>Пластина {plate.index}</span>
+                <small>{plate.modelIds.length} дет. · {state}</small>
+              </button>
+            )
+          })}
+        </div>
+      )}
       {model && version ? (
         <button className="rail-model-card" onClick={onOpenViewer}>
           <Viewer3D compact modelId={model.id} versionId={version.id} color={materialColor} />
@@ -632,6 +653,11 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
           {project.models.length > 1 && (
             <button className="rail-primary" onClick={onPreparePlates} disabled={aiBusy || !model} title="Разложить все объекты по пластинам с поворотом и напечатать по очереди">
               <FileCode2 size={16} /> Разложить по пластинам ({project.models.length})
+            </button>
+          )}
+          {project.plates && project.plates.length > 1 && (
+            <button className="rail-primary" onClick={onPreparePlates} disabled={aiBusy || !model} title="Пересчитать раскладку и заново подготовить все пластины">
+              <FileCode2 size={16} /> Пересчитать пластины
             </button>
           )}
         </>

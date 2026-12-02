@@ -31,6 +31,8 @@ const api: RendererApi = {
   updatePrintSettings: (patch) => ipcRenderer.invoke('project:update-settings', patch),
   sliceCurrent: (request = {}) => ipcRenderer.invoke('slice:current', request),
   slicePlates: (request = {}) => ipcRenderer.invoke('slice:plates', request),
+  slicePlate: (plateId) => ipcRenderer.invoke('slice:plate', plateId),
+  selectPlate: (plateId) => ipcRenderer.invoke('project:select-plate', plateId),
   sliceEmbedded: () => ipcRenderer.invoke('slice:embedded'),
   prepareModel: (options = {}) => ipcRenderer.invoke('slice:prepare', options),
   validateSlice: (sliceId) => ipcRenderer.invoke('slice:validate', sliceId),
