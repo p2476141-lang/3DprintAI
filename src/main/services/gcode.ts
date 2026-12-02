@@ -253,7 +253,7 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
         min: { x: printMinX, y: printMinY, z: Math.max(0, printMinZ) },
         max: { x: printMaxX, y: printMaxY, z: printMaxZ }
       }
-  const endCommands = lines.slice(-120).map((l) => l.trim()).filter((l) => /^(M104|M140|M84|M18|END_PRINT)\b/i.test(l)).slice(-8)
+  const endCommands = lines.slice(-1200).map((l) => l.trim()).filter((l) => /^(M104|M140|M84|M18|END_PRINT|PRINT_END|TURN_OFF_HEATERS|SET_HEATER_TEMPERATURE)\b/i.test(l)).slice(-8)
   return {
     preview: {
       sliceId: '',
