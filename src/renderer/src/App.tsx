@@ -371,24 +371,6 @@ export default function App() {
 
   async function prepare(): Promise<void> {
     if (operation) return
-    const plateId = project?.plates?.length ? project.activePlateId ?? project.plates[0]?.id : null
-    if (plateId) {
-      setOperation({ stage: 'preparing', message: 'Готовлю выбранную пластину…', percent: 4 })
-      try {
-        const result = await window.api.slicePlate(plateId)
-        setOperation(null)
-        if (result.ok && result.data) {
-          updateProject(result.data.project)
-          notify('success', `Пластина готова: ${result.data.slice.stats?.layerCount ?? '—'} слоёв, ${result.data.slice.stats?.weightGrams?.toFixed(1) ?? '—'} г.`)
-        } else {
-          notify('error', result.error ?? 'Не удалось подготовить пластину.')
-        }
-      } catch (error) {
-        setOperation(null)
-        notify('error', error instanceof Error ? error.message : String(error))
-      }
-      return
-    }
     setOperation({ stage: 'preparing', message: 'Готовлю профили и запускаю OrcaSlicer…', percent: 4 })
     try {
       const result = await window.api.prepareModel({})
@@ -405,42 +387,12 @@ export default function App() {
     }
   }
 
-  async function selectPlate(plateId: string): Promise<void> {
-    try {
-      const result = await window.api.selectPlate(plateId)
-      if (result.ok && result.data) updateProject(result.data)
-      else if (!result.ok) notify('error', result.error ?? 'Не удалось выбрать пластину.')
-    } catch (error) {
-      notify('error', error instanceof Error ? error.message : String(error))
-    }
-  }
-
   async function selectModel(modelId: string): Promise<void> {
     try {
       const result = await window.api.selectModel(modelId)
       if (result.ok && result.data) updateProject(result.data)
       else if (!result.ok) notify('error', result.error ?? 'Не удалось выбрать модель.')
     } catch (error) {
-      notify('error', error instanceof Error ? error.message : String(error))
-    }
-  }
-
-  async function preparePlates(): Promise<void> {
-    if (operation) return
-    setOperation({ stage: 'preparing', message: 'Раскладываю детали по пластинам…', percent: 4 })
-    try {
-      const result = await window.api.planPlates({})
-      setOperation(null)
-      if (result.ok && result.data) {
-        updateProject(result.data.project)
-        const skipped = result.data.skipped.length
-        const count = result.data.project.plates?.length ?? 0
-        notify('success', `Разложено пластин: ${count}.${skipped ? ` Не поместилось: ${skipped}.` : ''}`)
-      } else {
-        notify('error', result.error ?? 'Не удалось разложить детали по пластинам.')
-      }
-    } catch (error) {
-      setOperation(null)
       notify('error', error instanceof Error ? error.message : String(error))
     }
   }
@@ -511,8 +463,6 @@ export default function App() {
               onRemovePhoto={(photoId) => void removePhoto(photoId)}
               onClearChat={() => void clearChat()}
               onPrepare={() => void prepare()}
-              onPreparePlates={() => void preparePlates()}
-              onSelectPlate={(plateId) => void selectPlate(plateId)}
               onSelectModel={(modelId) => void selectModel(modelId)}
               onOpenViewer={openViewer}
               onOpenSettings={() => setView('settings')}

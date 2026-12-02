@@ -554,61 +554,6 @@ function registerIpc(): void {
     }
   })
 
-  ipcMain.handle('slice:plates', async (_event, request: SliceRequest = {}) => {
-    try {
-      let project = projectService.getActive()
-      if (request.printerId) project = await projectService.setPrinter(project.id, request.printerId)
-      if (request.materialId) project = await projectService.setMaterial(project.id, request.materialId)
-      if (request.settings) project = await updateActivePrinterSettings(request.settings)
-      const outcome = await slices.slicePlates(project.id, request, (progress) => send('operation:progress', { ...progress, operation: 'slice' }))
-      broadcastProject()
-      void broadcastBootstrap()
-      return { ok: true, data: outcome }
-    } catch (error) {
-      broadcastProject()
-      return { ok: false, error: slices.summarizeFailure(error) }
-    }
-  })
-
-  ipcMain.handle('plates:plan', async (_event, request: SliceRequest = {}) => {
-    try {
-      let project = projectService.getActive()
-      if (request.printerId) project = await projectService.setPrinter(project.id, request.printerId)
-      if (request.materialId) project = await projectService.setMaterial(project.id, request.materialId)
-      if (request.settings) project = await updateActivePrinterSettings(request.settings)
-      const outcome = await slices.planPlates(project.id, request, (progress) => send('operation:progress', { ...progress, operation: 'slice' }))
-      broadcastProject()
-      void broadcastBootstrap()
-      return { ok: true, data: outcome }
-    } catch (error) {
-      broadcastProject()
-      return { ok: false, error: slices.summarizeFailure(error) }
-    }
-  })
-
-  ipcMain.handle('slice:plate', async (_event, plateId: string) => {
-    try {
-      const project = projectService.getActive()
-      const outcome = await slices.slicePlate(project.id, plateId, (progress) => send('operation:progress', { ...progress, operation: 'slice' }))
-      broadcastProject()
-      void broadcastBootstrap()
-      return { ok: true, data: { project: outcome.project, slice: outcome.slice } }
-    } catch (error) {
-      broadcastProject()
-      return { ok: false, error: slices.summarizeFailure(error) }
-    }
-  })
-
-  ipcMain.handle('project:select-plate', async (_event, plateId: string) => {
-    try {
-      const project = await projectService.setActivePlate(projectService.getActive().id, plateId)
-      broadcastProject()
-      return { ok: true, data: project }
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : String(error) }
-    }
-  })
-
   ipcMain.handle('slice:embedded', async () => {
     try {
       const outcome = await slices.sliceEmbedded((progress) => send('operation:progress', { ...progress, operation: 'slice' }))

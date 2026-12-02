@@ -156,12 +156,6 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
     () => [...project.jobs].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
     [project.jobs]
   )
-  const plateJobs = useMemo(
-    () => [...project.jobs].filter((job) => job.plateLabel).sort((left, right) => (left.plateIndex ?? 0) - (right.plateIndex ?? 0)),
-    [project.jobs]
-  )
-  const nextPlate = plateJobs.find((job) => job.status === 'prepared' || job.status === 'uploaded')
-  const showNextPlate = Boolean(nextPlate && plateJobs.some((job) => job.status === 'completed' || job.status === 'cancelled'))
 
   const latestJobByDevice = useMemo(() => {
     const map = new Map<string, PrintJob>()
@@ -928,18 +922,6 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
             </button>
           </div>
         </div>
-
-        {showNextPlate && nextPlate && (
-          <div className="plate-queue">
-            <div>
-              <strong>Следующая пластина: {nextPlate.plateLabel}</strong>
-              <small>{nextPlate.status === 'uploaded' ? 'Файл уже на принтере — можно запускать.' : 'Файл ещё не загружен на принтер.'}</small>
-            </div>
-            <button className="primary-button" onClick={() => nextPlate.status === 'uploaded' ? void requestJobStart(nextPlate) : void uploadJobGcode(nextPlate)}>
-              {nextPlate.status === 'uploaded' ? 'Запустить' : 'Загрузить'}
-            </button>
-          </div>
-        )}
 
         {sortedJobs.length === 0 ? (
           <div className="printers-empty">

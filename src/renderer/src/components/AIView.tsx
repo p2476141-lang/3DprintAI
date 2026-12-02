@@ -34,8 +34,6 @@ interface AIViewProps {
   onRemovePhoto: (photoId: string) => void
   onClearChat: () => void
   onPrepare: () => void
-  onPreparePlates: () => void
-  onSelectPlate: (plateId: string) => void
   onSelectModel: (modelId: string) => void
   onOpenViewer: () => void
   onOpenSettings: () => void
@@ -44,7 +42,7 @@ interface AIViewProps {
   notify: (tone: 'success' | 'error' | 'info', text: string) => void
 }
 
-export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onClearChat, onPrepare, onPreparePlates, onSelectPlate, onSelectModel, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
+export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onClearChat, onPrepare, onSelectModel, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [lightbox, setLightbox] = useState<string | null>(null)
@@ -53,14 +51,9 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const model = activeModel(project)
   const version = activeVersion(project)
-  const activePlate = project.plates?.find((plate) => plate.id === project.activePlateId) ?? project.plates?.[0] ?? null
-  // When the project is split into plates, the rail must show the slice and job
-  // of the selected plate, not the newest slice of the active model.
-  const plateSlice = activePlate?.sliceId ? project.slices.find((item) => item.id === activePlate.sliceId) ?? null : null
-  const slice = plateSlice ?? latestSlice(project, model?.id)
+  const slice = latestSlice(project, model?.id)
   const printJob: PrintJob | null = slice
-    ? project.jobs.find((job) => job.sliceId === slice.id)
-      ?? (plateSlice ? null : project.jobs.filter((job) => job.modelId === slice.modelId).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0] ?? null)
+    ? project.jobs.find((job) => job.sliceId === slice.id) ?? project.jobs.filter((job) => job.modelId === slice.modelId).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0] ?? null
     : null
   const printDevice = printJob ? data.devices.find((device) => device.id === printJob.deviceId) : undefined
   const ready = data.aiStatus.available
@@ -233,7 +226,7 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
 
       <div className="project-rail">
         <div className="rail-inner">
-          <ProjectRail project={project} data={data} slice={slice} printJob={printJob} printDevice={printDevice} onBootstrap={onBootstrap} notify={notify} onOpenSettings={onOpenSettings} onImport={onImport} onPrepare={onPrepare} onPreparePlates={onPreparePlates} onSelectPlate={onSelectPlate} onSelectModel={onSelectModel} onOpenViewer={onOpenViewer} aiBusy={aiBusy} />
+          <ProjectRail project={project} data={data} slice={slice} printJob={printJob} printDevice={printDevice} onBootstrap={onBootstrap} notify={notify} onOpenSettings={onOpenSettings} onImport={onImport} onPrepare={onPrepare} onSelectModel={onSelectModel} onOpenViewer={onOpenViewer} aiBusy={aiBusy} />
           <CutPlanPanel project={project} onBootstrap={onBootstrap} notify={notify} />
         </div>
       </div>
@@ -551,7 +544,7 @@ function TaskRow({ done, label, detail, active = false }: { done: boolean; label
   )
 }
 
-function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettings, onImport, onPrepare, onPreparePlates, onSelectPlate, onSelectModel, onOpenViewer, aiBusy, onBootstrap, notify }: {
+function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettings, onImport, onPrepare, onSelectModel, onOpenViewer, aiBusy, onBootstrap, notify }: {
   project: ProjectState
   data: BootstrapData
   slice: SliceRecord | null
@@ -560,8 +553,6 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
   onOpenSettings: () => void
   onImport: () => void
   onPrepare: () => void
-  onPreparePlates: () => void
-  onSelectPlate: (plateId: string) => void
   onSelectModel: (modelId: string) => void
   onOpenViewer: () => void
   aiBusy: boolean
@@ -577,21 +568,8 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
     : null
   const model = activeModel(project)
   const version = activeVersion(project)
-  const activePlate = project.plates?.find((plate) => plate.id === project.activePlateId) ?? project.plates?.[0] ?? null
   const activeSettings = device ? { ...device.settings, nozzleDiameter: device.nozzleDiameter } : project.settings
   const validation = slice?.validation
-  const bed = printer?.buildVolume ?? { x: 256, y: 256, z: 256 }
-  const modelFootprints = project.models
-    .map((item) => activeVersion(project, item.id)?.analysis.dimensions)
-    .filter((dims): dims is { x: number; y: number; z: number } => Boolean(dims))
-  const totalFootprint = modelFootprints.reduce((sum, dims) => sum + dims.x * dims.y, 0)
-  const anyModelTooBig = modelFootprints.some((dims) => dims.x > bed.x || dims.y > bed.y)
-  // Packing is useful whenever more than one model exists: even parts that fit
-  // one bed must be combined into a single 3MF to print them in one go.
-  const needsPlateLayout = modelFootprints.length > 1
-  const oversizedModels = anyModelTooBig
-    ? modelFootprints.filter((dims) => dims.x > bed.x || dims.y > bed.y).length
-    : 0
   const label = !slice ? 'Ожидает подготовки' : validation?.status === 'valid' ? 'Ошибок не найдено' : validation?.status === 'warning' ? 'Есть предупреждения' : validation?.status === 'invalid' ? 'Есть ошибки' : 'Слайсинг выполнен'
   return (
     <>
@@ -610,48 +588,7 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
           ))}
         </div>
       )}
-      {project.plates && project.plates.length > 1 && (
-        <div className="rail-plates">
-          {project.plates.map((plate) => {
-            const job = project.jobs.find((item) => item.id === plate.jobId)
-            const state = job?.status === 'completed' ? 'готово' : job?.status === 'printing' || job?.status === 'starting' ? 'печать' : job?.status === 'uploaded' ? 'на принтере' : job ? 'подготовлено' : 'не подготовлено'
-            return (
-              <button
-                key={plate.id}
-                className={`rail-plate-tab ${plate.id === project.activePlateId ? 'active' : ''}`}
-                onClick={() => onSelectPlate(plate.id)}
-                title={`${plate.modelIds.length} деталей · ${state}`}
-              >
-                <span>Пластина {plate.index}</span>
-                <small>{plate.modelIds.length} дет. · {state}</small>
-              </button>
-            )
-          })}
-        </div>
-      )}
-      {activePlate ? (
-        <div className="rail-model-card rail-plate-card">
-          <Viewer3D
-            compact
-            plateModels={activePlate.placements.map((placement) => ({
-              modelId: placement.modelId,
-              versionId: project.models.find((item) => item.id === placement.modelId)?.activeVersionId,
-              x: placement.x,
-              y: placement.y,
-              rotation: placement.rotation
-            }))}
-            bedWidth={printer?.buildVolume.x ?? 256}
-            bedDepth={printer?.buildVolume.y ?? 256}
-            color={materialColor}
-            emptyLabel="Пластина пуста"
-          />
-          <div className="rail-model-info">
-            <span className="file-badge"><FileCode2 size={13} /></span>
-            <span title={`Пластина ${activePlate.index}`}>Пластина {activePlate.index} · {activePlate.placements.length} дет.</span>
-          </div>
-          <div className="rail-model-meta">Стол {printer?.buildVolume.x ?? 256}×{printer?.buildVolume.y ?? 256} мм · раскладка с поворотом</div>
-        </div>
-      ) : model && version ? (
+      {model && version ? (
         <button className="rail-model-card" onClick={onOpenViewer}>
           <Viewer3D compact modelId={model.id} versionId={version.id} color={materialColor} bedWidth={printer?.buildVolume.x ?? 256} bedDepth={printer?.buildVolume.y ?? 256} />
           <div className="rail-model-info">
@@ -705,25 +642,9 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
         )}
       </div>
 
-      {slice?.status !== 'completed' ? (
-        <>
-          <button className="rail-primary" onClick={onPrepare} disabled={aiBusy || !model}><Sparkles size={16} /> {aiBusy ? 'Подготовка…' : activePlate ? `Подготовить пластину ${activePlate.index}` : 'Подготовить G-code'}</button>
-          {needsPlateLayout && !project.plates?.length && (
-            <button className="rail-primary" onClick={onPreparePlates} disabled={aiBusy || !model} title="Разложить все объекты по пластинам с поворотом и напечатать по очереди">
-              <FileCode2 size={16} /> Разложить по пластинам ({project.models.length} {plural(project.models.length, 'модель', 'модели', 'моделей')})
-            </button>
-          )}
-          {project.plates && project.plates.length > 1 && (
-            <button className="rail-primary" onClick={onPreparePlates} disabled={aiBusy || !model} title="Пересчитать раскладку и заново подготовить все пластины">
-              <FileCode2 size={16} /> Пересчитать пластины
-            </button>
-          )}
-        </>
-      ) : project.plates && project.plates.length > 1 ? (
-        <button className="rail-primary" onClick={onPreparePlates} disabled={aiBusy || !model} title="Пересчитать раскладку и заново подготовить все пластины">
-          <FileCode2 size={16} /> Пересчитать пластины
-        </button>
-      ) : null}
+      {slice?.status !== 'completed' && (
+        <button className="rail-primary" onClick={onPrepare} disabled={aiBusy || !model}><Sparkles size={16} /> {aiBusy ? 'Подготовка…' : 'Подготовить G-code'}</button>
+      )}
     </>
   )
 }

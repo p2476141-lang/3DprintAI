@@ -710,22 +710,11 @@ export class ProjectService {
     parsed.deviceId ??= null
     parsed.materialColor ??= getMaterial(parsed.materialId).color
     parsed.settings = { ...DEFAULT_PRINT_SETTINGS, ...(parsed.settings ?? {}) }
-    // Drop a stale plate layout: every plate must reference existing models and
-    // (when sliced) an existing slice. Otherwise the rail shows phantom plates.
-    if (parsed.plates?.length) {
-      const modelIds = new Set(parsed.models.map((model) => model.id))
-      const sliceIds = new Set(parsed.slices.map((slice) => slice.id))
-      const valid = parsed.plates.filter((plate) =>
-        plate.modelIds.length > 0
-        && plate.modelIds.every((id) => modelIds.has(id))
-        && (!plate.sliceId || sliceIds.has(plate.sliceId))
-      )
-      parsed.plates = valid.length > 1 ? valid : undefined
-      parsed.activePlateId = parsed.plates?.some((plate) => plate.id === parsed.activePlateId) ? parsed.activePlateId : parsed.plates?.[0]?.id ?? null
-    } else {
-      parsed.plates = undefined
-      parsed.activePlateId = null
-    }
+    // Multi-plate layout was removed; drop its metadata from older projects.
+    parsed.plates = undefined
+    parsed.activePlateId = null
+    parsed.jobs = (parsed.jobs ?? []).map(({ plateLabel: _plateLabel, plateIndex: _plateIndex, ...job }) => job)
+    parsed.slices = (parsed.slices ?? []).map(({ plateLabel: _plateLabel, plateIndex: _plateIndex, ...slice }) => slice)
     parsed.cutPlans = (parsed.cutPlans ?? []).map((plan) => ({
       ...plan,
       connectionReason: repairMojibake(plan.connectionReason),
