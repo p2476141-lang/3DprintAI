@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Archive, Box, CheckCircle2, ChevronRight, Download, ExternalLink, Github, Info, Layers3, LoaderCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
+  Archive, Box, CheckCircle2, Download, ExternalLink, Github, Info, Layers3, LoaderCircle, MessageCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
   SlidersHorizontal, Star, Wrench
 } from 'lucide-react'
 import type { BootstrapData, CalibrationKind, PendingMaintenanceRecord, ProjectState, UpdateStatus } from '../../../shared/types'
@@ -15,8 +15,6 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   notify: (tone: 'success' | 'error' | 'info', text: string) => void
   onNavigate: (view: AppView) => void
 }) {
-  const [busy, setBusy] = useState(false)
-  const [created, setCreated] = useState(false)
   const [kind, setKind] = useState<CalibrationKind>('flow')
   const [value, setValue] = useState('')
   const [note, setNote] = useState('')
@@ -32,17 +30,6 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const calibrationSource = kind === 'pressure_advance'
     ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Pressure-Advance'
     : 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration'
-
-  async function createCube(): Promise<void> {
-    setBusy(true)
-    const result = await window.api.createCalibrationCube()
-    setBusy(false)
-    if (result.ok && result.data) {
-      onProject(result.data)
-      setCreated(true)
-      notify('success', 'OrcaCube v2 добавлен в проект.')
-    } else notify('error', result.error ?? 'Не удалось добавить OrcaCube.')
-  }
 
   async function openOrca(): Promise<void> {
     const result = await window.api.openOrcaSlicer()
@@ -95,16 +82,15 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
       </header>
       <div className="calibration-layout">
         <section className="calibration-hero">
-          <div className="calibration-illustration"><Box size={56} strokeWidth={1.2} /><span className="calibration-shadow" /></div>
+          <div className="calibration-illustration"><MessageCircle size={56} strokeWidth={1.2} /><span className="calibration-shadow" /></div>
           <div>
-            <span className="eyebrow">Реальный тест-объект OrcaSlicer</span>
-            <h2>OrcaCube v2</h2>
-            <p>Загружает настоящий калибровочный OrcaCube v2 из файла <code>resources/samples/OrcaCube-v2.3mf</code> и добавляет его в проект. Модель содержит тестовые элементы OrcaSlicer; после подготовки G-code её можно напечатать и осмотреть размеры, мосты, нависания и качество поверхности.</p>
+            <span className="eyebrow">Калибровка с AI-технологом</span>
+            <h2>Напишите в чате: «Давай сделаем калибровку»</h2>
+            <p>AI-технолог проведёт по шагам: откроет OrcaSlicer, скажет, какой тест запустить, попросит фото и скриншот результата, запишет значение и перейдёт к следующему шагу. Кубик и ручной поиск процедур не нужны.</p>
             <div className="calibration-actions">
-              <button className="primary-button" onClick={createCube} disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : <Box size={16} />} Добавить OrcaCube v2</button>
-              {created && <button className="secondary-button" onClick={() => onNavigate('models')}>Открыть в модели <ChevronRight size={15} /></button>}
+              <button className="primary-button" onClick={() => onNavigate('ai')}><MessageCircle size={16} /> Перейти в чат</button>
             </div>
-            <div className="calibration-note"><Info size={15} /> Это не сгенерированный условный куб: импортируется реальный 3MF-файл, указанный пользователем. Размеры и дефекты геометрии показывает анализ модели.</div>
+            <div className="calibration-note"><Info size={15} /> Пример: «Давай сделаем калибровку flow rate». Дальше AI сам объяснит текущий шаг.</div>
           </div>
         </section>
 
@@ -152,7 +138,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
             <h3>Что проверить после печати</h3>
             <ul>
               <li>Размеры по X/Y/Z сравнить с анализом импортированной модели.</li>
-              <li>Мосты, нависания и башни — по элементам OrcaCube.</li>
+              <li>Мосты, нависания и башни — по элементам тестовой модели.</li>
               <li>Стенки, углы и поверхность — равномерность экструзии и охлаждения.</li>
             </ul>
           </article>
