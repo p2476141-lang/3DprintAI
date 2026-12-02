@@ -273,6 +273,20 @@ export class AIService {
 
       const intentText = `${visionQuestion}\n${userText}`
       const filamentChangeIntent = /(поменял|сменил|заменил|поставил|установил)[^.!?]{0,60}(катушк|пластик|филамент|пруток|бобин)|(катушк|пластик|филамент|пруток|бобин)[^.!?]{0,40}(поменял|сменил|заменил|нов)/i.test(intentText)
+      const calibrationIntent = /(калибров|flow rate|pressure advance|temperature tower|температурн\w* башн|максимальн\w* поток|volumetric)/i.test(intentText)
+      if (calibrationIntent) {
+        conversation.push({
+          role: 'system',
+          content: [
+            'ПОЛЬЗОВАТЕЛЬ СПРАШИВАЕТ О КАЛИБРОВКЕ.',
+            'Не ищи и не предлагай процедуру смазки, чистки или обслуживания направляющих: это другая тема.',
+            'Объясни порядок первой калибровки: 1) проверить диаметр и просушить филамент; 2) flow rate; 3) pressure advance; 4) temperature tower; 5) максимальный объёмный поток.',
+            'Тесты печатает пользователь в OrcaSlicer (Calibration), приложение не запускает физическую печать.',
+            'Когда пользователь сообщит измеренное значение — сохрани его через apply_calibration_result. Запись истории останется pending до подтверждения.',
+            'Не выдумывай измеренные значения и не говори, что калибровка уже выполнена.'
+          ].join('\n')
+        })
+      }
       if (filamentChangeIntent) {
         conversation.push({
           role: 'system',
@@ -399,7 +413,7 @@ export class AIService {
       conversation.push({ role: 'user', content: userText })
 
       const wantsProcedure = /(как|помог|инструкц|покаж|подтян|почист|замен|открой|проведи|пройди|научи)/i.test(userText)
-      const maintenanceIntent = /(обслуж|регламент|почист|смаз|натяж|ремен|сопл|хотэнд|hotend|экструдер|вентилятор|направляющ|калибров|flow rate|pressure advance|температурн|ремонт|замен)/i.test(userText)
+      const maintenanceIntent = !calibrationIntent && /(обслуж|регламент|почист|смаз|натяж|ремен|сопл|хотэнд|hotend|экструдер|вентилятор|направляющ|ремонт|замен)/i.test(userText)
       if (wantsProcedure && maintenanceIntent && project.deviceId) {
         const plannerStep: ToolStep = {
           id: randomUUID(),
@@ -679,7 +693,7 @@ export class AIService {
           model: config.model,
           stream: false,
           messages: summaryMessages,
-          options: { temperature: 0.2, num_ctx: 16384, num_predict: 900 }
+          options: { temperature: 0.2, num_ctx: 16384, num_predict: 1400 }
         }),
         signal
       })
@@ -709,7 +723,7 @@ export class AIService {
         stream: false,
         messages,
         tools: this.tools.definitions(),
-        options: { temperature: 0.15, num_ctx: 16384, num_predict: 2200 }
+        options: { temperature: 0.15, num_ctx: 16384, num_predict: 3200 }
       }),
       signal
     })
