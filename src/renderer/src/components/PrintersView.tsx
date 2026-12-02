@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { beginJobUpload, useJobUploading } from '../lib/jobUploads'
 import type { JSX, ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
@@ -183,6 +184,10 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
   const scanCodeCount = discovery
     ? discovery.devices.filter((device) => device.source === 'ssdp' && device.requiresAccessCode).length
     : 0
+
+  useEffect(() => {
+    void pullBootstrap()
+  }, [])
 
   useEffect(() => {
     let canceled = false
@@ -540,7 +545,7 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
     if (jobAction) return
     setJobAction(`upload:${job.id}`)
     try {
-      const result = await window.api.uploadJob(job.id)
+      const result = await beginJobUpload(job.id)
       if (!result.ok || !result.data) {
         notify('error', result.error ?? 'Не удалось загрузить G-code на принтер.')
         await pullBootstrap()
@@ -1573,7 +1578,8 @@ function JobRow(props: JobRowProps): JSX.Element {
   const online = device?.connection === 'online'
   const paused = device?.telemetry?.gcodeState?.toUpperCase() === 'PAUSE' || job.telemetryState?.toUpperCase() === 'PAUSE'
   const statusMeta = JOB_STATUS_META[job.status]
-  const uploadBusy = actionBusy === `upload:${job.id}`
+  const sharedUploadBusy = useJobUploading(job.id)
+  const uploadBusy = sharedUploadBusy || actionBusy === `upload:${job.id}`
   const prepareBusy = actionBusy === `prepare:${job.id}`
   const pauseBusy = actionBusy === `pause:${job.id}`
   const resumeBusy = actionBusy === `resume:${job.id}`
@@ -1610,7 +1616,7 @@ function JobRow(props: JobRowProps): JSX.Element {
         ? bindingBlocker
         : null
   const uploadHint = bindingBlocker
-  const lock = actionBusy !== null
+  const lock = actionBusy !== null || uploadBusy
 
   const uploadButton = (retry: boolean, hint: string | null) => (
     <button

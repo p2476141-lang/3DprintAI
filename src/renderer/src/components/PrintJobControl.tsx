@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, FileCode2, LoaderCircle, Play, Printer, ShieldCheck, Upload, X } from 'lucide-react'
 import type { BootstrapData, JobStartPreview, PrintJob, PrinterDevice, SliceRecord } from '../../../shared/types'
+import { beginJobUpload, useJobUploading } from '../lib/jobUploads'
 
 interface PrintJobControlProps {
   job: PrintJob | null
@@ -18,10 +19,15 @@ interface PrintJobControlProps {
  * It never opens OrcaSlicer and never starts a print without the typed confirmation.
  */
 export function PrintJobControl({ job, device, slice, onBootstrap, notify, className = 'rail-primary', compact = false }: PrintJobControlProps) {
-  const [busy, setBusy] = useState<'upload' | 'prepare' | null>(null)
+  const [busy, setBusy] = useState<'prepare' | null>(null)
   const [preview, setPreview] = useState<JobStartPreview | null>(null)
   const [confirmation, setConfirmation] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const uploading = useJobUploading(job?.id)
+
+  useEffect(() => {
+    if (!uploading) void refresh()
+  }, [uploading])
 
   if (!job) {
     return <button className={className} disabled title="После подготовки G-code задание создаётся автоматически"><FileCode2 size={16} /> Нет задания на печать</button>
@@ -48,10 +54,9 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
   }
 
   async function upload(): Promise<void> {
-    if (busy || !job) return
-    setBusy('upload')
+    if (uploading || busy || !job) return
     try {
-      const result = await window.api.uploadJob(job.id)
+      const result = await beginJobUpload(job.id)
       if (!result.ok) {
         notify('error', result.error ?? 'Не удалось загрузить G-code на принтер.')
         return
@@ -60,8 +65,6 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
       notify('success', 'G-code загружен на принтер. Теперь можно запустить печать.')
     } catch (error) {
       notify('error', error instanceof Error ? error.message : String(error))
-    } finally {
-      setBusy(null)
     }
   }
 
@@ -126,10 +129,12 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
     disabled = true
   }
 
+  const busyUpload = uploading
+
   return (
     <>
-      <button className={className} onClick={action} disabled={disabled || Boolean(busy)} title={title}>
-        {busy ? <LoaderCircle size={16} className="spin" /> : icon} {busy === 'upload' ? 'Загружаю…' : busy === 'prepare' ? 'Готовлю подтверждение…' : label}
+      <button className={className} onClick={action} disabled={disabled || Boolean(busy) || uploading} title={title}>
+        {busyUpload ? <LoaderCircle size={16} className="spin" /> : icon} {busyUpload ? 'Загружаю…' : busy === 'prepare' ? 'Готовлю подтверждение…' : label}
       </button>
       {!compact && title && <div className="main-print-hint">{title}</div>}
       {preview && (

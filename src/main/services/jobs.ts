@@ -47,6 +47,7 @@ function resolveAmsMapping(device: PrinterDevice, slice: SliceRecord, fallbackCo
 export class JobService {
   private tokens = new Map<string, StartToken>()
   private lastState = new Map<string, string>()
+  private uploads = new Map<string, Promise<PrintJob>>()
 
   constructor(
     private readonly projects: ProjectService,
@@ -112,6 +113,18 @@ export class JobService {
   }
 
   async upload(jobId: string): Promise<PrintJob> {
+    const existing = this.uploads.get(jobId)
+    if (existing) return existing
+    const promise = this.uploadInner(jobId)
+    this.uploads.set(jobId, promise)
+    try {
+      return await promise
+    } finally {
+      this.uploads.delete(jobId)
+    }
+  }
+
+  private async uploadInner(jobId: string): Promise<PrintJob> {
     const project = this.projects.getActive()
     const job = project.jobs.find((item) => item.id === jobId)
     if (!job) throw new JobError('job_not_found', 'Задание не найдено.')
