@@ -339,10 +339,9 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
   if (f.maxZ > printer.buildVolume.z + 0.6) {
     issues.push({ code: 'height_exceeds_volume', severity: 'error', title: 'Высота больше рабочей области', description: `G-code поднимается до ${f.maxZ.toFixed(2)} мм при лимите ${printer.buildVolume.z} мм.` })
   }
-  // Bambu vendor start parks/purges outside the nominal bed (for example X -48),
-  // so check the extrusion bounds with a printer-specific parking margin.
-  const parkMargin = printer.vendor === 'Bambu Lab' ? 60 : 1
-  if (f.printMinX < -parkMargin || f.printMinY < -parkMargin || f.printMaxX > printer.buildVolume.x + parkMargin || f.printMaxY > printer.buildVolume.y + parkMargin) {
+  // Only the printed extrusion area is checked: Bambu parks and purges outside
+  // the nominal bed, and those travel moves must not block the start.
+  if (f.printMinX < -1 || f.printMinY < -1 || f.printMaxX > printer.buildVolume.x + 1 || f.printMaxY > printer.buildVolume.y + 1) {
     issues.push({ code: 'xy_outside_bed', severity: 'warning', title: 'Траектория выходит за стол', description: `Печать X ${f.printMinX.toFixed(1)}…${f.printMaxX.toFixed(1)} мм, Y ${f.printMinY.toFixed(1)}…${f.printMaxY.toFixed(1)} мм при столе ${printer.buildVolume.x}×${printer.buildVolume.y} мм.` })
   }
   const maxNozzle = f.nozzleTemps.length ? Math.max(...f.nozzleTemps) : null
