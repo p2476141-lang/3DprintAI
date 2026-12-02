@@ -192,7 +192,7 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
               <option value="qidi">QIDI (Moonraker)</option>
               <option value="prusalink">PrusaLink</option>
               <option value="crealityprint">CrealityPrint (экспериментально)</option>
-              <option value="anycubic" disabled>Anycubic — пока не реализовано</option>
+              <option value="anycubic">Anycubic Kobra S1 LAN (экспериментально)</option>
               <option value="flashforge">Flashforge (экспериментально)</option>
               <option value="elegoo">Elegoo CC2 (экспериментально, только загрузка)</option>
             </select>

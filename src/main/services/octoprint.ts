@@ -171,7 +171,10 @@ export class OctoPrintManager {
   private stop(deviceId: string): void {
     const runtime = this.runtime.get(deviceId)
     if (runtime?.timer) clearInterval(runtime.timer)
-    if (runtime) runtime.timer = null
+    if (runtime) {
+      runtime.timer = null
+      if (runtime.adapter?.disconnect) void runtime.adapter.disconnect().catch(() => undefined)
+    }
   }
 
   async connect(deviceId: string): Promise<OctoPrintDevice> {

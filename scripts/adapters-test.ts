@@ -192,13 +192,12 @@ async function main(): Promise<void> {
     if (bambu.transport !== 'bambu' || !bambu.capabilities.ams || !bambu.capabilities.start) throw new Error('Bambu adapter capabilities')
     const exportOnly = createPrinterAdapter('export', 'http://127.0.0.1', '')
     if (exportOnly.capabilities.upload || exportOnly.capabilities.start) throw new Error('Export-only capabilities')
-    let unsupported = false
-    try { createPrinterAdapter('anycubic', 'http://127.0.0.1:1', '').connect() } catch { unsupported = true }
-    if (!unsupported) throw new Error('Anycubic unsupported adapter did not fail')
     if (preferredTransports('QIDI')[0] !== 'qidi') throw new Error('QIDI transport resolver')
     if (preferredTransports('Prusa')[0] !== 'prusalink') throw new Error('Prusa transport resolver')
-    if (preferredTransports('Anycubic')[0] !== 'octoprint') throw new Error('Anycubic fallback resolver')
+    if (preferredTransports('Anycubic')[0] !== 'anycubic') throw new Error('Anycubic resolver')
     if (preferredTransports('Bambu Lab')[0] !== 'bambu') throw new Error('Bambu resolver')
+    const anycubic = createPrinterAdapter('anycubic', '127.0.0.1', '')
+    if (anycubic.transport !== 'anycubic' || !anycubic.capabilities.start || !anycubic.capabilities.status) throw new Error('Anycubic capabilities')
     console.log('adapter-capabilities=ok')
   } finally {
     rmSync(dir, { recursive: true, force: true })

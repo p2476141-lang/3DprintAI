@@ -28,7 +28,7 @@ export const TRANSPORT_CAPABILITIES: Record<PrinterTransportId, PrinterAdapterCa
   qidi: FULL,
   prusalink: FULL,
   crealityprint: { connect: true, status: false, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false },
-  anycubic: UNSUPPORTED,
+  anycubic: FULL,
   flashforge: { connect: true, status: true, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false },
   elegoo: { connect: true, status: false, upload: true, start: false, pause: false, cancel: false, camera: false, ams: false },
   export: UNSUPPORTED
@@ -38,7 +38,7 @@ export const TRANSPORT_NOTES: Partial<Record<PrinterTransportId, string>> = {
   qidi: 'QIDI подключается через Moonraker/Klipper. QIDI Box и фирменные филаментные слоты пока не поддерживаются.',
   prusalink: 'PrusaLink: загрузка, запуск, пауза и отмена задания через HTTP API.',
   crealityprint: 'CrealityPrint (экспериментально): HTTP-загрузка и запуск через WebSocket; статус и пауза пока не поддерживаются.',
-  anycubic: 'Локальный протокол Anycubic пока не реализован: используйте OctoPrint/Moonraker, облако Anycubic или SD-карту.',
+  anycubic: 'Anycubic Kobra S1 (экспериментально): LAN mode, MQTT и загрузка G-code. ACE Pro пока не поддерживается; печать с внешней катушки.',
   flashforge: 'Flashforge (экспериментально): локальный API 8898 и запуск по TCP 8899. Ключ указывается как serialNumber:checkCode.',
   elegoo: 'Elegoo CC2 (экспериментально): загрузка G-code по HTTP. Запуск печати через этот API не поддерживается — запустите на экране принтера.',
   export: 'G-code можно нарезать и скачать, но управление принтером недоступно.'

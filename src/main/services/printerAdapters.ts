@@ -7,6 +7,7 @@ import { PrusaLinkClient, PrusaLinkError, type PrusaLinkSnapshot } from './prusa
 import { CrealityPrintClient, CrealityPrintError } from './crealityPrintClient'
 import { FlashforgeClient, FlashforgeError } from './flashforgeClient'
 import { ElegooLinkClient, ElegooLinkError } from './elegooLinkClient'
+import { AnycubicLanClient, AnycubicLanError } from './anycubicLanClient'
 
 export type AdapterSnapshot = OctoPrintSnapshot | MoonrakerSnapshot | PrusaLinkSnapshot
 
@@ -24,6 +25,7 @@ export interface PrinterAdapter {
   upload(localPath: string, remoteName?: string): Promise<{ remoteName: string; size: number }>
   start(remoteName: string): Promise<void>
   control(action: 'pause' | 'resume' | 'cancel'): Promise<void>
+  disconnect?(): Promise<void>
 }
 
 export class AdapterUnsupportedError extends Error {
@@ -266,6 +268,42 @@ class ElegooLinkAdapter implements PrinterAdapter {
   }
 }
 
+class AnycubicAdapter implements PrinterAdapter {
+  readonly transport = 'anycubic' as const
+  readonly capabilities: PrinterAdapterCapabilities = {
+    connect: true, status: true, upload: true, start: true, pause: true, cancel: true, camera: false, ams: false
+  }
+  private readonly client: AnycubicLanClient
+
+  constructor(host: string) {
+    this.client = new AnycubicLanClient(host)
+  }
+
+  connect(): Promise<AdapterConnectResult> {
+    return this.client.connect()
+  }
+
+  status(): Promise<AdapterSnapshot> {
+    return this.client.status()
+  }
+
+  upload(localPath: string, remoteName?: string): Promise<{ remoteName: string; size: number }> {
+    return this.client.upload(localPath, remoteName)
+  }
+
+  start(remoteName: string): Promise<void> {
+    return this.client.start(remoteName)
+  }
+
+  control(action: 'pause' | 'resume' | 'cancel'): Promise<void> {
+    return this.client.control(action)
+  }
+
+  disconnect(): Promise<void> {
+    return this.client.disconnect()
+  }
+}
+
 class PrusaLinkAdapter implements PrinterAdapter {
   readonly transport = 'prusalink' as const
   readonly capabilities = FULL
@@ -362,6 +400,8 @@ export function createPrinterAdapter(transport: PrinterTransportId, baseUrl: str
       return new FlashforgeAdapter(baseUrl, apiKey)
     case 'elegoo':
       return new ElegooLinkAdapter(baseUrl, apiKey)
+    case 'anycubic':
+      return new AnycubicAdapter(baseUrl)
     case 'export':
       return new ExportOnlyAdapter()
     default:
@@ -383,4 +423,5 @@ export function isAdapterAuthError(error: unknown): boolean {
     || (error instanceof CrealityPrintError && error.auth)
     || (error instanceof FlashforgeError && error.auth)
     || (error instanceof ElegooLinkError && error.auth)
+    || (error instanceof AnycubicLanError && error.auth)
 }
