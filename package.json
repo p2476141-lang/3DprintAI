@@ -55,6 +55,7 @@
     "test:plate-planner": "tsx scripts/plate-planner-test.ts",
     "test:plate-tabs": "node scripts/plate-tabs-test.mjs",
     "test:plate-flow": "node scripts/plate-flow-test.mjs",
+    "test:spool": "node scripts/spool-change-test.mjs",
     "test:other-guide": "node scripts/other-printers-guide-test.mjs",
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",

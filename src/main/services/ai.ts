@@ -272,6 +272,20 @@ export class AIService {
       }
 
       const intentText = `${visionQuestion}\n${userText}`
+      const filamentChangeIntent = /(поменял|сменил|заменил|поставил|установил)[^.!?]{0,60}(катушк|пластик|филамент|пруток|бобин)|(катушк|пластик|филамент|пруток|бобин)[^.!?]{0,40}(поменял|сменил|заменил|нов)/i.test(intentText)
+      if (filamentChangeIntent) {
+        conversation.push({
+          role: 'system',
+          content: [
+            'ПОЛЬЗОВАТЕЛЬ СМЕНИЛ КАТУШКУ ПЛАСТИКА.',
+            'Не пересказывай предыдущую работу по модели и не выдавай её итог за ответ на этот вопрос.',
+            'Сначала уточни: тип пластика (PLA/PETG/ABS/ASA/TPU), производитель, марка/линейка, цвет; при необходимости — партия и сушился ли пластик.',
+            'Затем кратко объясни порядок: обновить материал в проекте, прочистить сопло от остатков старого пластика (purge), проверить диаметр и влажность, откалибровать flow rate, pressure advance и температуру, сделать тестовую печать.',
+            'Обязательно скажи, что даже одна марка у одного производителя отличается от партии к партии по пигменту, диаметру и влажности, поэтому калибровка после смены катушки рекомендуется.',
+            'Не запускай печать и не меняй настройки без ответа пользователя.'
+          ].join('\n')
+        })
+      }
       if (attachments.length > 0) {
         const step: ToolStep = {
           id: randomUUID(),
@@ -565,7 +579,7 @@ export class AIService {
       }
       if (!finalText) {
         try {
-          finalText = await this.summarize(conversation, signal)
+          finalText = await this.summarize(conversation, signal, userText)
         } catch {
           // The deterministic status summary below still reports actual tool results.
         }
@@ -578,7 +592,7 @@ export class AIService {
           'create_custom_material'
         ])
         const machineFactsChanged = steps.some((step) => step.status === 'done' && criticalTools.has(step.name))
-        if (!finalText || (machineFactsChanged && !numbersAreGrounded(finalText, verifiedProject))) {
+        if (!finalText || (machineFactsChanged && !filamentChangeIntent && !numbersAreGrounded(finalText, verifiedProject))) {
           finalText = factualSummary(verifiedProject, visionReport)
         }
       }
@@ -640,14 +654,20 @@ export class AIService {
     }
   }
 
-  private async summarize(conversation: ModelMessage[], signal: AbortSignal): Promise<string> {
+  private async summarize(conversation: ModelMessage[], signal: AbortSignal, userQuestion: string): Promise<string> {
     const summaryMessages: ModelMessage[] = [
       ...conversation,
       {
         role: 'system',
-        content: 'Все необходимые инструменты уже выполнены. Не вызывай инструменты. Сформулируй пользователю короткий итог по-русски: что реально сделано, ключевые измеренные результаты, важные ограничения и следующий шаг. Не выдумывай данных.'
+        content: [
+          'Ответь на последний вопрос пользователя по-русски. Не вызывай инструменты.',
+          `Вопрос пользователя: ${userQuestion}`,
+          'Если вопрос не о подготовке модели — не пересказывай предыдущую работу, не пиши «итог выполнения работ» и не описывай, что уже сделано с моделью.',
+          'Если пользователь сменил катушку пластика — уточни тип, производителя, марку и цвет, затем объясни необходимость калибровки flow rate, pressure advance и температуры и тестовой печати.',
+          'Не выдумывай данные, которых нет в разговоре.'
+        ].join('\n')
       },
-      { role: 'user', content: 'Сформулируй итог выполнения для меня.' }
+      { role: 'user', content: 'Ответь на мой последний вопрос.' }
     ]
     const config = this.settings.get().ai
     if (config.provider === 'ollama') {
