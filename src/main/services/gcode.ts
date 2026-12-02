@@ -38,6 +38,10 @@ interface ParsedGcode {
     maxX: number
     minY: number
     maxY: number
+    printMinX: number
+    printMaxX: number
+    printMinY: number
+    printMaxY: number
     maxFeedrateMmS: number
     nozzleTemps: number[]
     bedTemps: number[]
@@ -271,6 +275,10 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
       maxX: bounds.max.x,
       minY: bounds.min.y,
       maxY: bounds.max.y,
+      printMinX: printBounds.min.x,
+      printMaxX: printBounds.max.x,
+      printMinY: printBounds.min.y,
+      printMaxY: printBounds.max.y,
       maxFeedrateMmS: maxFeedrate,
       nozzleTemps,
       bedTemps,
@@ -331,8 +339,11 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
   if (f.maxZ > printer.buildVolume.z + 0.6) {
     issues.push({ code: 'height_exceeds_volume', severity: 'error', title: 'Высота больше рабочей области', description: `G-code поднимается до ${f.maxZ.toFixed(2)} мм при лимите ${printer.buildVolume.z} мм.` })
   }
-  if (f.minX < -1 || f.minY < -1 || f.maxX > printer.buildVolume.x + 1 || f.maxY > printer.buildVolume.y + 1) {
-    issues.push({ code: 'xy_outside_bed', severity: 'warning', title: 'Траектория выходит за стол', description: `X ${f.minX.toFixed(1)}…${f.maxX.toFixed(1)} мм, Y ${f.minY.toFixed(1)}…${f.maxY.toFixed(1)} мм при столе ${printer.buildVolume.x}×${printer.buildVolume.y} мм.` })
+  // Bambu vendor start parks/purges outside the nominal bed (for example X -48),
+  // so check the extrusion bounds with a printer-specific parking margin.
+  const parkMargin = printer.vendor === 'Bambu Lab' ? 60 : 1
+  if (f.printMinX < -parkMargin || f.printMinY < -parkMargin || f.printMaxX > printer.buildVolume.x + parkMargin || f.printMaxY > printer.buildVolume.y + parkMargin) {
+    issues.push({ code: 'xy_outside_bed', severity: 'warning', title: 'Траектория выходит за стол', description: `Печать X ${f.printMinX.toFixed(1)}…${f.printMaxX.toFixed(1)} мм, Y ${f.printMinY.toFixed(1)}…${f.printMaxY.toFixed(1)} мм при столе ${printer.buildVolume.x}×${printer.buildVolume.y} мм.` })
   }
   const maxNozzle = f.nozzleTemps.length ? Math.max(...f.nozzleTemps) : null
   const maxBed = f.bedTemps.length ? Math.max(...f.bedTemps) : null
@@ -365,8 +376,8 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
       extrusion_moves: f.extrusionMoves,
       layers: f.layerCount,
       max_z_mm: Number(f.maxZ.toFixed(2)),
-      x_range_mm: `${f.minX.toFixed(1)}…${f.maxX.toFixed(1)}`,
-      y_range_mm: `${f.minY.toFixed(1)}…${f.maxY.toFixed(1)}`,
+      x_range_mm: `${f.printMinX.toFixed(1)}…${f.printMaxX.toFixed(1)}`,
+      y_range_mm: `${f.printMinY.toFixed(1)}…${f.printMaxY.toFixed(1)}`,
       max_feedrate_mm_s: Number(f.maxFeedrateMmS.toFixed(1)),
       max_nozzle_temp_c: maxNozzle,
       max_bed_temp_c: maxBed,
