@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createPrinterAdapter, TRANSPORT_CAPABILITIES } from '../src/main/services/printerAdapters'
+import { createBambuAdapter, createPrinterAdapter, TRANSPORT_CAPABILITIES } from '../src/main/services/printerAdapters'
 
 type Handler = (request: IncomingMessage, response: ServerResponse, body: Buffer) => void
 
@@ -127,6 +127,10 @@ async function main(): Promise<void> {
     await testMoonraker()
     await testPrusaLink()
     if (TRANSPORT_CAPABILITIES.crealityprint.connect) throw new Error('CrealityPrint should stay unsupported')
+    const bambu = createBambuAdapter({ host: '127.0.0.1', serial: 'TESTSERIAL', accessCode: '12345678' })
+    if (bambu.transport !== 'bambu' || !bambu.capabilities.ams || !bambu.capabilities.start) throw new Error('Bambu adapter capabilities')
+    const exportOnly = createPrinterAdapter('export', 'http://127.0.0.1', '')
+    if (exportOnly.capabilities.upload || exportOnly.capabilities.start) throw new Error('Export-only capabilities')
     let unsupported = false
     try { createPrinterAdapter('anycubic', 'http://127.0.0.1:1', '').connect() } catch { unsupported = true }
     if (!unsupported) throw new Error('Anycubic unsupported adapter did not fail')

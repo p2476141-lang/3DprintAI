@@ -1,4 +1,5 @@
-import type { OctoPrintAddInput, PrinterAdapterCapabilities, PrinterTransportId } from '../../shared/types'
+import type { OctoPrintAddInput, PrinterAdapterCapabilities, PrinterTelemetry, PrinterTransportId } from '../../shared/types'
+import { BambuLanClient } from './bambuProtocol'
 import { MoonrakerClient, MoonrakerError, type MoonrakerSnapshot } from './moonrakerClient'
 import { OctoPrintClient, OctoPrintError, type OctoPrintSnapshot } from './octoprintClient'
 import { PrusaLinkClient, PrusaLinkError, type PrusaLinkSnapshot } from './prusaLinkClient'
@@ -63,6 +64,66 @@ class OctoPrintAdapter implements PrinterAdapter {
 
   control(action: 'pause' | 'resume' | 'cancel'): Promise<void> {
     return this.client.control(action)
+  }
+}
+
+export class BambuAdapter implements PrinterAdapter {
+  readonly transport = 'bambu' as const
+  readonly capabilities: PrinterAdapterCapabilities = { ...FULL, camera: false, ams: true }
+  private readonly client: BambuLanClient
+
+  constructor(options: ConstructorParameters<typeof BambuLanClient>[0]) {
+    this.client = new BambuLanClient(options)
+  }
+
+  private snapshot(telemetry: PrinterTelemetry): OctoPrintSnapshot {
+    const raw = String(telemetry.gcodeState ?? 'unknown')
+    const normalized = raw.toLowerCase()
+    let state: OctoPrintSnapshot['state'] = 'unknown'
+    if (normalized.includes('idle') || normalized.includes('ready')) state = 'idle'
+    else if (normalized.includes('prepare')) state = 'preparing'
+    else if (normalized.includes('running') || normalized.includes('printing')) state = 'printing'
+    else if (normalized.includes('pause')) state = 'paused'
+    else if (normalized.includes('finish') || normalized.includes('complete')) state = 'finished'
+    else if (normalized.includes('fail') || normalized.includes('error')) state = 'failed'
+    else if (normalized.includes('stop') || normalized.includes('cancel')) state = 'cancelled'
+    return {
+      state,
+      rawState: raw,
+      nozzleTemp: telemetry.nozzleTemp,
+      nozzleTarget: telemetry.nozzleTarget,
+      bedTemp: telemetry.bedTemp,
+      bedTarget: telemetry.bedTarget,
+      progress: telemetry.progress,
+      remainingSeconds: telemetry.remainingSeconds,
+      jobName: telemetry.jobName,
+      jobFile: telemetry.jobFile,
+      errors: [...telemetry.errors, ...telemetry.hmsCodes]
+    }
+  }
+
+  async connect(): Promise<AdapterConnectResult> {
+    const telemetry = await this.client.connect()
+    return { version: 'Bambu LAN', api: 'MQTT', snapshot: this.snapshot(telemetry) }
+  }
+
+  async status(): Promise<AdapterSnapshot> {
+    return this.snapshot(await this.client.requestStatus())
+  }
+
+  async upload(localPath: string, remoteName?: string): Promise<{ remoteName: string; size: number }> {
+    const uploaded = await this.client.uploadFile(localPath, remoteName?.trim() || 'model.gcode.3mf')
+    return { remoteName: uploaded.remoteName, size: uploaded.size }
+  }
+
+  start(remoteName: string): Promise<void> {
+    return this.client.startPrint(remoteName)
+  }
+
+  async control(action: 'pause' | 'resume' | 'cancel'): Promise<void> {
+    if (action === 'pause') return this.client.pause()
+    if (action === 'resume') return this.client.resume()
+    return this.client.stop()
   }
 }
 
@@ -165,7 +226,18 @@ class UnsupportedAdapter implements PrinterAdapter {
   }
 }
 
+export class ExportOnlyAdapter implements PrinterAdapter {
+  readonly transport = 'export' as const
+  readonly capabilities = UNSUPPORTED
+  connect(): Promise<AdapterConnectResult> { throw new AdapterUnsupportedError('Экспорт G-code не подключается к принтеру.') }
+  status(): Promise<AdapterSnapshot> { throw new AdapterUnsupportedError('Экспорт G-code не читает статус принтера.') }
+  upload(): Promise<{ remoteName: string; size: number }> { throw new AdapterUnsupportedError('Экспорт G-code не загружает файл на принтер.') }
+  start(): Promise<void> { throw new AdapterUnsupportedError('Экспорт G-code не запускает печать.') }
+  control(): Promise<void> { throw new AdapterUnsupportedError('Экспорт G-code не управляет принтером.') }
+}
+
 export const TRANSPORT_LABELS: Record<PrinterTransportId, string> = {
+  bambu: 'Bambu LAN',
   octoprint: 'OctoPrint',
   moonraker: 'Moonraker / Klipper',
   qidi: 'QIDI (Moonraker)',
@@ -173,10 +245,12 @@ export const TRANSPORT_LABELS: Record<PrinterTransportId, string> = {
   crealityprint: 'CrealityPrint',
   anycubic: 'Anycubic Cloud / LAN',
   flashforge: 'Flashforge',
-  elegoo: 'Elegoo Link'
+  elegoo: 'Elegoo Link',
+  export: 'Только экспорт G-code'
 }
 
 export const TRANSPORT_CAPABILITIES: Record<PrinterTransportId, PrinterAdapterCapabilities> = {
+  bambu: { ...FULL, camera: false, ams: true },
   octoprint: FULL,
   moonraker: FULL,
   qidi: FULL,
@@ -184,7 +258,8 @@ export const TRANSPORT_CAPABILITIES: Record<PrinterTransportId, PrinterAdapterCa
   crealityprint: UNSUPPORTED,
   anycubic: UNSUPPORTED,
   flashforge: UNSUPPORTED,
-  elegoo: UNSUPPORTED
+  elegoo: UNSUPPORTED,
+  export: UNSUPPORTED
 }
 
 export const TRANSPORT_NOTES: Partial<Record<PrinterTransportId, string>> = {
@@ -196,8 +271,14 @@ export const TRANSPORT_NOTES: Partial<Record<PrinterTransportId, string>> = {
   elegoo: 'Протокол Elegoo пока не реализован: используйте OctoPrint/Moonraker или SD-карту.'
 }
 
+export function createBambuAdapter(options: ConstructorParameters<typeof BambuLanClient>[0]): BambuAdapter {
+  return new BambuAdapter(options)
+}
+
 export function createPrinterAdapter(transport: PrinterTransportId, baseUrl: string, apiKey: string): PrinterAdapter {
   switch (transport) {
+    case 'bambu':
+      return new UnsupportedAdapter('bambu', 'Bambu LAN требует host, serial и access code; используйте createBambuAdapter.')
     case 'octoprint':
       return new OctoPrintAdapter(baseUrl, apiKey)
     case 'moonraker':
@@ -206,6 +287,8 @@ export function createPrinterAdapter(transport: PrinterTransportId, baseUrl: str
       return new QidiAdapter(baseUrl, apiKey)
     case 'prusalink':
       return new PrusaLinkAdapter(baseUrl, apiKey)
+    case 'export':
+      return new ExportOnlyAdapter()
     default:
       return new UnsupportedAdapter(transport, TRANSPORT_NOTES[transport] ?? 'Этот протокол пока не реализован.')
   }

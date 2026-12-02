@@ -45,12 +45,26 @@ export class KnowledgeRepository {
     return join(this.root, 'knowledge', 'catalog.json')
   }
 
+  private printerArticlesPath(): string {
+    return join(this.root, 'knowledge', 'printers.json')
+  }
+
   async load(): Promise<KnowledgeCatalogFile> {
     if (!this.catalog) {
       const raw = await readFile(this.catalogPath(), 'utf8')
       const parsed = JSON.parse(raw) as KnowledgeCatalogFile
       if (!Array.isArray(parsed.procedures) || !Array.isArray(parsed.articles) || !Array.isArray(parsed.tasks)) {
         throw new Error('Файл технической базы знаний повреждён.')
+      }
+      try {
+        const printerRaw = await readFile(this.printerArticlesPath(), 'utf8')
+        const printerPack = JSON.parse(printerRaw) as { articles?: KnowledgeArticle[] }
+        if (Array.isArray(printerPack.articles)) {
+          const known = new Set(parsed.articles.map((article) => article.id))
+          parsed.articles.push(...printerPack.articles.filter((article) => !known.has(article.id)))
+        }
+      } catch {
+        // Model packs are optional; the base catalog must still load.
       }
       this.catalog = parsed
     }

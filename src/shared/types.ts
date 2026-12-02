@@ -889,6 +889,7 @@ export type OctoPrintConnection = 'offline' | 'connecting' | 'online' | 'auth_re
 export type OctoPrintState = 'idle' | 'preparing' | 'printing' | 'paused' | 'finished' | 'failed' | 'cancelled' | 'unknown'
 
 export type PrinterTransportId =
+  | 'bambu'
   | 'octoprint'
   | 'moonraker'
   | 'qidi'
@@ -897,6 +898,7 @@ export type PrinterTransportId =
   | 'anycubic'
   | 'flashforge'
   | 'elegoo'
+  | 'export'
 
 export interface PrinterAdapterCapabilities {
   connect: boolean

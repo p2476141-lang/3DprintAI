@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-02",
+  "articles": [
+    {
+      "id": "printer-qidi-x-max-3",
+      "title": "QIDI X-Max 3: первые проверки при дефектах и обслуживание",
+      "category": "printer",
+      "printerModels": ["qidi-x-max-3", "qidi x-max 3", "x-max-3"],
+      "tags": ["qidi", "x-max-3", "klipper", "moonraker", "first-layer", "clog", "belts"],
+      "summary": "Что проверить на QIDI X-Max 3 до изменения профиля: стол, подачу, сопло, ремни и связь Moonraker.",
+      "body": "Модель QIDI X-Max 3 может работать через Klipper/Moonraker; сначала проверьте, что веб-интерфейс принтера открывается по IP и Moonraker отвечает. При пропусках пластика не меняйте сразу скорость: проверьте диаметр филамента, натяжение подачи, частичный засор сопла и температуру. При плохом первом слое проверьте очистку стола, калибровку Z-offset и геометрию стола. При смещении слоёв проверьте натяжение ремней и механические препятствия. QIDI Box и фирменные слоты 3dprintAI пока не читает: ориентируйтесь на данные принтера. Перед серьёзным ремонтом сверьтесь с официальной страницей поддержки QIDI для своей ревизии.",
+      "source": {
+        "title": "QIDI Support",
+        "url": "https://qidi3d.com/pages/support",
+        "publisher": "QIDI",
+        "official": true,
+        "lastChecked": "2026-12-02",
+        "revision": null
+      },
+      "updatedAt": "2026-12-02"
+    },
+    {
+      "id": "printer-prusa-mk4s",
+      "title": "Prusa MK4S: PrusaLink, первый слой и подача",
+      "category": "printer",
+      "printerModels": ["prusa-mk4s", "prusa mk4s", "mk4s", "prusa-mk4"],
+      "tags": ["prusa", "mk4s", "prusalink", "first-layer", "filament-sensor", "nozzle"],
+      "summary": "Базовые проверки для Prusa MK4S: PrusaLink, стол, датчик филамента, сопло и настройки профиля.",
+      "body": "Для сетевой печати на Prusa MK4S используйте PrusaLink: проверьте URL принтера и API-ключ. Если PrusaLink отвечает, но печать не стартует, проверьте состояние принтера в его веб-интерфейсе и отсутствие активного задания. При дефектах первого слоя проверьте чистоту стола, калибровку и Z-offset. При пропусках пластика проверьте датчик филамента, натяжение подачи и частичный засор сопла. Не меняйте профиль под другую модель: MK4S и MK4 имеют разные профили. Официальные процедуры и прошивки — на help.prusa3d.com.",
+      "source": {
+        "title": "Prusa Knowledge Base",
+        "url": "https://help.prusa3d.com/",
+        "publisher": "Prusa Research",
+        "official": true,
+        "lastChecked": "2026-12-02",
+        "revision": null
+      },
+      "updatedAt": "2026-12-02"
+    },
+    {
+      "id": "printer-creality-k1-k2",
+      "title": "Creality K1/K2: сеть, первый слой и засоры",
+      "category": "printer",
+      "printerModels": ["creality-k1", "creality-k2", "k1", "k2", "creality-k1-max", "creality-k2-plus"],
+      "tags": ["creality", "k1", "k2", "crealityprint", "klipper", "clog", "first-layer"],
+      "summary": "Что проверить на Creality K1/K2: локальный CrealityPrint, Klipper, стол, подачу и сопло.",
+      "body": "Часть Creality K1/K2 работает на Klipper и может отдавать локальный интерфейс; проверьте, открывается ли веб-панель принтера по IP. Если используется CrealityPrint, протокол зависит от модели и прошивки; при ошибке подключения проверьте, включён ли локальный режим. При пропусках пластика проверьте подачу, натяжение экструдера и частичный засор сопла. При плохом первом слое проверьте чистоту стола, Z-offset и калибровку. Не применяйте профиль K1 к K2 без проверки кинематики и стартового G-code. Официальные инструкции — в поддержке Creality.",
+      "source": {
+        "title": "Creality Support",
+        "url": "https://www.creality.com/pages/support",
+        "publisher": "Creality",
+        "official": true,
+        "lastChecked": "2026-12-02",
+        "revision": null
+      },
+      "updatedAt": "2026-12-02"
+    },
+    {
+      "id": "printer-anycubic-kobra-3",
+      "title": "Anycubic Kobra 3: облако, ACE Pro и первые проверки",
+      "category": "printer",
+      "printerModels": ["anycubic-kobra-3", "kobra-3", "anycubic kobra 3"],
+      "tags": ["anycubic", "kobra-3", "ace-pro", "cloud", "first-layer", "clog"],
+      "summary": "Kobra 3 чаще управляется через облако Anycubic; проверьте ACE Pro, стол, сопло и подачу.",
+      "body": "У стоковой Kobra 3 Wi-Fi обычно завязан на облако Anycubic, а не на открытый локальный API. Если принтер не подключается по IP, используйте OctoPrint/Moonraker при наличии совместимого хоста, облако Anycubic или SD-карту. Для ACE Pro проверьте, что принтер видит катушки и что выбран правильный слот. При пропусках пластика проверьте подачу, трубку PTFE и частичный засор сопла. При плохом первом слое проверьте чистоту стола и Z-offset. Официальные инструкции — в поддержке Anycubic.",
+      "source": {
+        "title": "Anycubic Support",
+        "url": "https://www.anycubic.com/pages/support",
+        "publisher": "Anycubic",
+        "official": true,
+        "lastChecked": "2026-12-02",
+        "revision": null
+      },
+      "updatedAt": "2026-12-02"
+    },
+    {
+      "id": "printer-flashforge-adventurer",
+      "title": "Flashforge Adventurer: сеть, стол и подача",
+      "category": "printer",
+      "printerModels": ["flashforge-adventurer-5m", "adventurer-5m", "flashforge"],
+      "tags": ["flashforge", "adventurer", "network", "first-layer", "clog"],
+      "summary": "Базовые проверки Flashforge: локальный API/облако, стол, сопло и подача филамента.",
+      "body": "Сетевые возможности Flashforge зависят от модели и прошивки: проверьте, есть ли локальная веб-панель или только облако. Если локального API нет, используйте OctoPrint/Moonraker при совместимости или SD-карту. При пропусках пластика проверьте подачу, натяжение и частичный засор сопла. При плохом первом слое проверьте чистоту стола и калибровку. Не меняйте профиль под другую модель Flashforge без проверки объёма и стартового G-code. Официальные инструкции — в поддержке Flashforge.",
+      "source": {
+        "title": "Flashforge Support",
+        "url": "https://www.flashforge.com/pages/support",
+        "publisher": "Flashforge",
+        "official": true,
+        "lastChecked": "2026-12-02",
+        "revision": null
+      },
+      "updatedAt": "2026-12-02"
+    },
+    {
+      "id": "printer-elegoo-neptune",
+      "title": "Elegoo Neptune: Klipper/Moonraker, стол и сопло",
+      "category": "printer",
+      "printerModels": ["elegoo-neptune-4", "neptune-4", "elegoo-neptune-4-pro", "elegoo"],
+      "tags": ["elegoo", "neptune", "klipper", "moonraker", "first-layer", "clog"],
+      "summary": "Для Neptune 4 проверьте Moonraker, стол, подачу и профиль; не путайте модели Neptune.",
+      "body": "Часть Elegoo Neptune 4 работает на Klipper и может отдавать Moonraker; проверьте веб-панель принтера по IP и порт Moonraker. Если локального API нет, используйте OctoPrint/Moonraker при совместимости или SD-карту. При пропусках пластика проверьте подачу, натяжение и частичный засор сопла. При плохом первом слое проверьте чистоту стола, Z-offset и калибровку. Профили Neptune 4, 4 Pro и других ревизий могут отличаться; не применяйте чужой профиль без проверки. Официальные инструкции — в поддержке Elegoo.",
+      "source": {
+        "title": "Elegoo Support",
+        "url": "https://www.elegoo.com/pages/support",
+        "publisher": "Elegoo",
+        "official": true,
+        "lastChecked": "2026-12-02",
+        "revision": null
+      },
+      "updatedAt": "2026-12-02"
+    }
+  ]
+}
