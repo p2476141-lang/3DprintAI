@@ -14,6 +14,11 @@ async function main(): Promise<void> {
   assert(prime > heatBed, 'prime line must run after bed heating')
   assert(prime > heatNozzle, 'prime line must run after nozzle heating')
   assert(start.indexOf('M83') < prime, 'prime line must use relative extrusion')
+
+  const vendor = await repo.buildCombinedSettings('bambu-a1', {} as any, { vendorGcode: true })
+  const vendorStart = String(vendor.data.machine_start_gcode)
+  assert(vendorStart.length > 5000, 'Bambu must use its full vendor start sequence')
+  assert(vendorStart.includes('G39.4') || vendorStart.includes('M620'), 'Bambu vendor start must include bed/purge logic')
   console.log('start-gcode=ok')
 }
 

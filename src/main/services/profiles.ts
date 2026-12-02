@@ -522,7 +522,7 @@ export class ProfileRepository {
   }
 
   private async writeMaterialProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, colors: string[], multi: boolean): Promise<PreparedProfiles> {
-    const machine = await this.buildCombinedSettings(printer.id, settings, { multiMaterial: multi, vendorGcode: printer.vendor !== 'Bambu Lab' })
+    const machine = await this.buildCombinedSettings(printer.id, settings, { multiMaterial: multi, vendorGcode: true })
     await mkdir(targetDir, { recursive: true })
     const settingsPath = join(targetDir, 'machine-process.json')
     await writeFile(settingsPath, JSON.stringify(machine.data, null, 2), 'utf8')
