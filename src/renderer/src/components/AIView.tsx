@@ -36,6 +36,7 @@ interface AIViewProps {
   onPrepare: () => void
   onPreparePlates: () => void
   onSelectPlate: (plateId: string) => void
+  onSelectModel: (modelId: string) => void
   onOpenViewer: () => void
   onOpenSettings: () => void
   onOpenProcedure: (invite: { deviceId: string; procedureId: string; title: string; sourceUrl: string }) => void
@@ -43,7 +44,7 @@ interface AIViewProps {
   notify: (tone: 'success' | 'error' | 'info', text: string) => void
 }
 
-export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onClearChat, onPrepare, onPreparePlates, onSelectPlate, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
+export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onClearChat, onPrepare, onPreparePlates, onSelectPlate, onSelectModel, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [lightbox, setLightbox] = useState<string | null>(null)
@@ -232,7 +233,7 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
 
       <div className="project-rail">
         <div className="rail-inner">
-          <ProjectRail project={project} data={data} slice={slice} printJob={printJob} printDevice={printDevice} onBootstrap={onBootstrap} notify={notify} onOpenSettings={onOpenSettings} onImport={onImport} onPrepare={onPrepare} onPreparePlates={onPreparePlates} onSelectPlate={onSelectPlate} onOpenViewer={onOpenViewer} aiBusy={aiBusy} />
+          <ProjectRail project={project} data={data} slice={slice} printJob={printJob} printDevice={printDevice} onBootstrap={onBootstrap} notify={notify} onOpenSettings={onOpenSettings} onImport={onImport} onPrepare={onPrepare} onPreparePlates={onPreparePlates} onSelectPlate={onSelectPlate} onSelectModel={onSelectModel} onOpenViewer={onOpenViewer} aiBusy={aiBusy} />
           <CutPlanPanel project={project} onBootstrap={onBootstrap} notify={notify} />
         </div>
       </div>
@@ -550,7 +551,7 @@ function TaskRow({ done, label, detail, active = false }: { done: boolean; label
   )
 }
 
-function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettings, onImport, onPrepare, onPreparePlates, onSelectPlate, onOpenViewer, aiBusy, onBootstrap, notify }: {
+function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettings, onImport, onPrepare, onPreparePlates, onSelectPlate, onSelectModel, onOpenViewer, aiBusy, onBootstrap, notify }: {
   project: ProjectState
   data: BootstrapData
   slice: SliceRecord | null
@@ -561,6 +562,7 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
   onPrepare: () => void
   onPreparePlates: () => void
   onSelectPlate: (plateId: string) => void
+  onSelectModel: (modelId: string) => void
   onOpenViewer: () => void
   aiBusy: boolean
   onBootstrap: (data: BootstrapData) => void
@@ -578,10 +580,36 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
   const activePlate = project.plates?.find((plate) => plate.id === project.activePlateId) ?? project.plates?.[0] ?? null
   const activeSettings = device ? { ...device.settings, nozzleDiameter: device.nozzleDiameter } : project.settings
   const validation = slice?.validation
+  const bed = printer?.buildVolume ?? { x: 256, y: 256, z: 256 }
+  const modelFootprints = project.models
+    .map((item) => activeVersion(project, item.id)?.analysis.dimensions)
+    .filter((dims): dims is { x: number; y: number; z: number } => Boolean(dims))
+  const totalFootprint = modelFootprints.reduce((sum, dims) => sum + dims.x * dims.y, 0)
+  const anyModelTooBig = modelFootprints.some((dims) => dims.x > bed.x || dims.y > bed.y)
+  // Packing is useful whenever more than one model exists: even parts that fit
+  // one bed must be combined into a single 3MF to print them in one go.
+  const needsPlateLayout = modelFootprints.length > 1
+  const oversizedModels = anyModelTooBig
+    ? modelFootprints.filter((dims) => dims.x > bed.x || dims.y > bed.y).length
+    : 0
   const label = !slice ? 'Ожидает подготовки' : validation?.status === 'valid' ? 'Ошибок не найдено' : validation?.status === 'warning' ? 'Есть предупреждения' : validation?.status === 'invalid' ? 'Есть ошибки' : 'Слайсинг выполнен'
   return (
     <>
-      <div className="rail-head"><span>Проект</span><span className="rail-count">{project.models.length} {project.models.length === 1 ? 'модель' : 'модели'}</span></div>
+      <div className="rail-head"><span>Проект</span><span className="rail-count">{project.models.length} {plural(project.models.length, 'модель', 'модели', 'моделей')}</span></div>
+      {project.models.length > 1 && (
+        <div className="rail-models">
+          {project.models.map((item) => (
+            <button
+              key={item.id}
+              className={`rail-model-chip ${item.id === project.activeModelId ? 'active' : ''}`}
+              onClick={() => onSelectModel(item.id)}
+              title={item.name}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+      )}
       {project.plates && project.plates.length > 1 && (
         <div className="rail-plates">
           {project.plates.map((plate) => {
@@ -680,9 +708,9 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
       {slice?.status !== 'completed' ? (
         <>
           <button className="rail-primary" onClick={onPrepare} disabled={aiBusy || !model}><Sparkles size={16} /> {aiBusy ? 'Подготовка…' : activePlate ? `Подготовить пластину ${activePlate.index}` : 'Подготовить G-code'}</button>
-          {project.models.length > 1 && !project.plates?.length && (
+          {needsPlateLayout && !project.plates?.length && (
             <button className="rail-primary" onClick={onPreparePlates} disabled={aiBusy || !model} title="Разложить все объекты по пластинам с поворотом и напечатать по очереди">
-              <FileCode2 size={16} /> Разложить по пластинам ({project.models.length})
+              <FileCode2 size={16} /> Разложить по пластинам ({project.models.length} {plural(project.models.length, 'модель', 'модели', 'моделей')})
             </button>
           )}
           {project.plates && project.plates.length > 1 && (

@@ -415,6 +415,16 @@ export default function App() {
     }
   }
 
+  async function selectModel(modelId: string): Promise<void> {
+    try {
+      const result = await window.api.selectModel(modelId)
+      if (result.ok && result.data) updateProject(result.data)
+      else if (!result.ok) notify('error', result.error ?? 'Не удалось выбрать модель.')
+    } catch (error) {
+      notify('error', error instanceof Error ? error.message : String(error))
+    }
+  }
+
   async function preparePlates(): Promise<void> {
     if (operation) return
     setOperation({ stage: 'preparing', message: 'Раскладываю детали по пластинам…', percent: 4 })
@@ -503,6 +513,7 @@ export default function App() {
               onPrepare={() => void prepare()}
               onPreparePlates={() => void preparePlates()}
               onSelectPlate={(plateId) => void selectPlate(plateId)}
+              onSelectModel={(modelId) => void selectModel(modelId)}
               onOpenViewer={openViewer}
               onOpenSettings={() => setView('settings')}
               onOpenProcedure={(invite) => setMaintenanceDialog({ initial: invite, deviceId: invite.deviceId })}
