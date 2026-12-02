@@ -191,6 +191,7 @@ export function analyzeMesh(positions: Float32Array, overhangAngle = 45): MeshAn
   const bbox = boundsOfPositions(positions)
   const cosLimit = Math.cos((overhangAngle * Math.PI) / 180)
   const bottomZ = bbox.min.z + 0.25
+  const active = new Uint8Array(triangleCount)
 
   for (let t = 0; t < triangleCount; t++) {
     const ia = indices[t * 3], ib = indices[t * 3 + 1], ic = indices[t * 3 + 2]
@@ -212,6 +213,7 @@ export function analyzeMesh(positions: Float32Array, overhangAngle = 45): MeshAn
       continue
     }
     const area = twiceArea / 2
+    active[t] = 1
     surfaceArea += area
     const normalZ = nz / twiceArea
     const maxZ = Math.max(az, bz, cz)
@@ -246,7 +248,7 @@ export function analyzeMesh(positions: Float32Array, overhangAngle = 45): MeshAn
   }
 
   const roots = new Set<number>()
-  for (let i = 0; i < triangleCount; i++) roots.add(find(i))
+  for (let i = 0; i < triangleCount; i++) if (active[i]) roots.add(find(i))
   const shells = roots.size
   const volume = Math.abs(volume6 / 6)
   const inverted = volume6 < 0
@@ -300,7 +302,12 @@ export function analyzeMesh(positions: Float32Array, overhangAngle = 45): MeshAn
 
   let score = 100
   if (nonManifoldEdges > 0) score -= 35
-  if (boundaryEdges > 0) score -= 25
+  if (boundaryEdges > 0) {
+    // A few open edges in a large mesh are far less critical than a mostly open
+    // surface, so scale the penalty by the share of boundary edges.
+    const ratio = boundaryEdges / Math.max(1, triangleCount)
+    score -= Math.min(25, 5 + Math.round(20 * Math.min(1, ratio * 1000)))
+  }
   if (inconsistentEdges > 0 || inverted) score -= 15
   if (degenerateTriangles > 0) score -= 5
   if (shells > 1) score -= 3
