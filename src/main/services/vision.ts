@@ -318,6 +318,8 @@ function buildCalibrationPrompt(attachments: ChatAttachment[], userQuestion: str
   const imageLabels = attachments.map((_, index) => `изображение ${index + 1} — скриншот OrcaSlicer или фото теста пользователя;`).join('\n')
   return [
     'Ты помогаешь пользователю пройти калибровку в OrcaSlicer. Это не анализ дефектов изделия.',
+    'Официальный порядок OrcaSlicer: Temperature → Max Volumetric Speed → Pressure Advance → Flow Ratio → Retraction.',
+    'Flow Ratio в OrcaSlicer 2.5.x — не кубик: Calibration → Flow ratio → YOLO (Recommended), проект с 11 блоками; Pass 1/2 — 9 и 10 блоков.',
     'Сначала определи, что на изображении:',
     '— скриншот окна OrcaSlicer: прочитай видимые настройки (принтер, материал, flow rate, pressure advance, температура, выбранный тест) и скажи, куда нажать или что выбрать дальше;',
     '— фото напечатанного теста: оцени результат (равномерность линий, недоподача/переподача, лучший участок) и попроси точное значение, которое пользователь видит в OrcaSlicer.',

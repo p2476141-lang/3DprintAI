@@ -194,7 +194,7 @@ export class AIService {
     const calibrationStop = /(закончил\w*|хватит|готово с калибровк|не надо калибров)/i.test(cleaned)
     if (calibrationRequest) {
       this.calibrationSession.active = true
-      if (!this.calibrationSession.step) this.calibrationSession.step = 'flow'
+      if (!this.calibrationSession.step) this.calibrationSession.step = 'temperature'
     }
     if (calibrationStop) this.calibrationSession.active = false
     const calibrationActive = this.calibrationSession.active
@@ -294,7 +294,11 @@ export class AIService {
           role: 'system',
           content: [
             'РЕЖИМ КАЛИБРОВКИ АКТИВЕН. Это многошаговый диалог, а не разовый вопрос.',
-            'Текущий шаг: flow rate. Не переходи к следующему шагу, пока пользователь не прислал результат текущего.',
+            'Порядок калибровки по официальной вики OrcaSlicer: 1) Temperature, 2) Max Volumetric Speed, 3) Pressure Advance, 4) Flow Ratio, 5) Retraction.',
+            'Текущий шаг: temperature (температурная башня). Не переходи к следующему шагу, пока пользователь не прислал результат текущего.',
+            'В OrcaSlicer 2.5.x Flow Ratio — это НЕ кубик. Calibration → Flow ratio → YOLO (Recommended): создаётся проект с 11 блоками. После печати выбирается лучший блок, flow обновляется по формуле OldFlowRatio ± modifier. Вариант Pass 1/2 — 9 и 10 блоков, значения в процентах.',
+            'Для Bambu Lab в настройках печати снимите галочку «Flow calibration» перед тестом.',
+            'После завершения калибровки создайте новый проект, чтобы выйти из режима калибровки.',
             'Не анализируй модель проекта, не ищи дефекты печати и не показывай оценку изделия, если пользователь не просит об этом отдельно.',
             'Если пользователь прислал скриншот OrcaSlicer — прочитай, что на экране, и скажи РОВНО ОДНО следующее действие: куда нажать или что выбрать. Не выдавай сразу всю инструкцию.',
             'Если прислал фото напечатанного теста — оцени результат и попроси точное значение, которое он видит в OrcaSlicer.',
