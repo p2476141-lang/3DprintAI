@@ -162,11 +162,14 @@ export class VisionService {
     const visionModel = await this.resolveModel()
     const images = await this.photos.visionImages(project, attachments.slice(0, MAX_PHOTOS))
     const equipment = options.mode === 'equipment'
-    const reference = equipment ? [] : await this.photos.referenceViews(project)
+    // Only compare with the active project model when the user explicitly asks.
+    // The photo may belong to another project that is currently printing.
+    const compareWithModel = !equipment && /(сравн|соответств|эталон|та же модель|это модель|сходится|похож)/i.test(userQuestion)
+    const reference = compareWithModel ? await this.photos.referenceViews(project) : []
     const payloadImages: string[] = [...reference.map((view) => view.data.toString('base64')), ...images.map((image) => image.base64)]
     const prompt = equipment
       ? buildEquipmentPrompt(project, attachments, userQuestion, options.procedureContext)
-      : buildVisionPrompt(project, attachments, reference, userQuestion)
+      : buildVisionPrompt(project, attachments, reference, userQuestion, compareWithModel)
     let rawText = ''
     let usedProvider = config.provider === 'ollama' ? 'Ollama' : 'OpenAI-совместимый API'
     if (config.provider === 'ollama') {
@@ -235,8 +238,8 @@ export class VisionService {
       materialRecognition: equipment ? null : parsed.materialRecognition,
       modelComparison: {
         used: !equipment && reference.length > 0,
-        summary: parsed.modelComparisonSummary,
-        notes: parsed.modelComparisonNotes
+        summary: reference.length > 0 ? parsed.modelComparisonSummary : null,
+        notes: reference.length > 0 ? parsed.modelComparisonNotes : []
       },
       recommendations: parsed.recommendations,
       limitations: equipment
@@ -302,7 +305,7 @@ interface ParsedVision {
   additionalPhotos: string[]
 }
 
-function buildVisionPrompt(project: ProjectState, attachments: ChatAttachment[], reference: ReferenceView[], userQuestion: string): string {
+function buildVisionPrompt(project: ProjectState, attachments: ChatAttachment[], reference: ReferenceView[], userQuestion: string, compareWithModel: boolean): string {
   const model = project.models.find((item) => item.id === project.activeModelId) ?? project.models[0]
   const version = model?.versions.find((item) => item.id === model.activeVersionId) ?? model?.versions.at(-1)
   const setting = project.settings
@@ -319,17 +322,25 @@ function buildVisionPrompt(project: ProjectState, attachments: ChatAttachment[],
     'Оценивай уверенность только по видимости: high — дефект отчётливо виден, medium — виден частично, low — возможен, но неоднозначен.',
     'Фотографии могут быть сняты под углом и с бликами; не выдавай блики, тени или фактуру материала за дефекты.',
     'Если на фотографии видны катушка, упаковка или этикетка филамента, прочитай только реально видимый текст: производителя, тип, марку, цвет. Не угадывай нечитаемые поля — перечисли их в uncertain_fields. Если катушки или этикетки нет, верни material_recognition.present=false.',
-    'Если переданы эталонные проекции модели, сравни с ними только форму и явные отклонения; не утверждай, что дефект вызван геометрией, без видимых оснований.',
-    'Не предполагай автоматически, что объект на фотографии — это исходная модель проекта. Фотография может быть другого изделия. Сначала сравни силуэт и характерные элементы. Если на фото другой объект, напиши в model_comparison.summary: «На фото другой объект, сопоставление с моделью проекта невозможно». Никогда не пиши «форма соответствует эталонной модели», если не видишь явного совпадения характерных элементов.',
+    compareWithModel
+      ? 'Если переданы эталонные проекции модели, сравни с ними только форму и явные отклонения; не утверждай, что дефект вызван геометрией, без видимых оснований.'
+      : 'Сравнение с моделью проекта НЕ запрошено. Не сравнивай объект с моделью, не пиши «не соответствует модели» и верни model_comparison: null.',
+    compareWithModel
+      ? 'Не предполагай автоматически, что объект на фотографии — это исходная модель проекта. Фотография может быть другого изделия. Сначала сравни силуэт и характерные элементы. Если на фото другой объект, напиши в model_comparison.summary: «На фото другой объект, сопоставление с моделью проекта невозможно». Никогда не пиши «форма соответствует эталонной модели», если не видишь явного совпадения характерных элементов.'
+      : 'Фотография может относиться к другому проекту, который печатается сейчас. Анализируй только видимые дефекты самого объекта.',
     'Даже если объект не совпадает с моделью проекта, обязательно опиши видимые дефекты печати на самом объекте: stringing, warping, сдвиг слоёв, недоподачу, переподачу, плохие мосты, адгезию. Не отказывайся от анализа и не требуй другого фото только из-за несовпадения с моделью. Несовпадение с моделью — это отдельное наблюдение, а не причина скрывать видимые дефекты.',
     'Ты не должен давать команды на печать и не должен утверждать, что печать запущена.',
     '',
     `Вопрос пользователя: ${userQuestion || 'Проанализируй фотографии и найди видимые дефекты.'}`,
     `Проект: ${project.name}.`,
-    model && version
-      ? `Исходная модель в проекте: ${model.name}; размеры ${version.analysis.dimensions.x}×${version.analysis.dimensions.y}×${version.analysis.dimensions.z} мм; объём ${(version.analysis.volumeMm3 / 1000).toFixed(2)} см³; герметичность: ${version.analysis.watertight ? 'да' : 'нет'}. Не считай, что фотография относится к этой модели, пока не совпадут силуэт и характерные элементы.`
-      : 'Исходная STL/3MF-модель в проекте отсутствует. Не предлагай автоматическое исправление геометрии.',
-    `Материал проекта: ${project.materialId}; слой ${setting.layerHeight} мм; заполнение ${setting.infillPercent}%; поддержки ${setting.supports}; скорость ${setting.speedMmS} мм/с.`,
+    compareWithModel
+      ? (model && version
+        ? `Исходная модель в проекте: ${model.name}; размеры ${version.analysis.dimensions.x}×${version.analysis.dimensions.y}×${version.analysis.dimensions.z} мм; объём ${(version.analysis.volumeMm3 / 1000).toFixed(2)} см³; герметичность: ${version.analysis.watertight ? 'да' : 'нет'}. Не считай, что фотография относится к этой модели, пока не совпадут силуэт и характерные элементы.`
+        : 'Исходная STL/3MF-модель в проекте отсутствует. Не предлагай автоматическое исправление геометрии.')
+      : 'Сопоставление с моделью проекта не запрошено. Не упоминай модель проекта и не сравнивай с ней объект.',
+    compareWithModel
+      ? `Материал проекта: ${project.materialId}; слой ${setting.layerHeight} мм; заполнение ${setting.infillPercent}%; поддержки ${setting.supports}; скорость ${setting.speedMmS} мм/с.`
+      : '',
     '',
     'Порядок изображений:',
     imageLabels || 'фотографии пользователя',
@@ -356,7 +367,7 @@ function buildVisionPrompt(project: ProjectState, attachments: ChatAttachment[],
         confidence: 'low|medium|high',
         uncertain_fields: ['что не удалось прочитать']
       },
-      model_comparison: { summary: 'сравнение с эталонными проекциями или null', notes: ['наблюдение'] },
+      model_comparison: compareWithModel ? { summary: 'сравнение с эталонными проекциями или null', notes: ['наблюдение'] } : null,
       recommendations: ['общие рекомендации'],
       limitations: ['ограничение анализа']
     }, null, 2)

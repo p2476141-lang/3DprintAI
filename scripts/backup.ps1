@@ -1,4 +1,4 @@
-﻿param(
+param(
   [switch]$Build
 )
 
@@ -25,10 +25,16 @@ New-Item -ItemType Directory -Force -Path $source, $artifacts | Out-Null
 $excludeDirs = @(
   (Join-Path $root 'node_modules'),
   (Join-Path $root 'out'),
+  (Join-Path $root 'dist'),
   (Join-Path $root 'release'),
   (Join-Path $root '.git'),
   (Join-Path $root 'screenshots'),
   (Join-Path $root 'Бэкапы'),
+  (Join-Path $root '.tmp-orca-src'),
+  (Join-Path $root '.tmp-anycubic-cli'),
+  (Join-Path $root '.tmp-qidi-extract'),
+  (Join-Path $root '.tmp-app-172'),
+  (Join-Path $root '.tmp-app-173'),
   (Join-Path $root '.tmp-cut-handoff'),
   (Join-Path $root '.tmp-cut-handoff2')
 )
