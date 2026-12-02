@@ -461,6 +461,8 @@ export interface SliceRecord {
   purgeMatrix?: PurgeMatrix
   embeddedSettings?: boolean
   speedPlan?: { strategy: 'quality' | 'balanced' | 'fast'; notes: string[]; sources?: Array<{ title: string; url: string }> }
+  plateIndex?: number
+  plateLabel?: string
   error?: string
 }
 
@@ -472,6 +474,8 @@ export interface PrintJob {
   sliceId: string
   modelId: string
   modelName: string
+  plateLabel?: string
+  plateIndex?: number
   deviceId: string
   profileId: string | null
   deviceName: string
@@ -1034,6 +1038,20 @@ export interface SliceRequest {
   settings?: Partial<PrintSettings>
 }
 
+export interface PlateSliceSummary {
+  index: number
+  modelIds: string[]
+  modelNames: string[]
+  slice: SliceRecord
+  jobId?: string
+}
+
+export interface SlicePlatesOutcome {
+  project: ProjectState
+  plates: PlateSliceSummary[]
+  skipped: Array<{ id: string; name: string; reason: string }>
+}
+
 export interface DeviceManualInput {
   name: string
   profileId: string
@@ -1084,6 +1102,7 @@ export type RendererApi = {
   selectModel: (modelId: string) => Promise<IpcResult<ProjectState>>
   updatePrintSettings: (patch: Partial<PrintSettings>) => Promise<IpcResult<ProjectState>>
   sliceCurrent: (request?: SliceRequest) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
+  slicePlates: (request?: SliceRequest) => Promise<IpcResult<SlicePlatesOutcome>>
   sliceEmbedded: () => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   prepareModel: (options?: { modelId?: string; printerId?: string; deviceId?: string; materialId?: string; settings?: Partial<PrintSettings> }) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   validateSlice: (sliceId: string) => Promise<IpcResult<GcodeValidation>>

@@ -89,6 +89,8 @@ export class JobService {
       sliceId: slice.id,
       modelId: slice.modelId,
       modelName: model?.name ?? 'Модель',
+      plateLabel: slice.plateLabel,
+      plateIndex: slice.plateIndex,
       deviceId: device.id,
       profileId: slice.printerId,
       deviceName: device.name,

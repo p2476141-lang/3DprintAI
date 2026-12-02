@@ -889,6 +889,34 @@ export class ToolRegistry {
       }
     }
 
+    const plateSliceTool: ToolDefinition = {
+      name: 'slice_plates',
+      label: 'Раскладка по пластинам',
+      description: 'Упаковывает все модели проекта на минимальное число пластин с поворотом 0°/90°, режет каждую пластину в OrcaSlicer и создаёт отдельное задание на печать. Используйте, когда несколько деталей не помещаются на одну пластину. Одна слишком большая деталь не разрезается — для неё нужен propose_cut_plan.',
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      execute: async (_args, context) => {
+        const project = this.projects.getActive()
+        const outcome = await this.slices.slicePlates(project.id, {}, (progress) => context.onProgress(progress.message))
+        const totalSeconds = outcome.plates.reduce((sum, plate) => sum + (plate.slice.stats?.timeSeconds ?? 0), 0)
+        return {
+          summary: `Разложено пластин: ${outcome.plates.length}. Всего деталей: ${outcome.plates.reduce((sum, plate) => sum + plate.modelNames.length, 0)}. Печатать по одной пластине.`,
+          data: {
+            plates: outcome.plates.map((plate) => ({
+              index: plate.index,
+              models: plate.modelNames,
+              slice_id: plate.slice.id,
+              job_id: plate.jobId,
+              stats: plate.slice.stats,
+              validation: plate.slice.validation ? { status: plate.slice.validation.status, issues: plate.slice.validation.issues } : null
+            })),
+            skipped: outcome.skipped,
+            total_seconds: totalSeconds,
+            note: 'Пластины не запускаются автоматически: сначала загрузите и запустите первую, затем следующую.'
+          }
+        }
+      }
+    }
+
     const embeddedSliceTool: ToolDefinition = {
       name: 'slice_embedded_3mf',
       label: 'Слайсинг 3MF с профилем принтера',
@@ -1193,7 +1221,7 @@ export class ToolRegistry {
       }
     }
 
-    return [projectState, listPrinters, listDevices, getAmsSlots, selectAmsSlot, openMaterialCatalog, proposeCutPlan, prepareCutHandoff, listMaterials, createMaterial, selectPrinter, selectDevice, selectMaterial, selectModel, analyze, repair, transform, resize, orient, center, clone, settingsTool, sliceTool, embeddedSliceTool, validate, latest, knowledgeSearch, maintenanceStatus, maintenanceProcedure, maintenanceRequest, manualHours, knowledgeArticle, applyCalibration, openOrca]
+    return [projectState, listPrinters, listDevices, getAmsSlots, selectAmsSlot, openMaterialCatalog, proposeCutPlan, prepareCutHandoff, listMaterials, createMaterial, selectPrinter, selectDevice, selectMaterial, selectModel, analyze, repair, transform, resize, orient, center, clone, settingsTool, sliceTool, plateSliceTool, embeddedSliceTool, validate, latest, knowledgeSearch, maintenanceStatus, maintenanceProcedure, maintenanceRequest, manualHours, knowledgeArticle, applyCalibration, openOrca]
   }
 }
 
@@ -1213,6 +1241,7 @@ export function buildSystemPrompt(project: ProjectState): string {
     'Если активный 3MF содержит embedded_profile (профиль принтера, сохранённый в 3MF из Orca), для подготовки G-code используй slice_embedded_3mf, а не slice_model и не каталог Bambu. Профиль уже в файле; G-code под кинематику принтера не валидируется. Физическую печать человек отправляет отдельно через OctoPrint/Moonraker; AI не запускает её.',
     'Если 3MF содержит multi_material с несколькими extruder’ами, slice_model готовит multi-color G-code для Bambu AMS. Таблицу прочистки бери из purge_matrix, а не придумывай объёмы.',
     'Если пользователь просит клонировать модель или заполнить пластину копиями — это не CAD: используй clone_on_plate (при необходимости сначала auto_orient), затем slice_model. Не придумывай клонирование, если инструмент не вызван.',
+    'Если в проекте несколько моделей и они не помещаются на одну пластину, используй slice_plates: он упакует детали с поворотом 0°/90°, создаст отдельный G-code и задание на каждую пластину. Не обещай автоматическую печать всех пластин: пользователь запускает их по одной.',
     'Если модель не помещается в область печати или пользователь явно просит разделить её для сборки, используй propose_cut_plan. Не режь модель сам и не меняй геометрию: инструмент только создаёт план с плоскостями и способом соединения. Объясни план простыми словами, покажи число частей/плоскости и дождись подтверждения пользователя в панели «Разделение модели». Реальную резку пользователь выполняет в OrcaSlicer по рабочей копии; затем импортирует 3MF обратно через «Импортировать части». Не утверждай, что части уже готовы, пока импорт и проверка геометрии не вернули успешный результат.',
     'После успешного propose_cut_plan, если пользователь подтвердил план, вызови prepare_cut_handoff с plan_id: откроется рабочая копия в Orca. Саму резку и сохранение 3MF делает пользователь; не утверждай, что детали уже разрезаны.',
     'Если модель помещается и пользователь не просит сборку, не предлагай резку навязчиво. Если соединение требует штифтов/dovetail/snap, честно скажи, что Orca создаёт их вручную, а приложение не проверяет прочность и посадку автоматически.',

@@ -34,6 +34,7 @@ interface AIViewProps {
   onRemovePhoto: (photoId: string) => void
   onClearChat: () => void
   onPrepare: () => void
+  onPreparePlates: () => void
   onOpenViewer: () => void
   onOpenSettings: () => void
   onOpenProcedure: (invite: { deviceId: string; procedureId: string; title: string; sourceUrl: string }) => void
@@ -41,7 +42,7 @@ interface AIViewProps {
   notify: (tone: 'success' | 'error' | 'info', text: string) => void
 }
 
-export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onClearChat, onPrepare, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
+export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSend, onStop, onImport, onPickPhotos, onRemovePhoto, onClearChat, onPrepare, onPreparePlates, onOpenViewer, onOpenSettings, onOpenProcedure, onBootstrap, notify }: AIViewProps) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [lightbox, setLightbox] = useState<string | null>(null)
@@ -225,7 +226,7 @@ export function AIView({ data, project, liveRun, aiBusy, operation, photos, onSe
 
       <div className="project-rail">
         <div className="rail-inner">
-          <ProjectRail project={project} data={data} slice={slice} printJob={printJob} printDevice={printDevice} onBootstrap={onBootstrap} notify={notify} onOpenSettings={onOpenSettings} onImport={onImport} onPrepare={onPrepare} onOpenViewer={onOpenViewer} aiBusy={aiBusy} />
+          <ProjectRail project={project} data={data} slice={slice} printJob={printJob} printDevice={printDevice} onBootstrap={onBootstrap} notify={notify} onOpenSettings={onOpenSettings} onImport={onImport} onPrepare={onPrepare} onPreparePlates={onPreparePlates} onOpenViewer={onOpenViewer} aiBusy={aiBusy} />
           <CutPlanPanel project={project} onBootstrap={onBootstrap} notify={notify} />
         </div>
       </div>
@@ -543,7 +544,7 @@ function TaskRow({ done, label, detail, active = false }: { done: boolean; label
   )
 }
 
-function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettings, onImport, onPrepare, onOpenViewer, aiBusy, onBootstrap, notify }: {
+function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettings, onImport, onPrepare, onPreparePlates, onOpenViewer, aiBusy, onBootstrap, notify }: {
   project: ProjectState
   data: BootstrapData
   slice: SliceRecord | null
@@ -552,6 +553,7 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
   onOpenSettings: () => void
   onImport: () => void
   onPrepare: () => void
+  onPreparePlates: () => void
   onOpenViewer: () => void
   aiBusy: boolean
   onBootstrap: (data: BootstrapData) => void
@@ -625,7 +627,14 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
           <PrintJobControl job={printJob} device={printDevice} slice={slice} onBootstrap={onBootstrap} notify={notify} />
         </>
       ) : (
-        <button className="rail-primary" onClick={onPrepare} disabled={aiBusy || !model}><Sparkles size={16} /> {aiBusy ? 'Подготовка…' : 'Подготовить G-code'}</button>
+        <>
+          <button className="rail-primary" onClick={onPrepare} disabled={aiBusy || !model}><Sparkles size={16} /> {aiBusy ? 'Подготовка…' : 'Подготовить G-code'}</button>
+          {project.models.length > 1 && (
+            <button className="rail-primary" onClick={onPreparePlates} disabled={aiBusy || !model} title="Разложить все объекты по пластинам с поворотом и напечатать по очереди">
+              <FileCode2 size={16} /> Разложить по пластинам ({project.models.length})
+            </button>
+          )}
+        </>
       )}
     </>
   )

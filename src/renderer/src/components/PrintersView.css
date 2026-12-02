@@ -1024,6 +1024,30 @@
   gap: 8px;
 }
 
+.plate-queue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid #b9d4f7;
+  border-radius: 10px;
+  background: #f3f8ff;
+}
+
+.plate-queue strong {
+  display: block;
+  font-size: 13px;
+}
+
+.plate-queue small {
+  display: block;
+  margin-top: 2px;
+  color: #5b6b80;
+  font-size: 11px;
+}
+
 .printers-job {
   display: flex;
   align-items: flex-start;

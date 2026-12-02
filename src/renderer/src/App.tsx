@@ -387,6 +387,25 @@ export default function App() {
     }
   }
 
+  async function preparePlates(): Promise<void> {
+    if (operation) return
+    setOperation({ stage: 'preparing', message: 'Раскладываю детали по пластинам…', percent: 4 })
+    try {
+      const result = await window.api.slicePlates({})
+      setOperation(null)
+      if (result.ok && result.data) {
+        updateProject(result.data.project)
+        const skipped = result.data.skipped.length
+        notify('success', `Готово пластин: ${result.data.plates.length}.${skipped ? ` Не поместилось: ${skipped}.` : ''}`)
+      } else {
+        notify('error', result.error ?? 'Не удалось разложить детали по пластинам.')
+      }
+    } catch (error) {
+      setOperation(null)
+      notify('error', error instanceof Error ? error.message : String(error))
+    }
+  }
+
   async function openGcode(sliceId?: string): Promise<void> {
     const result = await window.api.openGcode(sliceId)
     if (!result.ok) notify('error', result.error ?? 'Не удалось открыть G-code.')
@@ -453,6 +472,7 @@ export default function App() {
               onRemovePhoto={(photoId) => void removePhoto(photoId)}
               onClearChat={() => void clearChat()}
               onPrepare={() => void prepare()}
+              onPreparePlates={() => void preparePlates()}
               onOpenViewer={openViewer}
               onOpenSettings={() => setView('settings')}
               onOpenProcedure={(invite) => setMaintenanceDialog({ initial: invite, deviceId: invite.deviceId })}
