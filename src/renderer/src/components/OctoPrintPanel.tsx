@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react'
 import { Info, LoaderCircle, Network, Plug, RefreshCw, Trash2, Upload, Play, Pause, Square, FileCode2, Usb } from 'lucide-react'
 import type { BootstrapData, OctoPrintDevice, PrinterTransportId } from '../../../shared/types'
+import { preferredTransports } from '../../../shared/printerTransports'
 import './OctoPrintPanel.css'
 
 interface OctoPrintPanelProps {
@@ -46,6 +47,7 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
   const [baseUrl, setBaseUrl] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [transport, setTransport] = useState<PrinterTransportId | 'auto'>('auto')
+  const [manufacturer, setManufacturer] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const [confirmed, setConfirmed] = useState<Record<string, string>>({})
   const [uploaded, setUploaded] = useState<Record<string, string>>({})
@@ -154,6 +156,34 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
         <div className="octoprint-add">
           <label><span>Название</span><input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ender 3 · мастерская" /></label>
           <label><span>URL API</span><input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="http://192.168.1.50:5000 или :7125" /></label>
+          <label><span>Производитель</span>
+            <select value={manufacturer} onChange={(event) => {
+              const value = event.target.value
+              setManufacturer(value)
+              const next = preferredTransports(value)[0]
+              setTransport(next === 'bambu' ? 'auto' : (next ?? 'auto'))
+            }}>
+              <option value="">Не выбран</option>
+              <option value="Bambu Lab">Bambu Lab</option>
+              <option value="Prusa">Prusa</option>
+              <option value="QIDI">QIDI</option>
+              <option value="Creality">Creality</option>
+              <option value="Anycubic">Anycubic</option>
+              <option value="Flashforge">Flashforge</option>
+              <option value="Elegoo">Elegoo</option>
+              <option value="Klipper">Klipper</option>
+              <option value="Marlin">Marlin</option>
+            </select>
+            <small className="field-hint">
+              {manufacturer === 'Bambu Lab'
+                ? 'Bambu Lab добавляется в отдельном разделе «Bambu Lab».'
+                : manufacturer === 'Anycubic' || manufacturer === 'Flashforge' || manufacturer === 'Elegoo'
+                  ? 'Нативный протокол пока не реализован; предложен OctoPrint/Moonraker, если принтер его поддерживает.'
+                  : manufacturer === 'Creality'
+                    ? 'CrealityPrint экспериментальный; при проблемах используйте OctoPrint/Moonraker.'
+                    : 'Программа предложит первый реально поддерживаемый способ подключения.'}
+            </small>
+          </label>
           <label><span>Протокол</span>
             <select value={transport} onChange={(event) => setTransport(event.target.value as PrinterTransportId | 'auto')}>
               <option value="auto">Определить автоматически (OctoPrint/Moonraker)</option>

@@ -1,4 +1,5 @@
 import type { OctoPrintAddInput, PrinterAdapterCapabilities, PrinterTelemetry, PrinterTransportId } from '../../shared/types'
+import { TRANSPORT_CAPABILITIES, TRANSPORT_LABELS, TRANSPORT_NOTES, preferredTransports } from '../../shared/printerTransports'
 import { BambuLanClient } from './bambuProtocol'
 import { MoonrakerClient, MoonrakerError, type MoonrakerSnapshot } from './moonrakerClient'
 import { OctoPrintClient, OctoPrintError, type OctoPrintSnapshot } from './octoprintClient'
@@ -269,40 +270,7 @@ export class ExportOnlyAdapter implements PrinterAdapter {
   control(): Promise<void> { throw new AdapterUnsupportedError('Экспорт G-code не управляет принтером.') }
 }
 
-export const TRANSPORT_LABELS: Record<PrinterTransportId, string> = {
-  bambu: 'Bambu LAN',
-  octoprint: 'OctoPrint',
-  moonraker: 'Moonraker / Klipper',
-  qidi: 'QIDI (Moonraker)',
-  prusalink: 'PrusaLink',
-  crealityprint: 'CrealityPrint',
-  anycubic: 'Anycubic Cloud / LAN',
-  flashforge: 'Flashforge',
-  elegoo: 'Elegoo Link',
-  export: 'Только экспорт G-code'
-}
-
-export const TRANSPORT_CAPABILITIES: Record<PrinterTransportId, PrinterAdapterCapabilities> = {
-  bambu: { ...FULL, camera: false, ams: true },
-  octoprint: FULL,
-  moonraker: FULL,
-  qidi: FULL,
-  prusalink: FULL,
-  crealityprint: { connect: true, status: false, upload: true, start: true, pause: false, cancel: false, camera: false, ams: false },
-  anycubic: UNSUPPORTED,
-  flashforge: UNSUPPORTED,
-  elegoo: UNSUPPORTED,
-  export: UNSUPPORTED
-}
-
-export const TRANSPORT_NOTES: Partial<Record<PrinterTransportId, string>> = {
-  qidi: 'QIDI подключается через Moonraker/Klipper. QIDI Box и фирменные филаментные слоты пока не поддерживаются.',
-  prusalink: 'PrusaLink: загрузка, запуск, пауза и отмена задания через HTTP API.',
-  crealityprint: 'CrealityPrint (экспериментально): HTTP-загрузка и запуск через WebSocket; статус и пауза пока не поддерживаются.',
-  anycubic: 'Локальный протокол Anycubic пока не реализован: используйте OctoPrint/Moonraker, облако Anycubic или SD-карту.',
-  flashforge: 'Протокол Flashforge пока не реализован: используйте OctoPrint/Moonraker или SD-карту.',
-  elegoo: 'Протокол Elegoo пока не реализован: используйте OctoPrint/Moonraker или SD-карту.'
-}
+export { TRANSPORT_CAPABILITIES, TRANSPORT_LABELS, TRANSPORT_NOTES, preferredTransports } from '../../shared/printerTransports'
 
 export function createBambuAdapter(options: ConstructorParameters<typeof BambuLanClient>[0]): BambuAdapter {
   return new BambuAdapter(options)

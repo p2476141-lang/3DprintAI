@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createBambuAdapter, createPrinterAdapter, TRANSPORT_CAPABILITIES } from '../src/main/services/printerAdapters'
+import { preferredTransports } from '../src/shared/printerTransports'
 
 type Handler = (request: IncomingMessage, response: ServerResponse, body: Buffer) => void
 
@@ -154,6 +155,10 @@ async function main(): Promise<void> {
     let unsupported = false
     try { createPrinterAdapter('anycubic', 'http://127.0.0.1:1', '').connect() } catch { unsupported = true }
     if (!unsupported) throw new Error('Anycubic unsupported adapter did not fail')
+    if (preferredTransports('QIDI')[0] !== 'qidi') throw new Error('QIDI transport resolver')
+    if (preferredTransports('Prusa')[0] !== 'prusalink') throw new Error('Prusa transport resolver')
+    if (preferredTransports('Anycubic')[0] !== 'octoprint') throw new Error('Anycubic fallback resolver')
+    if (preferredTransports('Bambu Lab')[0] !== 'bambu') throw new Error('Bambu resolver')
     console.log('adapter-capabilities=ok')
   } finally {
     rmSync(dir, { recursive: true, force: true })
