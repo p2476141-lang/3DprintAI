@@ -45,6 +45,7 @@ export class AIService {
   // this context instead of being treated as ordinary print-defect photos.
   private calibrationSession: { active: boolean; index: number } = { active: false, index: 0 }
   private redirectCalibration = false
+  private calibrationAdvice = false
   private readonly calibrationSteps = [
     {
       title: 'Temperature',
@@ -220,7 +221,15 @@ export class AIService {
     const cleaned = text.trim()
     const calibrationRequest = /(калибров|flow rate|pressure advance|temperature tower|температурн\w* башн|максимальн\w* поток|volumetric)/i.test(cleaned)
     const calibrationStop = /(закончил\w*|хватит|готово с калибровк|не надо калибров)/i.test(cleaned)
-    if (calibrationRequest && !calibrationStop) {
+    const calibrationAdviceRequest = calibrationRequest && !calibrationStop && (attachments.length > 0
+      || /(что|как|какой|выбрать|оцени|посмотри|правильн|лучше|результат|фото|после калибров)/i.test(cleaned))
+    this.redirectCalibration = false
+    this.calibrationAdvice = false
+    if (calibrationAdviceRequest) {
+      this.calibrationAdvice = true
+      this.calibrationSession.active = false
+      this.calibrationSession.index = 0
+    } else if (calibrationRequest && !calibrationStop) {
       this.redirectCalibration = true
       this.calibrationSession.active = false
       this.calibrationSession.index = 0
@@ -278,6 +287,8 @@ export class AIService {
 
   private async run(runId: string, messageId: string, projectId: string, userText: string, attachments: ChatAttachment[], signal: AbortSignal): Promise<void> {
     const calibrationActive = this.calibrationSession.active
+    const calibrationAdvice = this.calibrationAdvice
+    this.calibrationAdvice = false
     const steps: ToolStep[] = []
     let finalText = ''
     let sliceId: string | undefined
@@ -395,7 +406,7 @@ export class AIService {
         try {
           const equipmentIntent = /(сопл|хотэнд|hotend|экструдер|ремен|натяж|направляющ|вентилятор|кабел|разъ[её]м|ptfe|датчик|hms|каретк|подшипник|нагрев|термистор|дисплей|шестерн|хот-энд|дюза)/i.test(intentText)
           const analysis = await this.vision.analyze(attachments, visionQuestion, {
-            mode: calibrationActive ? 'calibration' : equipmentIntent ? 'equipment' : 'part'
+            mode: calibrationActive || calibrationAdvice ? 'calibration' : equipmentIntent ? 'equipment' : 'part'
           })
           visionReport = analysis.report
           step.status = 'done'
@@ -602,6 +613,8 @@ export class AIService {
       const config = this.settings.get().ai
       if (calibrationActive) {
         finalText = await this.calibrationReply(userText, visionReport?.summary, projectId)
+      } else if (calibrationAdvice) {
+        finalText = this.calibrationAdviceReply(visionReport, userText)
       }
       if (!finalText) for (let turn = 0; turn < 12; turn++) {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
@@ -762,6 +775,38 @@ export class AIService {
       this.activeRuns.delete(runId)
       if (this.runningProject === projectId) this.runningProject = null
     }
+  }
+
+  private calibrationAdviceReply(report: VisionReport | undefined, text: string): string {
+    if (!report) {
+      return 'Чтобы дать точный совет, пришлите фото напечатанного теста. Укажите, какой это тест: Flow Ratio, Temperature, Pressure Advance, Retraction или Max Volumetric.'
+    }
+    const summary = report.summary.trim()
+    const lower = summary.toLowerCase()
+    if (/не видно|не различ|не удалось|плохо видно|переснимите/.test(lower)) {
+      return `**По фото:** ${summary}\n\nПереснимите тест сверху, при ровном свете, чтобы были видны все блоки или линии. Без этого выбрать значение нельзя.`
+    }
+    if (/одинаков|без явных|не отлича|сложно сравнить/.test(lower)) {
+      return `**По фото:** ${summary}\n\nЕсли разницы действительно нет — оставьте текущее значение, профиль менять не нужно. Для точного выбора снимите крупным планом 3 блока или зоны при боковом свете: на ровном свете разница почти не видна.`
+    }
+    const kind = /flow/i.test(text) ? 'flow'
+      : /temperature|температур/i.test(text) ? 'temperature'
+        : /pressure|pa\b/i.test(text) ? 'pressure_advance'
+          : /retraction|ретракт/i.test(text) ? 'retraction'
+            : /volumetric|поток/i.test(text) ? 'max_volumetric'
+              : null
+    const action = kind === 'flow'
+      ? 'Новый Flow Ratio = текущий × (1 + модификатор выбранного блока / 100).'
+      : kind === 'temperature'
+        ? 'Сохраните температуру выбранной зоны.'
+        : kind === 'pressure_advance'
+          ? 'Pressure Advance = номер линии / 1000.'
+          : kind === 'retraction'
+            ? 'Длина ретракта = 0.2 + (номер зоны − 1) × 0.1 мм.'
+            : kind === 'max_volumetric'
+              ? 'Объёмный поток = 5 + (номер зоны − 1) мм³/с.'
+              : 'Сохраните значение выбранной зоны.'
+    return `**По фото:** ${summary}\n\n**Что сохранить:** ${action}\n\nЕсли согласны — откройте «Калибровки», выберите тот же тест и нажмите нужную кнопку.`
   }
 
   private async calibrationReply(text: string, visionSummary: string | undefined, projectId: string): Promise<string> {
