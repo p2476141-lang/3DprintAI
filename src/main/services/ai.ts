@@ -225,6 +225,16 @@ export class AIService {
       void this.orca.openApp().catch(() => undefined)
     }
     if (calibrationStop) this.calibrationSession.active = false
+    // Restore the wizard after an app restart: the last assistant message
+    // carries the step number, so navigation commands keep working.
+    if (!this.calibrationSession.active && /(назад|дальше|шаг|пропустить|готово)/i.test(cleaned)) {
+      const lastAssistant = [...active.messages].reverse().find((message) => message.role === 'assistant')
+      const stepMatch = lastAssistant ? /Шаг\s*(\d+)\s*из\s*5/i.exec(lastAssistant.text) : null
+      if (stepMatch) {
+        this.calibrationSession.active = true
+        this.calibrationSession.index = Math.max(0, Math.min(4, Number(stepMatch[1]) - 1))
+      }
+    }
     const calibrationActive = this.calibrationSession.active
     const userText = cleaned || (attachments.length
       ? (calibrationActive
@@ -788,8 +798,12 @@ export class AIService {
     if (confused && !skip && !hasValue && !wantsNext) {
       return `${step.help}\n\nЕсли не хочешь разбираться — напиши «пропустить», и я оставлю текущее значение.`
     }
+    const isStart = /калибров/i.test(text) && this.calibrationSession.index === 0
+    if (!isStart && !skip && !hasValue && !wantsNext) {
+      return `${step.help}\n\nЧто ввести: число из OrcaSlicer (например 18.5), фото теста или слово «пропустить».`
+    }
     const vision = visionSummary ? `Что видно: ${visionSummary}\n\n` : ''
-    return `${prefix}${vision}${step.text}\n\nКогда закончите — напишите «дальше» или пришлите скриншот.`
+    return `${prefix}${vision}${step.text}\n\nЧто ввести: число из OrcaSlicer, фото теста или «пропустить».\n\nКогда закончите — напишите «дальше» или пришлите скриншот.`
   }
 
   private async summarize(conversation: ModelMessage[], signal: AbortSignal, userQuestion: string): Promise<string> {
