@@ -401,11 +401,11 @@ export class CalibrationService {
       effectivePath: join(dir, 'effective-settings.json')
     })
     if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест Max Volumetric: ${result.stderr || result.stdout || 'нет G-code'}`)
-    const values = Array.from({ length: 16 }, (_value, index) => 5 + index)
+    const values = [5, 7, 9, 11, 13, 15, 17, 20]
     const flowRatio = Number((Array.isArray(filament.filament_flow_ratio) ? filament.filament_flow_ratio[0] : filament.filament_flow_ratio) ?? 0.95)
     const mm3PerMm = (lineWidth * layerHeight - layerHeight * layerHeight * (1 - Math.PI / 4)) * flowRatio
     const gcodePath = join(outputDir, 'plate_1-volumetric.gcode')
-    await applyVolumetricBands(result.gcodePath, gcodePath, 5, 1, 2.5, 16, mm3PerMm)
+    await applyVolumetricBands(result.gcodePath, gcodePath, 5, 2, 5, 8, mm3PerMm)
     const legendPath = join(outputDir, 'plate_1-volumetric-legend.gcode')
     await applyZoneLegend(gcodePath, legendPath, values.length)
     return { gcodePath: legendPath, values }
