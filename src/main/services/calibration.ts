@@ -4,10 +4,16 @@ import type {
   CalibrationResultInput,
   PrintSettings
 } from '../../shared/types'
-import { getMaterial } from './catalog'
+import { getMaterial, getPrinter } from './catalog'
 import type { MaintenanceService } from './maintenance'
 import type { ProjectService } from './projects'
 import type { DeviceManager } from './devices'
+import type { ProfileRepository } from './profiles'
+import type { OrcaService } from './slicer'
+import { buildNativeFlowProject } from './nativeFlow'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 const CALIBRATION_META: Record<CalibrationKind, {
   setting: keyof PrintSettings
@@ -38,7 +44,7 @@ const CALIBRATION_META: Record<CalibrationKind, {
   },
   temperature: {
     setting: 'nozzleTemp',
-    label: 'Температура сопла',
+    label: 'РўРµРјРїРµСЂР°С‚СѓСЂР° СЃРѕРїР»Р°',
     taskId: 'cal-temp',
     procedureId: 'orca-temperature-tower',
     sourceUrl: 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration',
@@ -47,7 +53,7 @@ const CALIBRATION_META: Record<CalibrationKind, {
   },
   max_volumetric: {
     setting: 'maxVolumetricSpeed',
-    label: 'Максимальный объёмный поток',
+    label: 'РњР°РєСЃРёРјР°Р»СЊРЅС‹Р№ РѕР±СЉС‘РјРЅС‹Р№ РїРѕС‚РѕРє',
     taskId: 'cal-max-flow',
     procedureId: 'orca-max-volumetric',
     sourceUrl: 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration',
@@ -56,7 +62,7 @@ const CALIBRATION_META: Record<CalibrationKind, {
   },
   retraction: {
     setting: 'retractionLength',
-    label: 'Длина ретракта',
+    label: 'Р”Р»РёРЅР° СЂРµС‚СЂР°РєС‚Р°',
     taskId: 'cal-retraction',
     procedureId: 'orca-retraction',
     sourceUrl: 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration',
@@ -65,27 +71,133 @@ const CALIBRATION_META: Record<CalibrationKind, {
   }
 }
 
+export function findOrcaCalibrationFile(relativePath: string): string | null {
+  const roots = [
+    process.env.ProgramFiles,
+    process.env['ProgramFiles(x86)'],
+    process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Programs') : undefined,
+    process.env.LOCALAPPDATA
+  ].filter((root): root is string => Boolean(root))
+  for (const root of roots) {
+    const candidate = join(root, 'OrcaSlicer', 'resources', 'calib', relativePath)
+    if (existsSync(candidate)) return candidate
+  }
+  return null
+}
+
 export class CalibrationService {
   constructor(
     private readonly projects: ProjectService,
     private readonly maintenance: MaintenanceService,
-    private readonly devices?: DeviceManager
+    private readonly devices?: DeviceManager,
+    private readonly profiles?: ProfileRepository,
+    private readonly orca?: OrcaService
   ) {}
+
+  async openTest(kind: CalibrationKind): Promise<{ path: string }> {
+    if (!this.orca) throw new Error('OrcaSlicer РЅРµ РїРѕРґРєР»СЋС‡С‘РЅ.')
+    const files: Record<CalibrationKind, string> = {
+      flow: 'filament_flow/flowrate-test-pass1.3mf',
+      pressure_advance: 'pressure_advance/pa_pattern.3mf',
+      temperature: 'temperature_tower/temperature_tower.drc',
+      max_volumetric: 'volumetric_speed/SpeedTestStructure.drc',
+      retraction: 'retraction/retraction_tower.drc'
+    }
+    const source = findOrcaCalibrationFile(files[kind])
+    if (!source) throw new Error(`Р’ OrcaSlicer РЅРµ РЅР°Р№РґРµРЅ С‚РµСЃС‚ РґР»СЏ В«${kind}В».`)
+    await this.orca.openInOrca(source)
+    return { path: source }
+  }
+
+  async prepareFlowTest(): Promise<{ gcodePath: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number; notes: string[] }> {
+    if (!this.profiles || !this.orca) throw new Error('РљР°Р»РёР±СЂРѕРІРєР° РЅРµРґРѕСЃС‚СѓРїРЅР°: РЅРµ РїРѕРґРєР»СЋС‡РµРЅС‹ РїСЂРѕС„РёР»Рё РёР»Рё OrcaSlicer.')
+    const project = this.projects.getActive()
+    const printer = getPrinter(project.printerId)
+    const material = getMaterial(project.materialId)
+    const source = findOrcaCalibrationFile('filament_flow/flowrate-test-pass1.3mf')
+    if (!source) throw new Error('РќРµ РЅР°Р№РґРµРЅ С‚РµСЃС‚ Flow Ratio РІ OrcaSlicer: resources/calib/filament_flow/flowrate-test-pass1.3mf.')
+    const dir = join(this.projects.projectDir(project.id), 'calibration', `flow-${Date.now()}`)
+    const profileDir = join(dir, 'profiles')
+    const outputDir = join(dir, 'sliced')
+    await mkdir(profileDir, { recursive: true })
+    await mkdir(outputDir, { recursive: true })
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
+    const filament = JSON.parse(await readFile(prepared.filamentPath, 'utf8')) as Record<string, unknown>
+    const number = (value: unknown, fallback: number): number => {
+      const raw = Array.isArray(value) ? value[0] : value
+      const parsed = Number(raw)
+      return Number.isFinite(parsed) ? parsed : fallback
+    }
+    const nozzle = printer.nozzleDiameter
+    const layerHeight = nozzle / 2
+    const initialLayerHeight = Math.max(number(settings.initial_layer_print_height, project.settings.initialLayerHeight ?? project.settings.layerHeight), layerHeight)
+    const fullSettings: Record<string, unknown> = {
+      ...settings,
+      ...filament,
+      layer_height: String(layerHeight),
+      initial_layer_print_height: String(initialLayerHeight),
+      alternate_extra_wall: '0',
+      reduce_crossing_wall: '1',
+      enable_wrapping_detection: '0',
+      wall_loops: '3',
+      only_one_wall_top: '1',
+      sparse_infill_density: '35%',
+      bottom_shell_layers: '1',
+      top_shell_layers: '5',
+      detect_thin_wall: '1',
+      filter_out_gap_fill: '0',
+      sparse_infill_pattern: 'rectilinear',
+      top_surface_line_width: (nozzle * 1.2).toFixed(3),
+      internal_solid_infill_line_width: (nozzle * 1.2).toFixed(3),
+      top_surface_pattern: 'monotonic',
+      top_solid_infill_flow_ratio: '1',
+      infill_direction: '45',
+      ironing_type: 'no ironing'
+    }
+    const native = await buildNativeFlowProject({
+      sourcePath: source,
+      outputPath: join(dir, 'flow-native.3mf'),
+      nozzleDiameter: nozzle,
+      layerHeight,
+      initialLayerHeight,
+      filamentMaxVolumetricSpeed: number(filament.filament_max_volumetric_speed, material.maxVolumetricSpeed ?? 12),
+      internalSolidInfillSpeed: number(settings.internal_solid_infill_speed, 200),
+      topSurfaceSpeed: number(settings.top_surface_speed, 200),
+      projectSettings: fullSettings
+    })
+    const result = await this.orca.slice({
+      modelPath: native.path,
+      outputDir,
+      profilesDir: profileDir,
+      logPath: join(dir, 'orca.log'),
+      effectivePath: join(dir, 'effective-settings.json')
+    })
+    if (!result.ok || !result.gcodePath) {
+      throw new Error(`OrcaSlicer РЅРµ РїРѕРґРіРѕС‚РѕРІРёР» С‚РµСЃС‚ Flow Ratio: ${result.stderr || result.stdout || 'РЅРµС‚ G-code'}`)
+    }
+    return {
+      gcodePath: result.gcodePath,
+      blocks: native.objects.map((object) => ({ name: object.name, modifierPercent: object.modifierPercent })),
+      layerHeight: native.layerHeight,
+      notes: prepared.notes
+    }
+  }
 
   async apply(input: CalibrationResultInput): Promise<CalibrationApplyResult> {
     const meta = CALIBRATION_META[input.kind]
-    if (!meta) throw new Error('Неизвестный тип калибровки.')
+    if (!meta) throw new Error('РќРµРёР·РІРµСЃС‚РЅС‹Р№ С‚РёРї РєР°Р»РёР±СЂРѕРІРєРё.')
     const project = this.projects.getActive()
     const value = Number(input.value)
     if (!Number.isFinite(value) || value < meta.min || value > meta.max) {
-      throw new Error(`${meta.label}: допустимый диапазон ${meta.min}–${meta.max}.`)
+      throw new Error(`${meta.label}: РґРѕРїСѓСЃС‚РёРјС‹Р№ РґРёР°РїР°Р·РѕРЅ ${meta.min}вЂ“${meta.max}.`)
     }
     const material = getMaterial(project.materialId)
     if (input.kind === 'temperature' && (value < material.nozzleMin || value > material.nozzleMax)) {
-      throw new Error(`Температура ${value} °C вне диапазона ${material.nozzleMin}–${material.nozzleMax} °C для ${material.name}.`)
+      throw new Error(`РўРµРјРїРµСЂР°С‚СѓСЂР° ${value} В°C РІРЅРµ РґРёР°РїР°Р·РѕРЅР° ${material.nozzleMin}вЂ“${material.nozzleMax} В°C РґР»СЏ ${material.name}.`)
     }
     if (input.kind === 'max_volumetric' && material.maxVolumetricSpeed != null && value > material.maxVolumetricSpeed) {
-      throw new Error(`Объёмный поток ${value} мм³/с выше предела материала ${material.maxVolumetricSpeed} мм³/с.`)
+      throw new Error(`РћР±СЉС‘РјРЅС‹Р№ РїРѕС‚РѕРє ${value} РјРјВі/СЃ РІС‹С€Рµ РїСЂРµРґРµР»Р° РјР°С‚РµСЂРёР°Р»Р° ${material.maxVolumetricSpeed} РјРјВі/СЃ.`)
     }
     const deviceId = input.deviceId || project.deviceId
     const device = deviceId ? this.devices?.get(deviceId) : null
@@ -123,3 +235,4 @@ export class CalibrationService {
     }
   }
 }
+

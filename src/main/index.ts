@@ -1016,6 +1016,18 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('calibration:open-test', async (_event, kind) => {
+    try {
+      return { ok: true, data: await calibration.openTest(kind) }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
+  ipcMain.handle('calibration:prepare-flow', async () => {
+    try {
+      return { ok: true, data: await calibration.prepareFlowTest() }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('settings:open-orca', async () => {
     try { await orca.openApp(); return { ok: true } }
     catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
@@ -1066,7 +1078,7 @@ async function bootstrapServices(): Promise<void> {
   geometry = new GeometryService(projectService)
   knowledge = new KnowledgeRepository(resourcesRoot())
   maintenance = new MaintenanceService(userDataRoot(), devices, projectService, knowledge, () => void broadcastBootstrap())
-  calibration = new CalibrationService(projectService, maintenance, devices)
+  calibration = new CalibrationService(projectService, maintenance, devices, profileRepo, orca)
   const tools = new ToolRegistry(projectService, geometry, slices, orca, profileRepo, materialRepo, devices, knowledge, maintenance, calibration, cut)
   photos = new PhotoService(projectService)
   vision = new VisionService(settingsService, projectService, photos)

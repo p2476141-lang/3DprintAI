@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Archive, Box, CheckCircle2, Download, ExternalLink, Github, Info, Layers3, LoaderCircle, MessageCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
+  Archive, Box, CheckCircle2, Download, ExternalLink, Github, Info, Layers3, LoaderCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
   SlidersHorizontal, Star, Wrench
 } from 'lucide-react'
 import type { BootstrapData, CalibrationKind, PendingMaintenanceRecord, ProjectState, UpdateStatus } from '../../../shared/types'
@@ -18,6 +18,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [kind, setKind] = useState<CalibrationKind>('flow')
   const [value, setValue] = useState('')
   const [note, setNote] = useState('')
+  const [flowChoice, setFlowChoice] = useState<number | null>(null)
   const [applying, setApplying] = useState(false)
   const [pending, setPending] = useState<PendingMaintenanceRecord | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -31,10 +32,17 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Pressure-Advance'
     : 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration'
 
-  async function openOrca(): Promise<void> {
-    const result = await window.api.openOrcaSlicer()
-    if (result.ok) notify('info', 'OrcaSlicer открыт. Выберите Calibration в меню.')
-    else notify('error', result.error ?? 'Не удалось открыть OrcaSlicer.')
+  async function openTest(): Promise<void> {
+    const result = await window.api.openCalibrationTest(kind)
+    if (result.ok) notify('info', 'Тест открыт в OrcaSlicer. Нажмите «Печать» — и возвращайтесь с фото.')
+    else notify('error', result.error ?? 'Не удалось открыть тест в OrcaSlicer.')
+  }
+
+  function pickFlowBlock(modifier: number): void {
+    const base = project.settings.flowRatio ?? 1
+    setFlowChoice(modifier)
+    setValue((base * (1 + modifier / 100)).toFixed(3))
+    setNote(`Flow Ratio: выбран блок ${modifier > 0 ? '+' : ''}${modifier}%`)
   }
 
   async function applyCalibration(): Promise<void> {
@@ -82,15 +90,15 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
       </header>
       <div className="calibration-layout">
         <section className="calibration-hero">
-          <div className="calibration-illustration"><MessageCircle size={56} strokeWidth={1.2} /><span className="calibration-shadow" /></div>
+          <div className="calibration-illustration"><SlidersHorizontal size={56} strokeWidth={1.2} /><span className="calibration-shadow" /></div>
           <div>
-            <span className="eyebrow">Калибровка с AI-технологом</span>
-            <h2>Напишите в чате: «Давай сделаем калибровку»</h2>
-            <p>AI-технолог проведёт по шагам: откроет OrcaSlicer, скажет, какой тест запустить, попросит фото и скриншот результата, запишет значение и перейдёт к следующему шагу. Кубик и ручной поиск процедур не нужны.</p>
+            <span className="eyebrow">Калибровка без чата</span>
+            <h2>Откройте тест, напечатайте, пришлите фото</h2>
+            <p>Приложение откроет в OrcaSlicer родной тест для выбранной калибровки. Ничего искать в меню не нужно: тест уже перед вами. После печати введите значение из теста ниже или пришлите фото — AI выберет результат.</p>
             <div className="calibration-actions">
-              <button className="primary-button" onClick={() => onNavigate('ai')}><MessageCircle size={16} /> Перейти в чат</button>
+              <button className="primary-button" onClick={() => void openTest()}><ExternalLink size={16} /> Открыть тест в Orca</button>
             </div>
-            <div className="calibration-note"><Info size={15} /> Пример: «Давай сделаем калибровку flow rate». Дальше AI сам объяснит текущий шаг.</div>
+            <div className="calibration-note"><Info size={15} /> Тест родной, качество Orca. В Orca останется нажать только «Печать».</div>
           </div>
         </section>
 
@@ -99,14 +107,14 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
             <span className="calibration-icon"><SlidersHorizontal size={20} /></span>
             <div>
               <h3>Сохранить результат калибровки</h3>
-              <p>AI использует официальную процедуру OrcaSlicer. Тестовую печать выполняете вы; приложение не запускает её автоматически.</p>
+              <p>Один тест — одно значение. Напечатайте тест, посмотрите результат и сохраните его здесь.</p>
             </div>
-            <button className="secondary-button" onClick={() => void openOrca()}><ExternalLink size={14} /> Открыть OrcaSlicer</button>
+            <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={14} /> Открыть тест</button>
             <button className="link-button" onClick={() => void window.api.openExternal(calibrationSource)}>Официальная процедура <ExternalLink size={12} /></button>
           </div>
           <div className="calibration-form">
             <label className="field-label">Что калибровали
-              <select value={kind} onChange={(event) => { setKind(event.target.value as CalibrationKind); setPending(null) }}>
+              <select value={kind} onChange={(event) => { setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setValue(''); setNote('') }}>
                 <option value="flow">Flow Ratio</option>
                 <option value="pressure_advance">Pressure Advance</option>
                 <option value="temperature">Температура сопла</option>
@@ -115,8 +123,31 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               </select>
             </label>
             <div className="calibration-current">Сейчас: <strong>{currentValue ?? 'не задано'}</strong></div>
-            <label className="field-label">Измеренное/выбранное значение
-              <input type="number" step="0.001" value={value} onChange={(event) => setValue(event.target.value)} placeholder="например 0.98" />
+            {kind === 'flow' && (
+              <div className="flow-block-picker">
+                <span>Какой блок выглядит лучше всего?</span>
+                <div className="flow-blocks">
+                  {[-20, -15, -10, -5, 0, 5, 10, 15, 20].map((modifier) => (
+                    <button
+                      key={modifier}
+                      className={flowChoice === modifier ? 'active' : ''}
+                      onClick={() => pickFlowBlock(modifier)}
+                    >
+                      {modifier > 0 ? `+${modifier}` : modifier}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <label className="field-label">{kind === 'flow' ? 'Новый Flow Ratio (рассчитан)' : 'Измеренное/выбранное значение'}
+              <input
+                type="number"
+                step="0.001"
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                placeholder={kind === 'flow' ? 'выберите блок выше' : 'например 0.98'}
+                readOnly={kind === 'flow'}
+              />
             </label>
             <label className="field-label">Примечание<input value={note} onChange={(event) => setNote(event.target.value)} placeholder="модель, метод, результат" /></label>
           </div>

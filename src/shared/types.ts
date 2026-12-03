@@ -776,6 +776,16 @@ export interface MaintenanceDashboard {
 
 export type CalibrationKind = 'flow' | 'pressure_advance' | 'temperature' | 'max_volumetric' | 'retraction'
 
+export interface FlowCalibrationPreparation {
+  gcodePath: string
+  blocks: Array<{
+    name: string
+    modifierPercent: number
+  }>
+  layerHeight: number
+  notes: string[]
+}
+
 export interface CalibrationResultInput {
   deviceId?: string | null
   kind: CalibrationKind
@@ -1180,6 +1190,8 @@ export type RendererApi = {
   checkProcedurePhoto: (deviceId: string, procedureId: string, stepIndex: number, photoIds: string[]) => Promise<IpcResult<{ report: VisionReport }>>
   openOrcaSlicer: () => Promise<IpcResult>
   applyCalibrationResult: (input: CalibrationResultInput) => Promise<IpcResult<CalibrationApplyResult>>
+  prepareFlowCalibration: () => Promise<IpcResult<FlowCalibrationPreparation>>
+  openCalibrationTest: (kind: CalibrationKind) => Promise<IpcResult<{ path: string }>>
   createProject: (name: string) => Promise<IpcResult<BootstrapData>>
   switchProject: (projectId: string) => Promise<IpcResult<BootstrapData>>
   renameProject: (projectId: string, name: string) => Promise<IpcResult<BootstrapData>>

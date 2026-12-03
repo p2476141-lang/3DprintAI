@@ -1005,6 +1005,12 @@ h1, h2, h3, p { margin: 0; }
 .calibration-form .field-label { font-size: 9px; }
 .calibration-current { color: #6f87a0; font-size: 9px; padding-bottom: 8px; }
 .calibration-current strong { color: #2f587e; }
+.flow-block-picker { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #dce8f5; border-radius: 8px; background: #f8fbff; }
+.flow-block-picker > span { color: #51799f; font-size: 9px; white-space: nowrap; }
+.flow-blocks { display: flex; flex-wrap: wrap; gap: 5px; }
+.flow-blocks button { min-width: 38px; padding: 5px 7px; border: 1px solid #cfdeee; border-radius: 6px; background: #fff; color: #51799f; font-size: 9px; cursor: pointer; }
+.flow-blocks button:hover { border-color: #7fa8cf; }
+.flow-blocks button.active { border-color: #2f6fa8; background: #2f6fa8; color: #fff; }
 .calibration-assistant-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 .calibration-assistant-actions span { color: #91a2b5; font-size: 8.5px; line-height: 1.4; }
 .calibration-assistant-actions .primary-button { white-space: nowrap; font-size: 10px; }
