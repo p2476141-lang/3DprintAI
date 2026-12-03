@@ -45,6 +45,12 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     { length: Math.max(1, Math.floor((temperatureStart - temperatureEnd) / 5) + 1) },
     (_value, index) => temperatureStart - index * 5
   )
+  const temperatureOptions = temperatures.length > 0 ? temperatures : temperatureZones
+  const pressureAdvanceOptions = paValues.length > 0
+    ? paValues
+    : [0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0.08]
+  const retractionOptions = retractionValues.length > 0 ? retractionValues : [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
+  const volumetricOptions = volumetricValues.length > 0 ? volumetricValues : [5, 7, 9, 11, 13, 15, 17, 20]
   const calibrationSource = kind === 'flow'
     ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/flow_ratio_calib'
     : kind === 'pressure_advance'
@@ -289,11 +295,11 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                 </div>
               </div>
             )}
-            {kind === 'temperature' && temperatures.length > 0 && (
+            {kind === 'temperature' && (
               <div className="flow-block-picker">
                 <span>Какая зона выглядит лучше всего?</span>
                 <div className="flow-blocks">
-                  {temperatures.map((temperature, index) => (
+                  {temperatureOptions.map((temperature, index) => (
                     <button
                       key={temperature}
                       className={temperatureChoice === temperature ? 'active' : ''}
@@ -305,27 +311,27 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                 </div>
               </div>
             )}
-            {kind === 'pressure_advance' && paValues.length > 0 && (
+            {kind === 'pressure_advance' && (
               <div className="flow-block-picker">
                 <span>Какая линия выглядит лучше всего?</span>
                 <div className="flow-blocks">
-                  {paValues.map((value) => (
+                  {pressureAdvanceOptions.map((value) => (
                     <button
                       key={value}
                       className={paChoice === value ? 'active' : ''}
                       onClick={() => pickPressureAdvance(value)}
                     >
-                      {value.toFixed(3)}
+                      {Math.round(value * 1000)} · {value.toFixed(3)}
                     </button>
                   ))}
                 </div>
               </div>
             )}
-            {kind === 'retraction' && retractionValues.length > 0 && (
+            {kind === 'retraction' && (
               <div className="flow-block-picker">
                 <span>Какая зона выглядит лучше всего? (снизу вверх)</span>
                 <div className="flow-blocks">
-                  {retractionValues.map((value, index) => (
+                  {retractionOptions.map((value, index) => (
                     <button
                       key={value}
                       className={retractionChoice === value ? 'active' : ''}
@@ -337,11 +343,11 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                 </div>
               </div>
             )}
-            {kind === 'max_volumetric' && volumetricValues.length > 0 && (
+            {kind === 'max_volumetric' && (
               <div className="flow-block-picker">
                 <span>Какая зона выглядит лучше всего? (снизу вверх)</span>
                 <div className="flow-blocks">
-                  {volumetricValues.map((value, index) => (
+                  {volumetricOptions.map((value, index) => (
                     <button
                       key={value}
                       className={volumetricChoice === value ? 'active' : ''}
