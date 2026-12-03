@@ -41,6 +41,15 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const calibrationSource = kind === 'pressure_advance'
     ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Pressure-Advance'
     : 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration'
+  const calibrationHint = kind === 'flow'
+    ? 'Напечатайте тест. На блоках выжжены номера от +20 до −20. Выберите блок с самой ровной верхней поверхностью — Flow Ratio рассчитается сам.'
+    : kind === 'temperature'
+      ? 'Напечатайте башню. Выберите зону, где поверхность чистая, слои прочные, нет паутины и наплывов. Приложение подставит температуру.'
+      : kind === 'pressure_advance'
+        ? 'Напечатайте паттерн. Номера под линиями: 5 = 0.005, 10 = 0.010 … 80 = 0.080. Выберите линию с чистыми углами и без соплей.'
+        : kind === 'retraction'
+          ? 'Напечатайте башню. Снизу вверх идут зоны 0.2 → 1.0 мм. Выберите зону с минимумом паутины и капель — длина ретракта подставится сама.'
+          : 'Напечатайте башню. Снизу вверх идут зоны 5 → 20 мм³/с. Выберите зону, где поверхность ещё глянцевая, но без недопечатки.'
 
   async function openTest(): Promise<void> {
     const result = await window.api.openCalibrationTest(kind)
@@ -246,6 +255,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               </select>
             </label>
             <div className="calibration-current">Сейчас: <strong>{currentValue ?? 'не задано'}</strong></div>
+            <div className="calibration-hint-line"><Info size={14} /> {calibrationHint}</div>
             {kind === 'flow' && (
               <div className="flow-block-picker">
                 <span>Какой блок выглядит лучше всего?</span>

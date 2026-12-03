@@ -1014,6 +1014,8 @@ h1, h2, h3, p { margin: 0; }
 .calibration-form .field-label { font-size: 9px; }
 .calibration-current { color: #6f87a0; font-size: 9px; padding-bottom: 8px; }
 .calibration-current strong { color: #2f587e; }
+.calibration-hint-line { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 6px; padding: 7px 9px; border: 1px solid #dce8f5; border-radius: 8px; background: #f8fbff; color: #51799f; font-size: 9px; line-height: 1.5; }
+.calibration-hint-line svg { flex: 0 0 auto; margin-top: 1px; }
 .flow-block-picker { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #dce8f5; border-radius: 8px; background: #f8fbff; }
 .flow-block-picker > span { color: #51799f; font-size: 9px; white-space: nowrap; }
 .flow-blocks { display: flex; flex-wrap: wrap; gap: 5px; }
