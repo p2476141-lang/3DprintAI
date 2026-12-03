@@ -214,6 +214,11 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
+              {kind === 'max_volumetric' && (
+                <button className="primary-button" onClick={() => void printVolumetric()} disabled={printing}>
+                  {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
+                </button>
+              )}
               <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={16} /> Открыть в Orca</button>
             </div>
             <div className="calibration-note"><Info size={15} /> {printed ? 'Тест печатается. На блоках выжжены номера — выберите нужный.' : 'Тест родной, качество Orca. На блоках будут выжжены номера.'}</div>

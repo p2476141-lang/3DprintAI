@@ -15,7 +15,7 @@ import { readDrc, writeStl } from './drc'
 import { applyTemperatureBands } from './temperature'
 import { applyFlowLabels } from './flowLabels'
 import { applyRetractionBands } from './retraction'
-import { applyVolumetricBands } from './volumetric'
+import { applyVolumetricBands, writeVolumetricTower } from './volumetric'
 import { applyPressureAdvanceLabels } from './paLabels'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -359,8 +359,6 @@ export class CalibrationService {
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
     const material = getMaterial(project.materialId)
-    const source = findOrcaCalibrationFile('volumetric_speed/SpeedTestStructure.drc')
-    if (!source) throw new Error('Не найден тест Max Volumetric в OrcaSlicer.')
     const dir = join(this.projects.projectDir(project.id), 'calibration', `volumetric-${Date.now()}`)
     const profileDir = join(dir, 'profiles')
     const outputDir = join(dir, 'sliced')
@@ -375,27 +373,19 @@ export class CalibrationService {
     settings.layer_height = layerHeight
     settings.initial_layer_print_height = layerHeight
     settings.max_layer_height = layerHeight
-    settings.wall_loops = 1
-    settings.top_shell_layers = 0
-    settings.bottom_shell_layers = 1
-    settings.sparse_infill_density = 0
-    settings.spiral_mode = true
+    settings.wall_loops = 2
+    settings.top_shell_layers = 3
+    settings.bottom_shell_layers = 3
+    settings.sparse_infill_density = 15
+    settings.spiral_mode = false
     settings.enable_support = false
     settings.outer_wall_line_width = lineWidth
     settings.enable_overhang_speed = false
     await writeFile(prepared.settingsPath, JSON.stringify(settings, null, 2), 'utf8')
     filament.filament_max_volumetric_speed = ['50']
     await writeFile(prepared.filamentPath, JSON.stringify(filament, null, 2), 'utf8')
-    const mesh = await readDrc(source)
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
-    for (let index = 0; index < mesh.vertices.length; index += 3) {
-      minX = Math.min(minX, mesh.vertices[index]); maxX = Math.max(maxX, mesh.vertices[index])
-      minY = Math.min(minY, mesh.vertices[index + 1]); maxY = Math.max(maxY, mesh.vertices[index + 1])
-    }
-    const offsetX = printer.buildVolume.x / 2 - (minX + maxX) / 2
-    const offsetY = printer.buildVolume.y / 2 - (minY + maxY) / 2
     const stlPath = join(dir, 'volumetric-tower.stl')
-    await writeStl(stlPath, mesh, (x, y, z) => [x + offsetX, y + offsetY, z], 16)
+    await writeVolumetricTower(stlPath, printer.buildVolume.x / 2, printer.buildVolume.y / 2)
     const result = await this.orca.slice({
       modelPath: stlPath,
       outputDir,
@@ -410,7 +400,7 @@ export class CalibrationService {
     const flowRatio = Number((Array.isArray(filament.filament_flow_ratio) ? filament.filament_flow_ratio[0] : filament.filament_flow_ratio) ?? 0.95)
     const mm3PerMm = (lineWidth * layerHeight - layerHeight * layerHeight * (1 - Math.PI / 4)) * flowRatio
     const gcodePath = join(outputDir, 'plate_1-volumetric.gcode')
-    await applyVolumetricBands(result.gcodePath, gcodePath, 5, 1, 1, 16, mm3PerMm)
+    await applyVolumetricBands(result.gcodePath, gcodePath, 5, 1, 2.5, 16, mm3PerMm)
     return { gcodePath, values }
   }
 
