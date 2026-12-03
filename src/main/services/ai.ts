@@ -739,6 +739,19 @@ export class AIService {
     const wantsNext = /(готово|дальше|напечатал|напечатала|сделал|сделала|закончил|закончила|\bок\b|\bok\b|next)/i.test(text)
     const skip = /(пропуст|skip|оставь текущ|оставить текущ)/i.test(text)
     const confused = /(не разбира|не понима|не понял|одинаков|не вижу|сложно|что искать|не знаю|как понять)/i.test(text)
+    const stepNumber = /(?:шаг|шагу|step)\D{0,8}(\d+)/i.exec(text) ?? /(?:к|ко)\s*(\d+)\s*(?:шаг|шагу)/i.exec(text)
+    if (stepNumber) {
+      const target = Math.max(0, Math.min(this.calibrationSteps.length - 1, Number(stepNumber[1]) - 1))
+      this.calibrationSession.index = target
+      const step = this.calibrationSteps[target]
+      return `Возвращаемся к шагу ${target + 1}.\n\n${step.text}\n\nКогда закончите — напишите «дальше» или пришлите скриншот.`
+    }
+    const back = /(назад|предыдущ|вернись|вернуться|в начало|с начала)/i.test(text)
+    if (back) {
+      this.calibrationSession.index = Math.max(0, this.calibrationSession.index - 1)
+      const step = this.calibrationSteps[this.calibrationSession.index]
+      return `Возвращаемся к шагу ${this.calibrationSession.index + 1}.\n\n${step.text}\n\nКогда закончите — напишите «дальше» или пришлите скриншот.`
+    }
     let prefix = ''
     if (hasValue && !skip) {
       const raw = Number((text.match(/-?\d+([.,]\d+)?/) ?? [''])[0].replace(',', '.'))
