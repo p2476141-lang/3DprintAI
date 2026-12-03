@@ -748,7 +748,8 @@ export class AIService {
     }
     const back = /(назад|предыдущ|вернись|вернуться|в начало|с начала)/i.test(text)
     if (back) {
-      this.calibrationSession.index = Math.max(0, this.calibrationSession.index - 1)
+      const toStart = /(в начало|с начала)/i.test(text)
+      this.calibrationSession.index = toStart ? 0 : Math.max(0, this.calibrationSession.index - 1)
       const step = this.calibrationSteps[this.calibrationSession.index]
       return `Возвращаемся к шагу ${this.calibrationSession.index + 1}.\n\n${step.text}\n\nКогда закончите — напишите «дальше» или пришлите скриншот.`
     }
