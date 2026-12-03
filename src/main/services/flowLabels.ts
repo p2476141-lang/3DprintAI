@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+﻿import { readFile, writeFile } from 'node:fs/promises'
 
 interface LabelPoint {
   name: string
@@ -104,14 +104,14 @@ export async function applyFlowLabels(inputPath: string, outputPath: string): Pr
     labels.push({ name, modifier, x: center[0], y: center[1] })
   }
 
-  const gcode: string[] = ['M83', 'G90', `G1 Z${(topZ + 0.2).toFixed(3)} F600`]
+  const gcode: string[] = ['M83', 'G90', `G1 Z${(topZ + 0.1).toFixed(3)} F600`]
   for (const label of labels) {
-    gcode.push('G1 E-.4 F1800')
+    gcode.push('G1 E-.6 F1800')
     gcode.push(`G1 X${label.x.toFixed(3)} Y${label.y.toFixed(3)} F6000`)
-    gcode.push('G1 E.4 F1800')
+    gcode.push('G1 E.6 F1800')
     const text = `${label.modifier > 0 ? '+' : ''}${label.modifier}`
     gcode.push(...textLines(text, label.x, label.y))
-    gcode.push('G1 E-.4 F1800')
+    gcode.push('G1 E-.6 F1800')
   }
   let insertAt = -1
   for (let index = 0; index < lines.length; index += 1) {
@@ -127,4 +127,5 @@ export async function applyFlowLabels(inputPath: string, outputPath: string): Pr
   await writeFile(outputPath, out.join('\n'), 'utf8')
   return labels
 }
+
 
