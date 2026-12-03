@@ -143,7 +143,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               )}
               <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={16} /> Открыть в Orca</button>
             </div>
-            <div className="calibration-note"><Info size={15} /> {printed ? 'Тест печатается. После печати выберите блок ниже.' : 'Тест родной, качество Orca. Ничего искать в меню не нужно.'}</div>
+            <div className="calibration-note"><Info size={15} /> {printed ? 'Тест печатается. На блоках выжжены номера — выберите нужный.' : 'Тест родной, качество Orca. На блоках будут выжжены номера.'}</div>
           </div>
         </section>
 

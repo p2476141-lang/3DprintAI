@@ -13,6 +13,7 @@ import type { OrcaService } from './slicer'
 import { buildNativeFlowProject } from './nativeFlow'
 import { readDrc, writeStl } from './drc'
 import { applyTemperatureBands } from './temperature'
+import { applyFlowLabels } from './flowLabels'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -178,8 +179,10 @@ export class CalibrationService {
     if (!result.ok || !result.gcodePath) {
       throw new Error(`OrcaSlicer не подготовил тест Flow Ratio: ${result.stderr || result.stdout || 'нет G-code'}`)
     }
+    const labeledPath = join(outputDir, 'plate_1-flow-labeled.gcode')
+    await applyFlowLabels(result.gcodePath, labeledPath)
     return {
-      gcodePath: result.gcodePath,
+      gcodePath: labeledPath,
       blocks: native.objects.map((object) => ({ name: object.name, modifierPercent: object.modifierPercent })),
       layerHeight: native.layerHeight,
       notes: prepared.notes
