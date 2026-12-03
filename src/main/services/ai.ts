@@ -47,23 +47,28 @@ export class AIService {
   private readonly calibrationSteps = [
     {
       title: 'Temperature',
-      text: '**Шаг 1 из 5 — Temperature**\nOrcaSlicer → Calibration → Temperature.\nПроверьте: принтер Bambu Lab A1, профиль Bambu PETG Basic.\nНажмите Calibrate и напечатайте температурную башню.\nПришлите фото башни и скриншот окна с результатом.'
+      text: '**Шаг 1 из 5 — Temperature**\nOrcaSlicer → Calibration → Temperature.\nПроверьте: принтер Bambu Lab A1, профиль Bambu PETG Basic.\nНажмите Calibrate и напечатайте температурную башню.\nПришлите фото башни и скриншот окна с результатом.',
+      help: 'Смотрите на башню: лучшая температура — минимум паутины и наплывов, ровные стенки и прочные слои. Если разницы не видно, возьмите середину диапазона с катушки — например, 240 °C для PETG.'
     },
     {
       title: 'Max Volumetric Speed',
-      text: '**Шаг 2 из 5 — Max Volumetric Speed**\nOrcaSlicer → Calibration → Max Volumetric Speed.\nНапечатайте тест и найдите скорость, где поверхность перестаёт быть глянцевой.\nПришлите фото теста и значение из OrcaSlicer.'
+      text: '**Шаг 2 из 5 — Max Volumetric Speed**\nOrcaSlicer → Calibration → Max Volumetric Speed.\nНапечатайте тест и найдите скорость, где поверхность перестаёт быть глянцевой.\nПришлите фото теста и значение из OrcaSlicer.',
+      help: 'Смотрите на верх и боковые стенки: где появляются пропуски, рваные линии или шершавая матовая поверхность — это предел. Если вся поверхность одинаковая, возьмите значение из профиля филамента и снизьте его на 10–20%.'
     },
     {
       title: 'Pressure Advance',
-      text: '**Шаг 3 из 5 — Pressure Advance**\nOrcaSlicer → Calibration → Pressure Advance (Line или Tower).\nНапечатайте тест и выберите участок с ровными углами и без наплывов.\nПришлите фото и значение PA из OrcaSlicer.'
+      text: '**Шаг 3 из 5 — Pressure Advance**\nOrcaSlicer → Calibration → Pressure Advance (Line или Tower).\nНапечатайте тест и выберите участок с ровными углами и без наплывов.\nПришлите фото и значение PA из OrcaSlicer.',
+      help: 'Смотрите на углы и концы линий: лучший участок — ровные углы без наплывов и без недолива. Если не понятно, пришлите фото — покажу, на что смотреть.'
     },
     {
       title: 'Flow Ratio',
-      text: '**Шаг 4 из 5 — Flow Ratio**\nOrcaSlicer → Calibration → Flow ratio → YOLO (Recommended).\nЭто не кубик: Orca создаст проект с 11 блоками. Для Bambu снимите галочку «Flow calibration».\nНапечатайте блоки, выберите лучший по верхней поверхности и пришлите фото + модификатор (например, +0.01).'
+      text: '**Шаг 4 из 5 — Flow Ratio**\nOrcaSlicer → Calibration → Flow ratio → YOLO (Recommended).\nЭто не кубик: Orca создаст проект с 11 блоками. Для Bambu снимите галочку «Flow calibration».\nНапечатайте блоки, выберите лучший по верхней поверхности и пришлите фото + модификатор (например, +0.01).',
+      help: '11 блоков отличаются потоком. Лучший — самый гладкий верх без щелей и без наплывов. Если все одинаковые, оставьте текущий flow и напишите «пропустить».'
     },
     {
       title: 'Retraction',
-      text: '**Шаг 5 из 5 — Retraction**\nOrcaSlicer → Calibration → Retraction.\nНапечатайте тест и выберите вариант с минимумом паутины.\nПришлите фото и значение из OrcaSlicer.'
+      text: '**Шаг 5 из 5 — Retraction**\nOrcaSlicer → Calibration → Retraction.\nНапечатайте тест и выберите вариант с минимумом паутины.\nПришлите фото и значение из OrcaSlicer.',
+      help: 'Смотрите на паутину между башенками: лучший вариант — меньше всего нитей. Если разницы нет, оставьте текущий ретракт.'
     }
   ]
 
@@ -566,7 +571,7 @@ export class AIService {
 
       const config = this.settings.get().ai
       if (calibrationActive) {
-        finalText = this.calibrationReply(userText, visionReport?.summary)
+        finalText = await this.calibrationReply(userText, visionReport?.summary, projectId)
       }
       if (!finalText) for (let turn = 0; turn < 12; turn++) {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
@@ -729,19 +734,46 @@ export class AIService {
     }
   }
 
-  private calibrationReply(text: string, visionSummary?: string): string {
+  private async calibrationReply(text: string, visionSummary: string | undefined, projectId: string): Promise<string> {
     const hasValue = /^[\d.,]+$/.test(text.trim()) || /(flow|pa\b|pressure|температур|поток|значение|получилось|выбрал)\D{0,25}\d/i.test(text)
     const wantsNext = /(готово|дальше|напечатал|напечатала|сделал|сделала|закончил|закончила|\bок\b|\bok\b|next)/i.test(text)
+    const skip = /(пропуст|skip|оставь текущ|оставить текущ)/i.test(text)
+    const confused = /(не разбира|не понима|не понял|одинаков|не вижу|сложно|что искать|не знаю|как понять)/i.test(text)
     let prefix = ''
-    if (hasValue || wantsNext) {
+    if (hasValue && !skip) {
+      const raw = Number((text.match(/-?\d+([.,]\d+)?/) ?? [''])[0].replace(',', '.'))
+      if (Number.isFinite(raw)) {
+        const kinds = ['temperature', 'max_volumetric', 'pressure_advance', 'flow', 'retraction'] as const
+        const kind = kinds[this.calibrationSession.index]
+        let value = raw
+        if (kind === 'flow' && Math.abs(raw) < 0.3) {
+          value = (this.projects.getActive().settings.flowRatio ?? 0.98) + raw
+        }
+        try {
+          await this.tools.execute('apply_calibration_result', {
+            kind,
+            value,
+            note: 'Калибровка через AI-технолога',
+            device_id: this.projects.getActive().deviceId
+          }, { projectId, onProgress: () => undefined })
+          prefix = 'Значение сохранено. '
+        } catch {
+          prefix = 'Не удалось сохранить значение автоматически, сохраните его в OrcaSlicer вручную. '
+        }
+      }
+    }
+    if (skip || hasValue || wantsNext) {
       if (this.calibrationSession.index < this.calibrationSteps.length - 1) {
         this.calibrationSession.index++
-        prefix = hasValue ? 'Значение принято. ' : 'Принято. '
+        if (!prefix) prefix = skip ? 'Пропускаем шаг. ' : 'Принято. '
       } else {
         return 'Калибровка завершена. Создайте новый проект в OrcaSlicer, чтобы выйти из режима калибровки, и сохраните профиль филамента.'
       }
     }
     const step = this.calibrationSteps[this.calibrationSession.index]
+    if (confused && !skip && !hasValue && !wantsNext) {
+      return `${step.help}\n\nЕсли не хочешь разбираться — напиши «пропустить», и я оставлю текущее значение.`
+    }
     const vision = visionSummary ? `Что видно: ${visionSummary}\n\n` : ''
     return `${prefix}${vision}${step.text}\n\nКогда закончите — напишите «дальше» или пришлите скриншот.`
   }
