@@ -31,17 +31,16 @@ function digitLines(text: string, centerX: number, centerY: number): string[] {
   return out
 }
 
-export async function applyZoneLegend(inputPath: string, outputPath: string, count: number): Promise<void> {
+export async function applyZoneLegend(inputPath: string, outputPath: string, labels: string[], spacing = 7): Promise<void> {
   const lines = (await readFile(inputPath, 'utf8')).split(/\r?\n/)
-  const spacing = 7
-  const startX = 128 - ((count - 1) * spacing) / 2
+  const startX = 128 - ((labels.length - 1) * spacing) / 2
   const y = 20
   const gcode: string[] = ['M83', 'G90', 'G1 Z0.2 F600']
-  for (let index = 0; index < count; index += 1) {
+  for (let index = 0; index < labels.length; index += 1) {
     gcode.push('G1 E-.6 F1800')
     gcode.push(`G1 X${(startX + index * spacing).toFixed(3)} Y${y} F6000`)
     gcode.push('G1 E.6 F1800')
-    gcode.push(...digitLines(String(index + 1), startX + index * spacing, y))
+    gcode.push(...digitLines(labels[index], startX + index * spacing, y))
     gcode.push('G1 E-.6 F1800')
   }
   const out: string[] = []

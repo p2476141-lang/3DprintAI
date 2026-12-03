@@ -254,7 +254,7 @@ export class CalibrationService {
     const layerHeight = Number(settings.layer_height ?? project.settings.layerHeight)
     const bands = await applyTemperatureBands(result.gcodePath, gcodePath, start, end, step, layerHeight)
     const legendPath = join(outputDir, 'plate_1-temperature-legend.gcode')
-    await applyZoneLegend(gcodePath, legendPath, bands.length)
+    await applyZoneLegend(gcodePath, legendPath, bands.map((band) => String(band.temperature)), 11)
     return { gcodePath: legendPath, temperatures: bands.map((band) => band.temperature), notes: prepared.notes }
   }
 
@@ -349,7 +349,7 @@ export class CalibrationService {
     const values = Array.from({ length: 9 }, (_value, index) => Number((0.2 + index * 0.1).toFixed(2)))
     await applyRetractionBands(result.gcodePath, gcodePath, 0.2, 0.1, 1.0, 9)
     const legendPath = join(outputDir, 'plate_1-retraction-legend.gcode')
-    await applyZoneLegend(gcodePath, legendPath, values.length)
+    await applyZoneLegend(gcodePath, legendPath, values.map((_value, index) => String(index + 1)), 7)
     return { gcodePath: legendPath, values }
   }
 
@@ -407,7 +407,7 @@ export class CalibrationService {
     const gcodePath = join(outputDir, 'plate_1-volumetric.gcode')
     await applyVolumetricBands(result.gcodePath, gcodePath, 5, 2, 5, 8, mm3PerMm)
     const legendPath = join(outputDir, 'plate_1-volumetric-legend.gcode')
-    await applyZoneLegend(gcodePath, legendPath, values.length)
+    await applyZoneLegend(gcodePath, legendPath, values.map(String), 7)
     return { gcodePath: legendPath, values }
   }
 
