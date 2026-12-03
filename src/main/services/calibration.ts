@@ -17,6 +17,7 @@ import { applyFlowLabels } from './flowLabels'
 import { applyRetractionBands } from './retraction'
 import { applyVolumetricBands, writeVolumetricTower } from './volumetric'
 import { applyPressureAdvanceLabels } from './paLabels'
+import { applyZoneLegend } from './zoneLegend'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -252,7 +253,9 @@ export class CalibrationService {
     const gcodePath = join(outputDir, 'plate_1-temperature.gcode')
     const layerHeight = Number(settings.layer_height ?? project.settings.layerHeight)
     const bands = await applyTemperatureBands(result.gcodePath, gcodePath, start, end, step, layerHeight)
-    return { gcodePath, temperatures: bands.map((band) => band.temperature), notes: prepared.notes }
+    const legendPath = join(outputDir, 'plate_1-temperature-legend.gcode')
+    await applyZoneLegend(gcodePath, legendPath, bands.length)
+    return { gcodePath: legendPath, temperatures: bands.map((band) => band.temperature), notes: prepared.notes }
   }
 
   async printTemperatureTest(): Promise<{ remoteName: string; temperatures: number[] }> {
@@ -345,7 +348,9 @@ export class CalibrationService {
     const gcodePath = join(outputDir, 'plate_1-retraction.gcode')
     const values = Array.from({ length: 9 }, (_value, index) => Number((0.2 + index * 0.1).toFixed(2)))
     await applyRetractionBands(result.gcodePath, gcodePath, 0.2, 0.1, 1.0, 9)
-    return { gcodePath, values }
+    const legendPath = join(outputDir, 'plate_1-retraction-legend.gcode')
+    await applyZoneLegend(gcodePath, legendPath, values.length)
+    return { gcodePath: legendPath, values }
   }
 
   async printRetractionTest(): Promise<{ remoteName: string; values: number[] }> {
@@ -401,7 +406,9 @@ export class CalibrationService {
     const mm3PerMm = (lineWidth * layerHeight - layerHeight * layerHeight * (1 - Math.PI / 4)) * flowRatio
     const gcodePath = join(outputDir, 'plate_1-volumetric.gcode')
     await applyVolumetricBands(result.gcodePath, gcodePath, 5, 1, 2.5, 16, mm3PerMm)
-    return { gcodePath, values }
+    const legendPath = join(outputDir, 'plate_1-volumetric-legend.gcode')
+    await applyZoneLegend(gcodePath, legendPath, values.length)
+    return { gcodePath: legendPath, values }
   }
 
   async printVolumetricTest(): Promise<{ remoteName: string; values: number[] }> {

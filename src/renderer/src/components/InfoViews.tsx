@@ -50,12 +50,12 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const calibrationHint = kind === 'flow'
     ? 'Напечатайте тест. На блоках выжжены номера от +20 до −20. Выберите блок с самой ровной верхней поверхностью — Flow Ratio рассчитается сам.'
     : kind === 'temperature'
-      ? 'Напечатайте башню. Выберите зону, где поверхность чистая, слои прочные, нет паутины и наплывов. Приложение подставит температуру.'
+      ? 'Напечатайте башню. Номера зон 1…N напечатаны на подложке спереди. Снизу вверх: 1 — самая горячая зона, N — самая холодная. Выберите номер с лучшей поверхностью.'
       : kind === 'pressure_advance'
         ? 'Напечатайте паттерн. Номера под линиями: 5 = 0.005, 10 = 0.010 … 80 = 0.080. Выберите линию с чистыми углами и без соплей.'
         : kind === 'retraction'
-          ? 'Напечатайте башню. Снизу вверх идут зоны 0.2 → 1.0 мм. Выберите зону с минимумом паутины и капель — длина ретракта подставится сама.'
-          : 'Напечатайте башню. Снизу вверх идут зоны 5 → 20 мм³/с. Выберите самую высокую зону, где поверхность ещё глянцевая и нет недопечатки. Для запаса можно взять на 10–20% меньше.'
+          ? 'Напечатайте башню. Номера зон 1…9 напечатаны на подложке спереди. Снизу вверх: 1 = 0.2 мм, 9 = 1.0 мм. Выберите зону с минимумом паутины.'
+          : 'Напечатайте башню. Номера зон 1…16 напечатаны на подложке спереди. Снизу вверх: 1 = 5 мм³/с, 16 = 20 мм³/с. Выберите зону, где поверхность ещё глянцевая.'
 
   async function openTest(): Promise<void> {
     const result = await window.api.openCalibrationTest(kind)
@@ -286,13 +286,13 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               <div className="flow-block-picker">
                 <span>Какая зона выглядит лучше всего?</span>
                 <div className="flow-blocks">
-                  {temperatures.map((temperature) => (
+                  {temperatures.map((temperature, index) => (
                     <button
                       key={temperature}
                       className={temperatureChoice === temperature ? 'active' : ''}
                       onClick={() => pickTemperature(temperature)}
                     >
-                      {temperature}°
+                      {index + 1} · {temperature}°
                     </button>
                   ))}
                 </div>
@@ -318,13 +318,13 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               <div className="flow-block-picker">
                 <span>Какая зона выглядит лучше всего? (снизу вверх)</span>
                 <div className="flow-blocks">
-                  {retractionValues.map((value) => (
+                  {retractionValues.map((value, index) => (
                     <button
                       key={value}
                       className={retractionChoice === value ? 'active' : ''}
                       onClick={() => pickRetraction(value)}
                     >
-                      {value.toFixed(1)} мм
+                      {index + 1} · {value.toFixed(1)} мм
                     </button>
                   ))}
                 </div>
@@ -334,13 +334,13 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               <div className="flow-block-picker">
                 <span>Какая зона выглядит лучше всего? (снизу вверх)</span>
                 <div className="flow-blocks">
-                  {volumetricValues.map((value) => (
+                  {volumetricValues.map((value, index) => (
                     <button
                       key={value}
                       className={volumetricChoice === value ? 'active' : ''}
                       onClick={() => pickVolumetric(value)}
                     >
-                      {value}
+                      {index + 1} · {value}
                     </button>
                   ))}
                 </div>
