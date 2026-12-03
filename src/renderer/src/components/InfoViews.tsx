@@ -357,8 +357,8 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
             <li><strong>Retraction</strong> — паутина и капли.</li>
           </ol>
           <div className="calibration-hint-grid">
-            <div><strong>PLA / PETG</strong><span>Минимум: Temperature + Flow Ratio.</span></div>
-            <div><strong>PETG</strong><span>Температура и ретракт.</span></div>
+            <div><strong>PLA</strong><span>Минимум: Temperature + Flow Ratio.</span></div>
+            <div><strong>PETG</strong><span>Temperature + Flow Ratio + Retraction.</span></div>
             <div><strong>TPU</strong><span>Температура, max flow, ретракт.</span></div>
             <div><strong>ABS / ASA</strong><span>Температура, поток, камера.</span></div>
             <div><strong>Высокоскоростной PLA</strong><span>Max Volumetric Speed обязателен.</span></div>
