@@ -48,7 +48,7 @@ function metadata(objectId: string, values: Record<string, string>): string {
 export async function buildNativeFlowProject(options: NativeFlowOptions): Promise<NativeFlowProject> {
   const archive = unzipSync(new Uint8Array(await readFile(options.sourcePath)))
   const modelEntry = archive['3D/3dmodel.model']
-  if (!modelEntry) throw new Error('Р’ С‚РµСЃС‚Рµ Flow Ratio РЅРµС‚ 3D/3dmodel.model.')
+  if (!modelEntry) throw new Error('В тесте Flow Ratio нет 3D/3dmodel.model.')
   let model = strFromU8(modelEntry)
 
   const objects: NativeFlowObject[] = []
@@ -57,7 +57,7 @@ export async function buildNativeFlowProject(options: NativeFlowOptions): Promis
     const modifier = modifierFromName(match[2])
     if (modifier !== null) objects.push({ id: match[1], name: match[2], modifierPercent: modifier })
   }
-  if (objects.length === 0) throw new Error('Р’ С‚РµСЃС‚Рµ Flow Ratio РЅРµ РЅР°Р№РґРµРЅС‹ Р±Р»РѕРєРё flowrate_*.')
+  if (objects.length === 0) throw new Error('В тесте Flow Ratio не найдены блоки flowrate_*.')
 
   const nozzle = options.nozzleDiameter
   const layerHeight = nozzle / 2
