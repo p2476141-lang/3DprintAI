@@ -11,8 +11,10 @@ import type { DeviceManager } from './devices'
 import type { ProfileRepository } from './profiles'
 import type { OrcaService } from './slicer'
 import { buildNativeFlowProject } from './nativeFlow'
+import { readDrc, writeStl } from './drc'
+import { applyTemperatureBands } from './temperature'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const CALIBRATION_META: Record<CalibrationKind, {
@@ -184,17 +186,78 @@ export class CalibrationService {
     }
   }
 
-  async printFlowTest(): Promise<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }> {
+  private async sendGcode(gcodePath: string, prefix: string): Promise<string> {
     if (!this.devices) throw new Error('Принтер не подключён.')
     const project = this.projects.getActive()
     const deviceId = project.deviceId
     if (!deviceId) throw new Error('Выберите принтер в проекте.')
     const device = this.devices.get(deviceId)
     if (device.connection !== 'online') throw new Error('Принтер не в сети. Подключите его по LAN.')
-    const prepared = await this.prepareFlowTest()
-    const remoteName = `3dprintAI-flow-${Date.now()}.gcode`
-    await this.devices.upload(deviceId, prepared.gcodePath, remoteName)
+    const remoteName = `${prefix}-${Date.now()}.gcode`
+    await this.devices.upload(deviceId, gcodePath, remoteName)
     await this.devices.startPrint(deviceId, remoteName, { useAms: false, amsMapping: [] })
+    return remoteName
+  }
+
+  async prepareTemperatureTest(): Promise<{ gcodePath: string; temperatures: number[]; notes: string[] }> {
+    if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
+    const project = this.projects.getActive()
+    const printer = getPrinter(project.printerId)
+    const material = getMaterial(project.materialId)
+    const source = findOrcaCalibrationFile('temperature_tower/temperature_tower.drc')
+    if (!source) throw new Error('Не найден температурный тест OrcaSlicer.')
+    const dir = join(this.projects.projectDir(project.id), 'calibration', `temperature-${Date.now()}`)
+    const profileDir = join(dir, 'profiles')
+    const outputDir = join(dir, 'sliced')
+    await mkdir(profileDir, { recursive: true })
+    await mkdir(outputDir, { recursive: true })
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
+    const filament = JSON.parse(await readFile(prepared.filamentPath, 'utf8')) as Record<string, unknown>
+    const start = Math.round(material.nozzleMax)
+    const end = Math.round(material.nozzleMin)
+    const step = 5
+    const bandCount = Math.max(1, Math.floor((start - end) / step) + 1)
+    const mesh = await readDrc(source)
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+    for (let index = 0; index < mesh.vertices.length; index += 3) {
+      minX = Math.min(minX, mesh.vertices[index]); maxX = Math.max(maxX, mesh.vertices[index])
+      minY = Math.min(minY, mesh.vertices[index + 1]); maxY = Math.max(maxY, mesh.vertices[index + 1])
+    }
+    const offsetX = printer.buildVolume.x / 2 - (minX + maxX) / 2
+    const offsetY = printer.buildVolume.y / 2 - (minY + maxY) / 2
+    const cutHeight = bandCount * 10
+    const stlPath = join(dir, 'temperature-tower.stl')
+    await writeStl(stlPath, mesh, (x, y, z) => [x + offsetX, y + offsetY, z], cutHeight)
+    const filamentPath = join(profileDir, 'filament-temperature.json')
+    filament.nozzle_temperature = [String(start)]
+    filament.nozzle_temperature_initial_layer = [String(start)]
+    await writeFile(filamentPath, JSON.stringify(filament, null, 2), 'utf8')
+    const result = await this.orca.slice({
+      modelPath: stlPath,
+      outputDir,
+      profilesDir: profileDir,
+      logPath: join(dir, 'orca.log'),
+      settingsPath: prepared.settingsPath,
+      filamentPath,
+      effectivePath: join(dir, 'effective-settings.json')
+    })
+    if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил температурный тест: ${result.stderr || result.stdout || 'нет G-code'}`)
+    const gcodePath = join(outputDir, 'plate_1-temperature.gcode')
+    const layerHeight = Number(settings.layer_height ?? project.settings.layerHeight)
+    const bands = await applyTemperatureBands(result.gcodePath, gcodePath, start, end, step, layerHeight)
+    return { gcodePath, temperatures: bands.map((band) => band.temperature), notes: prepared.notes }
+  }
+
+  async printTemperatureTest(): Promise<{ remoteName: string; temperatures: number[] }> {
+    const prepared = await this.prepareTemperatureTest()
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-temperature')
+    return { remoteName, temperatures: prepared.temperatures }
+  }
+
+  async printFlowTest(): Promise<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }> {
+    const prepared = await this.prepareFlowTest()
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-flow')
     return { remoteName, blocks: prepared.blocks, layerHeight: prepared.layerHeight }
   }
 

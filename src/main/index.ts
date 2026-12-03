@@ -1016,6 +1016,18 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('calibration:prepare-temperature', async () => {
+    try {
+      return { ok: true, data: await calibration.prepareTemperatureTest() }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
+  ipcMain.handle('calibration:print-temperature', async () => {
+    try {
+      return { ok: true, data: await calibration.printTemperatureTest() }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('calibration:print-flow', async () => {
     try {
       return { ok: true, data: await calibration.printFlowTest() }
