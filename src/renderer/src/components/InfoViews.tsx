@@ -49,7 +49,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
         ? 'Напечатайте паттерн. Номера под линиями: 5 = 0.005, 10 = 0.010 … 80 = 0.080. Выберите линию с чистыми углами и без соплей.'
         : kind === 'retraction'
           ? 'Напечатайте башню. Снизу вверх идут зоны 0.2 → 1.0 мм. Выберите зону с минимумом паутины и капель — длина ретракта подставится сама.'
-          : 'Напечатайте башню. Снизу вверх идут зоны 5 → 20 мм³/с. Выберите зону, где поверхность ещё глянцевая, но без недопечатки.'
+          : 'Напечатайте башню. Снизу вверх идут зоны 5 → 20 мм³/с. Выберите самую высокую зону, где поверхность ещё глянцевая и нет недопечатки. Для запаса можно взять на 10–20% меньше.'
 
   async function openTest(): Promise<void> {
     const result = await window.api.openCalibrationTest(kind)
@@ -336,14 +336,14 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                 </div>
               </div>
             )}
-            <label className="field-label">{kind === 'flow' ? 'Новый Flow Ratio (рассчитан)' : kind === 'temperature' ? 'Выбранная температура' : kind === 'pressure_advance' ? 'Выбранный Pressure Advance' : kind === 'retraction' ? 'Выбранная длина ретракта' : kind === 'max_volumetric' ? 'Выбранный объёмный поток' : 'Измеренное/выбранное значение'}
+            <label className="field-label">{kind === 'flow' ? 'Новый Flow Ratio (рассчитан)' : kind === 'temperature' ? 'Выбранная температура, °C' : kind === 'pressure_advance' ? 'Выбранный Pressure Advance' : kind === 'retraction' ? 'Выбранная длина ретракта, мм' : kind === 'max_volumetric' ? 'Выбранный объёмный поток, мм³/с' : 'Измеренное/выбранное значение'}
               <input
                 type="number"
                 step="0.001"
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
-                placeholder={kind === 'flow' ? 'выберите блок выше' : kind === 'temperature' ? 'выберите зону выше' : kind === 'pressure_advance' ? 'выберите линию выше' : kind === 'retraction' ? 'выберите зону выше' : kind === 'max_volumetric' ? 'выберите зону выше' : 'например 0.98'}
-                readOnly={kind === 'flow' || kind === 'temperature' || kind === 'pressure_advance' || kind === 'retraction' || kind === 'max_volumetric'}
+                placeholder={kind === 'flow' ? 'выберите блок выше' : kind === 'temperature' ? 'например 230' : kind === 'pressure_advance' ? 'например 0.02' : kind === 'retraction' ? 'например 0.8' : kind === 'max_volumetric' ? 'например 12' : 'например 0.98'}
+                readOnly={kind === 'flow'}
               />
             </label>
             <label className="field-label">Примечание<input value={note} onChange={(event) => setNote(event.target.value)} placeholder="модель, метод, результат" /></label>
