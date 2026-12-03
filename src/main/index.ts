@@ -1022,6 +1022,30 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('calibration:prepare-retraction', async () => {
+    try {
+      return { ok: true, data: await calibration.prepareRetractionTest() }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
+  ipcMain.handle('calibration:prepare-volumetric', async () => {
+    try {
+      return { ok: true, data: await calibration.prepareVolumetricTest() }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
+  ipcMain.handle('calibration:print-volumetric', async () => {
+    try {
+      return { ok: true, data: await calibration.printVolumetricTest() }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
+  ipcMain.handle('calibration:print-retraction', async () => {
+    try {
+      return { ok: true, data: await calibration.printRetractionTest() }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('calibration:print-pa', async () => {
     try {
       return { ok: true, data: await calibration.printPressureAdvanceTest() }

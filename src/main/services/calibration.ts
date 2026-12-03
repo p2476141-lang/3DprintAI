@@ -14,6 +14,8 @@ import { buildNativeFlowProject } from './nativeFlow'
 import { readDrc, writeStl } from './drc'
 import { applyTemperatureBands } from './temperature'
 import { applyFlowLabels } from './flowLabels'
+import { applyRetractionBands } from './retraction'
+import { applyVolumetricBands } from './volumetric'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -292,6 +294,126 @@ export class CalibrationService {
   async printPressureAdvanceTest(): Promise<{ remoteName: string; values: number[] }> {
     const prepared = await this.preparePressureAdvanceTest()
     const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-pa')
+    return { remoteName, values: prepared.values }
+  }
+
+  async prepareRetractionTest(): Promise<{ gcodePath: string; values: number[] }> {
+    if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
+    const project = this.projects.getActive()
+    const printer = getPrinter(project.printerId)
+    const material = getMaterial(project.materialId)
+    const source = findOrcaCalibrationFile('retraction/retraction_tower.drc')
+    if (!source) throw new Error('Не найден тест Retraction в OrcaSlicer.')
+    const dir = join(this.projects.projectDir(project.id), 'calibration', `retraction-${Date.now()}`)
+    const profileDir = join(dir, 'profiles')
+    const outputDir = join(dir, 'sliced')
+    await mkdir(profileDir, { recursive: true })
+    await mkdir(outputDir, { recursive: true })
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
+    settings.layer_height = 0.2
+    settings.initial_layer_print_height = 0.2
+    settings.wall_loops = 2
+    settings.alternate_extra_wall = false
+    settings.top_shell_layers = 0
+    settings.bottom_shell_layers = 3
+    settings.sparse_infill_density = 0
+    await writeFile(prepared.settingsPath, JSON.stringify(settings, null, 2), 'utf8')
+    const mesh = await readDrc(source)
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+    for (let index = 0; index < mesh.vertices.length; index += 3) {
+      minX = Math.min(minX, mesh.vertices[index]); maxX = Math.max(maxX, mesh.vertices[index])
+      minY = Math.min(minY, mesh.vertices[index + 1]); maxY = Math.max(maxY, mesh.vertices[index + 1])
+    }
+    const offsetX = printer.buildVolume.x / 2 - (minX + maxX) / 2
+    const offsetY = printer.buildVolume.y / 2 - (minY + maxY) / 2
+    const stlPath = join(dir, 'retraction-tower.stl')
+    await writeStl(stlPath, mesh, (x, y, z) => [x + offsetX, y + offsetY, z], 9.4)
+    const result = await this.orca.slice({
+      modelPath: stlPath,
+      outputDir,
+      profilesDir: profileDir,
+      logPath: join(dir, 'orca.log'),
+      settingsPath: prepared.settingsPath,
+      filamentPath: prepared.filamentPath,
+      effectivePath: join(dir, 'effective-settings.json')
+    })
+    if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест Retraction: ${result.stderr || result.stdout || 'нет G-code'}`)
+    const gcodePath = join(outputDir, 'plate_1-retraction.gcode')
+    const values = Array.from({ length: 9 }, (_value, index) => Number((0.2 + index * 0.1).toFixed(2)))
+    await applyRetractionBands(result.gcodePath, gcodePath, 0.2, 0.1, 1.0, 9)
+    return { gcodePath, values }
+  }
+
+  async printRetractionTest(): Promise<{ remoteName: string; values: number[] }> {
+    const prepared = await this.prepareRetractionTest()
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-retraction')
+    return { remoteName, values: prepared.values }
+  }
+
+  async prepareVolumetricTest(): Promise<{ gcodePath: string; values: number[] }> {
+    if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
+    const project = this.projects.getActive()
+    const printer = getPrinter(project.printerId)
+    const material = getMaterial(project.materialId)
+    const source = findOrcaCalibrationFile('volumetric_speed/SpeedTestStructure.drc')
+    if (!source) throw new Error('Не найден тест Max Volumetric в OrcaSlicer.')
+    const dir = join(this.projects.projectDir(project.id), 'calibration', `volumetric-${Date.now()}`)
+    const profileDir = join(dir, 'profiles')
+    const outputDir = join(dir, 'sliced')
+    await mkdir(profileDir, { recursive: true })
+    await mkdir(outputDir, { recursive: true })
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
+    const filament = JSON.parse(await readFile(prepared.filamentPath, 'utf8')) as Record<string, unknown>
+    const nozzle = printer.nozzleDiameter
+    const lineWidth = nozzle * 1.75
+    const layerHeight = nozzle * 0.8
+    settings.layer_height = layerHeight
+    settings.initial_layer_print_height = layerHeight
+    settings.max_layer_height = layerHeight
+    settings.wall_loops = 1
+    settings.top_shell_layers = 0
+    settings.bottom_shell_layers = 1
+    settings.sparse_infill_density = 0
+    settings.spiral_mode = true
+    settings.enable_support = false
+    settings.outer_wall_line_width = lineWidth
+    settings.enable_overhang_speed = false
+    await writeFile(prepared.settingsPath, JSON.stringify(settings, null, 2), 'utf8')
+    filament.filament_max_volumetric_speed = ['50']
+    await writeFile(prepared.filamentPath, JSON.stringify(filament, null, 2), 'utf8')
+    const mesh = await readDrc(source)
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+    for (let index = 0; index < mesh.vertices.length; index += 3) {
+      minX = Math.min(minX, mesh.vertices[index]); maxX = Math.max(maxX, mesh.vertices[index])
+      minY = Math.min(minY, mesh.vertices[index + 1]); maxY = Math.max(maxY, mesh.vertices[index + 1])
+    }
+    const offsetX = printer.buildVolume.x / 2 - (minX + maxX) / 2
+    const offsetY = printer.buildVolume.y / 2 - (minY + maxY) / 2
+    const stlPath = join(dir, 'volumetric-tower.stl')
+    await writeStl(stlPath, mesh, (x, y, z) => [x + offsetX, y + offsetY, z], 16)
+    const result = await this.orca.slice({
+      modelPath: stlPath,
+      outputDir,
+      profilesDir: profileDir,
+      logPath: join(dir, 'orca.log'),
+      settingsPath: prepared.settingsPath,
+      filamentPath: prepared.filamentPath,
+      effectivePath: join(dir, 'effective-settings.json')
+    })
+    if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест Max Volumetric: ${result.stderr || result.stdout || 'нет G-code'}`)
+    const values = Array.from({ length: 16 }, (_value, index) => 5 + index)
+    const flowRatio = Number((Array.isArray(filament.filament_flow_ratio) ? filament.filament_flow_ratio[0] : filament.filament_flow_ratio) ?? 0.95)
+    const mm3PerMm = (lineWidth * layerHeight - layerHeight * layerHeight * (1 - Math.PI / 4)) * flowRatio
+    const gcodePath = join(outputDir, 'plate_1-volumetric.gcode')
+    await applyVolumetricBands(result.gcodePath, gcodePath, 5, 1, 1, 16, mm3PerMm)
+    return { gcodePath, values }
+  }
+
+  async printVolumetricTest(): Promise<{ remoteName: string; values: number[] }> {
+    const prepared = await this.prepareVolumetricTest()
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-volumetric')
     return { remoteName, values: prepared.values }
   }
 

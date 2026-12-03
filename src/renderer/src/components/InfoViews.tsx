@@ -25,6 +25,10 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [temperatureChoice, setTemperatureChoice] = useState<number | null>(null)
   const [paValues, setPaValues] = useState<number[]>([])
   const [paChoice, setPaChoice] = useState<number | null>(null)
+  const [retractionValues, setRetractionValues] = useState<number[]>([])
+  const [retractionChoice, setRetractionChoice] = useState<number | null>(null)
+  const [volumetricValues, setVolumetricValues] = useState<number[]>([])
+  const [volumetricChoice, setVolumetricChoice] = useState<number | null>(null)
   const [applying, setApplying] = useState(false)
   const [pending, setPending] = useState<PendingMaintenanceRecord | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -67,6 +71,44 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     } finally {
       setPrinting(false)
     }
+  }
+
+  async function printVolumetric(): Promise<void> {
+    setPrinting(true)
+    try {
+      const result = await window.api.printVolumetricCalibration()
+      if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест Max Volumetric.'); return }
+      setVolumetricValues(result.data.values)
+      setPrinted(true)
+      notify('success', `Тест Max Volumetric отправлен: ${result.data.values.length} зон.`)
+    } finally {
+      setPrinting(false)
+    }
+  }
+
+  function pickVolumetric(value: number): void {
+    setVolumetricChoice(value)
+    setValue(String(value))
+    setNote(`Max Volumetric: выбрано ${value} мм³/с`)
+  }
+
+  async function printRetraction(): Promise<void> {
+    setPrinting(true)
+    try {
+      const result = await window.api.printRetractionCalibration()
+      if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест Retraction.'); return }
+      setRetractionValues(result.data.values)
+      setPrinted(true)
+      notify('success', `Тест Retraction отправлен: ${result.data.values.length} зон.`)
+    } finally {
+      setPrinting(false)
+    }
+  }
+
+  function pickRetraction(value: number): void {
+    setRetractionChoice(value)
+    setValue(String(value))
+    setNote(`Retraction: выбрана длина ${value} мм`)
   }
 
   async function printPressureAdvance(): Promise<void> {
@@ -167,6 +209,11 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
+              {kind === 'retraction' && (
+                <button className="primary-button" onClick={() => void printRetraction()} disabled={printing}>
+                  {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
+                </button>
+              )}
               <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={16} /> Открыть в Orca</button>
             </div>
             <div className="calibration-note"><Info size={15} /> {printed ? 'Тест печатается. На блоках выжжены номера — выберите нужный.' : 'Тест родной, качество Orca. На блоках будут выжжены номера.'}</div>
@@ -185,7 +232,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
           </div>
           <div className="calibration-form">
             <label className="field-label">Что калибровали
-              <select value={kind} onChange={(event) => { setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setTemperatureChoice(null); setTemperatures([]); setPaChoice(null); setPaValues([]); setPrinted(false); setValue(''); setNote('') }}>
+              <select value={kind} onChange={(event) => { setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setTemperatureChoice(null); setTemperatures([]); setPaChoice(null); setPaValues([]); setRetractionChoice(null); setRetractionValues([]); setVolumetricChoice(null); setVolumetricValues([]); setPrinted(false); setValue(''); setNote('') }}>
                 <option value="flow">Flow Ratio</option>
                 <option value="pressure_advance">Pressure Advance</option>
                 <option value="temperature">Температура сопла</option>
@@ -242,14 +289,46 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                 </div>
               </div>
             )}
-            <label className="field-label">{kind === 'flow' ? 'Новый Flow Ratio (рассчитан)' : kind === 'temperature' ? 'Выбранная температура' : kind === 'pressure_advance' ? 'Выбранный Pressure Advance' : 'Измеренное/выбранное значение'}
+            {kind === 'retraction' && retractionValues.length > 0 && (
+              <div className="flow-block-picker">
+                <span>Какая зона выглядит лучше всего? (снизу вверх)</span>
+                <div className="flow-blocks">
+                  {retractionValues.map((value) => (
+                    <button
+                      key={value}
+                      className={retractionChoice === value ? 'active' : ''}
+                      onClick={() => pickRetraction(value)}
+                    >
+                      {value.toFixed(1)} мм
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {kind === 'max_volumetric' && volumetricValues.length > 0 && (
+              <div className="flow-block-picker">
+                <span>Какая зона выглядит лучше всего? (снизу вверх)</span>
+                <div className="flow-blocks">
+                  {volumetricValues.map((value) => (
+                    <button
+                      key={value}
+                      className={volumetricChoice === value ? 'active' : ''}
+                      onClick={() => pickVolumetric(value)}
+                    >
+                      {value}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <label className="field-label">{kind === 'flow' ? 'Новый Flow Ratio (рассчитан)' : kind === 'temperature' ? 'Выбранная температура' : kind === 'pressure_advance' ? 'Выбранный Pressure Advance' : kind === 'retraction' ? 'Выбранная длина ретракта' : kind === 'max_volumetric' ? 'Выбранный объёмный поток' : 'Измеренное/выбранное значение'}
               <input
                 type="number"
                 step="0.001"
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
-                placeholder={kind === 'flow' ? 'выберите блок выше' : kind === 'temperature' ? 'выберите зону выше' : kind === 'pressure_advance' ? 'выберите линию выше' : 'например 0.98'}
-                readOnly={kind === 'flow' || kind === 'temperature' || kind === 'pressure_advance'}
+                placeholder={kind === 'flow' ? 'выберите блок выше' : kind === 'temperature' ? 'выберите зону выше' : kind === 'pressure_advance' ? 'выберите линию выше' : kind === 'retraction' ? 'выберите зону выше' : kind === 'max_volumetric' ? 'выберите зону выше' : 'например 0.98'}
+                readOnly={kind === 'flow' || kind === 'temperature' || kind === 'pressure_advance' || kind === 'retraction' || kind === 'max_volumetric'}
               />
             </label>
             <label className="field-label">Примечание<input value={note} onChange={(event) => setNote(event.target.value)} placeholder="модель, метод, результат" /></label>
