@@ -1006,8 +1006,9 @@ h1, h2, h3, p { margin: 0; }
 .vision-equipment-summary p { margin-top: 4px; color: #9aa9b9; font-size: 8.5px; }
 
 .calibration-assistant { padding: 16px; }
-.calibration-assistant-head { display: flex; align-items: flex-start; gap: 10px; }
-.calibration-assistant-head > div { flex: 1; min-width: 0; }
+.calibration-assistant-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.calibration-assistant-head > div { flex: 1; min-width: 220px; }
+.calibration-doc-button { white-space: nowrap; }
 .calibration-assistant-head h3 { color: #28445f; font-size: 14px; }
 .calibration-assistant-head p { color: #8295aa; font-size: 9.5px; line-height: 1.45; margin-top: 3px; }
 .calibration-form { display: grid; grid-template-columns: 1.1fr .8fr 1fr 1.2fr; gap: 8px; align-items: end; margin-top: 12px; }

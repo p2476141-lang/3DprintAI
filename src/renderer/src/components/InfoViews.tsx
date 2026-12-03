@@ -248,7 +248,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               <p>Один тест — одно значение. Напечатайте тест, посмотрите результат и сохраните его здесь.</p>
             </div>
             <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={14} /> Открыть тест</button>
-            <button className="link-button" onClick={() => void window.api.openExternal(calibrationSource)}>Официальная процедура <ExternalLink size={12} /></button>
+            <button className="secondary-button calibration-doc-button" onClick={() => void window.api.openExternal(calibrationSource)} title="Открыть страницу Orca Wiki по этой калибровке"><ExternalLink size={14} /> Официальная процедура</button>
           </div>
           <div className="calibration-form">
             <label className="field-label">Что калибровали
