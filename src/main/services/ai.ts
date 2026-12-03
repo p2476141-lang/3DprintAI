@@ -43,7 +43,29 @@ export class AIService {
   private runningProject: string | null = null
   // Calibration is a multi-message dialog: screenshots and values must stay in
   // this context instead of being treated as ordinary print-defect photos.
-  private calibrationSession: { active: boolean; step: string } = { active: false, step: 'flow' }
+  private calibrationSession: { active: boolean; index: number } = { active: false, index: 0 }
+  private readonly calibrationSteps = [
+    {
+      title: 'Temperature',
+      text: '**Шаг 1 из 5 — Temperature**\nOrcaSlicer → Calibration → Temperature.\nПроверьте: принтер Bambu Lab A1, профиль Bambu PETG Basic.\nНажмите Calibrate и напечатайте температурную башню.\nПришлите фото башни и скриншот окна с результатом.'
+    },
+    {
+      title: 'Max Volumetric Speed',
+      text: '**Шаг 2 из 5 — Max Volumetric Speed**\nOrcaSlicer → Calibration → Max Volumetric Speed.\nНапечатайте тест и найдите скорость, где поверхность перестаёт быть глянцевой.\nПришлите фото теста и значение из OrcaSlicer.'
+    },
+    {
+      title: 'Pressure Advance',
+      text: '**Шаг 3 из 5 — Pressure Advance**\nOrcaSlicer → Calibration → Pressure Advance (Line или Tower).\nНапечатайте тест и выберите участок с ровными углами и без наплывов.\nПришлите фото и значение PA из OrcaSlicer.'
+    },
+    {
+      title: 'Flow Ratio',
+      text: '**Шаг 4 из 5 — Flow Ratio**\nOrcaSlicer → Calibration → Flow ratio → YOLO (Recommended).\nЭто не кубик: Orca создаст проект с 11 блоками. Для Bambu снимите галочку «Flow calibration».\nНапечатайте блоки, выберите лучший по верхней поверхности и пришлите фото + модификатор (например, +0.01).'
+    },
+    {
+      title: 'Retraction',
+      text: '**Шаг 5 из 5 — Retraction**\nOrcaSlicer → Calibration → Retraction.\nНапечатайте тест и выберите вариант с минимумом паутины.\nПришлите фото и значение из OrcaSlicer.'
+    }
+  ]
 
   constructor(
     private readonly settings: SettingsService,
@@ -194,7 +216,8 @@ export class AIService {
     const calibrationStop = /(закончил\w*|хватит|готово с калибровк|не надо калибров)/i.test(cleaned)
     if (calibrationRequest) {
       this.calibrationSession.active = true
-      if (!this.calibrationSession.step) this.calibrationSession.step = 'temperature'
+      this.calibrationSession.index = 0
+      void this.orca.openApp().catch(() => undefined)
     }
     if (calibrationStop) this.calibrationSession.active = false
     const calibrationActive = this.calibrationSession.active
@@ -542,7 +565,10 @@ export class AIService {
       }
 
       const config = this.settings.get().ai
-      for (let turn = 0; turn < 12; turn++) {
+      if (calibrationActive) {
+        finalText = this.calibrationReply(userText, visionReport?.summary)
+      }
+      if (!finalText) for (let turn = 0; turn < 12; turn++) {
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
         const response = config.provider === 'ollama'
           ? await this.callOllama(conversation as any, signal)
@@ -701,6 +727,23 @@ export class AIService {
       this.activeRuns.delete(runId)
       if (this.runningProject === projectId) this.runningProject = null
     }
+  }
+
+  private calibrationReply(text: string, visionSummary?: string): string {
+    const hasValue = /^[\d.,]+$/.test(text.trim()) || /(flow|pa\b|pressure|температур|поток|значение|получилось|выбрал)\D{0,25}\d/i.test(text)
+    const wantsNext = /(готово|дальше|напечатал|напечатала|сделал|сделала|закончил|закончила|\bок\b|\bok\b|next)/i.test(text)
+    let prefix = ''
+    if (hasValue || wantsNext) {
+      if (this.calibrationSession.index < this.calibrationSteps.length - 1) {
+        this.calibrationSession.index++
+        prefix = hasValue ? 'Значение принято. ' : 'Принято. '
+      } else {
+        return 'Калибровка завершена. Создайте новый проект в OrcaSlicer, чтобы выйти из режима калибровки, и сохраните профиль филамента.'
+      }
+    }
+    const step = this.calibrationSteps[this.calibrationSession.index]
+    const vision = visionSummary ? `Что видно: ${visionSummary}\n\n` : ''
+    return `${prefix}${vision}${step.text}\n\nКогда закончите — напишите «дальше» или пришлите скриншот.`
   }
 
   private async summarize(conversation: ModelMessage[], signal: AbortSignal, userQuestion: string): Promise<string> {
