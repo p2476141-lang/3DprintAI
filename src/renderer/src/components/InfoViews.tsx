@@ -38,6 +38,13 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
       : kind === 'temperature' ? project.settings.nozzleTemp
         : kind === 'retraction' ? project.settings.retractionLength
           : project.settings.maxVolumetricSpeed
+  const material = data.materials.find((item) => item.id === project.materialId)
+  const temperatureStart = Math.round(material?.nozzleMax ?? 230)
+  const temperatureEnd = Math.round(material?.nozzleMin ?? 190)
+  const temperatureZones = Array.from(
+    { length: Math.max(1, Math.floor((temperatureStart - temperatureEnd) / 5) + 1) },
+    (_value, index) => temperatureStart - index * 5
+  )
   const calibrationSource = kind === 'flow'
     ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/flow_ratio_calib'
     : kind === 'pressure_advance'
@@ -50,12 +57,12 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const calibrationHint = kind === 'flow'
     ? 'Напечатайте тест. На блоках выжжены номера от +20 до −20. Выберите блок с самой ровной верхней поверхностью — Flow Ratio рассчитается сам.'
     : kind === 'temperature'
-      ? 'Напечатайте башню. Номера зон 1…N напечатаны на подложке спереди. Снизу вверх: 1 — самая горячая зона, N — самая холодная. Выберите номер с лучшей поверхностью.'
+      ? `Напечатайте башню. Номера зон 1…${temperatureZones.length} напечатаны на подложке спереди. Снизу вверх: ${temperatureZones.map((value, index) => `${index + 1}=${value}`).join(', ')} °C. Выберите номер с лучшей поверхностью.`
       : kind === 'pressure_advance'
         ? 'Напечатайте паттерн. Номера под линиями: 5 = 0.005, 10 = 0.010 … 80 = 0.080. Выберите линию с чистыми углами и без соплей.'
         : kind === 'retraction'
-          ? 'Напечатайте башню. Номера зон 1…9 напечатаны на подложке спереди. Снизу вверх: 1 = 0.2 мм, 9 = 1.0 мм. Выберите зону с минимумом паутины.'
-          : 'Напечатайте башню. Номера зон 1…8 напечатаны на подложке спереди. Снизу вверх 8 ступеней, каждая шире предыдущей: 1 = 5 мм³/с, 8 = 20 мм³/с. Выберите номер, где поверхность ещё глянцевая.'
+          ? 'Напечатайте башню. Номера зон 1…9 напечатаны на подложке спереди. Снизу вверх: 1=0.2, 2=0.3, 3=0.4, 4=0.5, 5=0.6, 6=0.7, 7=0.8, 8=0.9, 9=1.0 мм. Выберите зону с минимумом паутины.'
+          : 'Напечатайте башню. Номера зон 1…8 напечатаны на подложке спереди. Снизу вверх: 1=5, 2=7, 3=9, 4=11, 5=13, 6=15, 7=17, 8=20 мм³/с. Выберите номер, где поверхность ещё глянцевая.'
 
   async function openTest(): Promise<void> {
     const result = await window.api.openCalibrationTest(kind)
