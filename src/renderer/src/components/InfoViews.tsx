@@ -182,6 +182,28 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
           )}
         </section>
 
+        <article className="calibration-card calibration-hint">
+          <span className="calibration-icon"><Info size={20} /></span>
+          <h3>С чего начать для нового пластика</h3>
+          <p>Порядок важен: каждый следующий тест опирается на предыдущий.</p>
+          <ol className="calibration-hint-order">
+            <li><strong>Temperature</strong> — от неё зависит всё остальное.</li>
+            <li><strong>Max Volumetric Speed</strong> — безопасный предел потока.</li>
+            <li><strong>Pressure Advance</strong> — углы, сопли, переполнение.</li>
+            <li><strong>Flow Ratio</strong> — точное количество пластика.</li>
+            <li><strong>Retraction</strong> — паутина и капли.</li>
+          </ol>
+          <div className="calibration-hint-grid">
+            <div><strong>PLA / PETG</strong><span>Минимум: Temperature + Flow Ratio.</span></div>
+            <div><strong>PETG</strong><span>Температура и ретракт.</span></div>
+            <div><strong>TPU</strong><span>Температура, max flow, ретракт.</span></div>
+            <div><strong>ABS / ASA</strong><span>Температура, поток, камера.</span></div>
+            <div><strong>Высокоскоростной PLA</strong><span>Max Volumetric Speed обязателен.</span></div>
+            <div><strong>Новый производитель</strong><span>Все пять: заявленные значения часто не совпадают.</span></div>
+          </div>
+          <p className="calibration-hint-note">Перед калибровкой просушите пластик. Для Bambu не включайте «Flow calibration» — иначе поток будет скорректирован дважды.</p>
+        </article>
+
         <div className="calibration-grid">
           <article className="calibration-card">
             <span className="calibration-icon"><Layers3 size={20} /></span>
