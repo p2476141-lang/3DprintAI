@@ -38,9 +38,15 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
       : kind === 'temperature' ? project.settings.nozzleTemp
         : kind === 'retraction' ? project.settings.retractionLength
           : project.settings.maxVolumetricSpeed
-  const calibrationSource = kind === 'pressure_advance'
-    ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Pressure-Advance'
-    : 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/Calibration'
+  const calibrationSource = kind === 'flow'
+    ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/flow_ratio_calib'
+    : kind === 'pressure_advance'
+      ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/pressure_advance_calib'
+      : kind === 'temperature'
+        ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/temp_calib'
+        : kind === 'max_volumetric'
+          ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/volumetric_speed_calib'
+          : 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/retraction_calib'
   const calibrationHint = kind === 'flow'
     ? 'Напечатайте тест. На блоках выжжены номера от +20 до −20. Выберите блок с самой ровной верхней поверхностью — Flow Ratio рассчитается сам.'
     : kind === 'temperature'
