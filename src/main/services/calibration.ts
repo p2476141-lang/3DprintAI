@@ -16,6 +16,7 @@ import { applyTemperatureBands } from './temperature'
 import { applyFlowLabels } from './flowLabels'
 import { applyRetractionBands } from './retraction'
 import { applyVolumetricBands } from './volumetric'
+import { applyPressureAdvanceLabels } from './paLabels'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -288,7 +289,9 @@ export class CalibrationService {
       .map((match) => Number(match[1]))
       .filter((value) => Number.isFinite(value) && value > 0 && value <= 0.2))]
       .sort((left, right) => left - right)
-    return { gcodePath: result.gcodePath, values }
+    const gcodePath = join(outputDir, 'plate_1-pa-labeled.gcode')
+    await applyPressureAdvanceLabels(result.gcodePath, gcodePath)
+    return { gcodePath, values }
   }
 
   async printPressureAdvanceTest(): Promise<{ remoteName: string; values: number[] }> {

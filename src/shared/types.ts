@@ -1194,6 +1194,7 @@ export type RendererApi = {
   printFlowCalibration: () => Promise<IpcResult<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }>>
   printTemperatureCalibration: () => Promise<IpcResult<{ remoteName: string; temperatures: number[] }>>
   printPressureAdvanceCalibration: () => Promise<IpcResult<{ remoteName: string; values: number[] }>>
+  preparePressureAdvanceCalibration: () => Promise<IpcResult<{ gcodePath: string; values: number[] }>>
   printRetractionCalibration: () => Promise<IpcResult<{ remoteName: string; values: number[] }>>
   printVolumetricCalibration: () => Promise<IpcResult<{ remoteName: string; values: number[] }>>
   prepareVolumetricCalibration: () => Promise<IpcResult<{ gcodePath: string; values: number[] }>>

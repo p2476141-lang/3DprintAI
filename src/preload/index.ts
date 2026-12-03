@@ -85,6 +85,7 @@ const api: RendererApi = {
   printFlowCalibration: () => ipcRenderer.invoke('calibration:print-flow'),
   printTemperatureCalibration: () => ipcRenderer.invoke('calibration:print-temperature'),
   printPressureAdvanceCalibration: () => ipcRenderer.invoke('calibration:print-pa'),
+  preparePressureAdvanceCalibration: () => ipcRenderer.invoke('calibration:prepare-pa'),
   printRetractionCalibration: () => ipcRenderer.invoke('calibration:print-retraction'),
   printVolumetricCalibration: () => ipcRenderer.invoke('calibration:print-volumetric'),
   prepareVolumetricCalibration: () => ipcRenderer.invoke('calibration:prepare-volumetric'),
