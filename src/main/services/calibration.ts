@@ -258,6 +258,43 @@ export class CalibrationService {
     return { remoteName, temperatures: prepared.temperatures }
   }
 
+  async preparePressureAdvanceTest(): Promise<{ gcodePath: string; values: number[] }> {
+    if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
+    const project = this.projects.getActive()
+    const printer = getPrinter(project.printerId)
+    const material = getMaterial(project.materialId)
+    const source = findOrcaCalibrationFile('pressure_advance/pa_pattern.3mf')
+    if (!source) throw new Error('Не найден тест Pressure Advance в OrcaSlicer.')
+    const dir = join(this.projects.projectDir(project.id), 'calibration', `pa-${Date.now()}`)
+    const profileDir = join(dir, 'profiles')
+    const outputDir = join(dir, 'sliced')
+    await mkdir(profileDir, { recursive: true })
+    await mkdir(outputDir, { recursive: true })
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const result = await this.orca.slice({
+      modelPath: source,
+      outputDir,
+      profilesDir: profileDir,
+      logPath: join(dir, 'orca.log'),
+      settingsPath: prepared.settingsPath,
+      filamentPath: prepared.filamentPath,
+      effectivePath: join(dir, 'effective-settings.json')
+    })
+    if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест Pressure Advance: ${result.stderr || result.stdout || 'нет G-code'}`)
+    const text = await readFile(result.gcodePath, 'utf8')
+    const values = [...new Set([...text.matchAll(/M900 K(\d+(?:\.\d+)?)/g)]
+      .map((match) => Number(match[1]))
+      .filter((value) => Number.isFinite(value) && value > 0 && value <= 0.2))]
+      .sort((left, right) => left - right)
+    return { gcodePath: result.gcodePath, values }
+  }
+
+  async printPressureAdvanceTest(): Promise<{ remoteName: string; values: number[] }> {
+    const prepared = await this.preparePressureAdvanceTest()
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-pa')
+    return { remoteName, values: prepared.values }
+  }
+
   async printFlowTest(): Promise<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }> {
     const prepared = await this.prepareFlowTest()
     const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-flow')

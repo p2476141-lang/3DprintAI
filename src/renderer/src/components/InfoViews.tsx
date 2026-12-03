@@ -23,6 +23,8 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [printed, setPrinted] = useState(false)
   const [temperatures, setTemperatures] = useState<number[]>([])
   const [temperatureChoice, setTemperatureChoice] = useState<number | null>(null)
+  const [paValues, setPaValues] = useState<number[]>([])
+  const [paChoice, setPaChoice] = useState<number | null>(null)
   const [applying, setApplying] = useState(false)
   const [pending, setPending] = useState<PendingMaintenanceRecord | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -65,6 +67,25 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     } finally {
       setPrinting(false)
     }
+  }
+
+  async function printPressureAdvance(): Promise<void> {
+    setPrinting(true)
+    try {
+      const result = await window.api.printPressureAdvanceCalibration()
+      if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест Pressure Advance.'); return }
+      setPaValues(result.data.values)
+      setPrinted(true)
+      notify('success', `Тест Pressure Advance отправлен: ${result.data.values.length} линий.`)
+    } finally {
+      setPrinting(false)
+    }
+  }
+
+  function pickPressureAdvance(value: number): void {
+    setPaChoice(value)
+    setValue(String(value))
+    setNote(`Pressure Advance: выбрана линия ${value}`)
   }
 
   function pickTemperature(temperature: number): void {
@@ -141,6 +162,11 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
+              {kind === 'pressure_advance' && (
+                <button className="primary-button" onClick={() => void printPressureAdvance()} disabled={printing}>
+                  {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
+                </button>
+              )}
               <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={16} /> Открыть в Orca</button>
             </div>
             <div className="calibration-note"><Info size={15} /> {printed ? 'Тест печатается. На блоках выжжены номера — выберите нужный.' : 'Тест родной, качество Orca. На блоках будут выжжены номера.'}</div>
@@ -159,7 +185,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
           </div>
           <div className="calibration-form">
             <label className="field-label">Что калибровали
-              <select value={kind} onChange={(event) => { setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setTemperatureChoice(null); setTemperatures([]); setPrinted(false); setValue(''); setNote('') }}>
+              <select value={kind} onChange={(event) => { setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setTemperatureChoice(null); setTemperatures([]); setPaChoice(null); setPaValues([]); setPrinted(false); setValue(''); setNote('') }}>
                 <option value="flow">Flow Ratio</option>
                 <option value="pressure_advance">Pressure Advance</option>
                 <option value="temperature">Температура сопла</option>
@@ -200,14 +226,30 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                 </div>
               </div>
             )}
-            <label className="field-label">{kind === 'flow' ? 'Новый Flow Ratio (рассчитан)' : kind === 'temperature' ? 'Выбранная температура' : 'Измеренное/выбранное значение'}
+            {kind === 'pressure_advance' && paValues.length > 0 && (
+              <div className="flow-block-picker">
+                <span>Какая линия выглядит лучше всего?</span>
+                <div className="flow-blocks">
+                  {paValues.map((value) => (
+                    <button
+                      key={value}
+                      className={paChoice === value ? 'active' : ''}
+                      onClick={() => pickPressureAdvance(value)}
+                    >
+                      {value.toFixed(3)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <label className="field-label">{kind === 'flow' ? 'Новый Flow Ratio (рассчитан)' : kind === 'temperature' ? 'Выбранная температура' : kind === 'pressure_advance' ? 'Выбранный Pressure Advance' : 'Измеренное/выбранное значение'}
               <input
                 type="number"
                 step="0.001"
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
-                placeholder={kind === 'flow' ? 'выберите блок выше' : kind === 'temperature' ? 'выберите зону выше' : 'например 0.98'}
-                readOnly={kind === 'flow' || kind === 'temperature'}
+                placeholder={kind === 'flow' ? 'выберите блок выше' : kind === 'temperature' ? 'выберите зону выше' : kind === 'pressure_advance' ? 'выберите линию выше' : 'например 0.98'}
+                readOnly={kind === 'flow' || kind === 'temperature' || kind === 'pressure_advance'}
               />
             </label>
             <label className="field-label">Примечание<input value={note} onChange={(event) => setNote(event.target.value)} placeholder="модель, метод, результат" /></label>

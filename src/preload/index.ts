@@ -84,6 +84,7 @@ const api: RendererApi = {
   prepareFlowCalibration: () => ipcRenderer.invoke('calibration:prepare-flow'),
   printFlowCalibration: () => ipcRenderer.invoke('calibration:print-flow'),
   printTemperatureCalibration: () => ipcRenderer.invoke('calibration:print-temperature'),
+  printPressureAdvanceCalibration: () => ipcRenderer.invoke('calibration:print-pa'),
   prepareTemperatureCalibration: () => ipcRenderer.invoke('calibration:prepare-temperature'),
   openCalibrationTest: (kind) => ipcRenderer.invoke('calibration:open-test', kind),
   uploadJob: (jobId) => ipcRenderer.invoke('jobs:upload', jobId),

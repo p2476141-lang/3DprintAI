@@ -1193,6 +1193,7 @@ export type RendererApi = {
   prepareFlowCalibration: () => Promise<IpcResult<FlowCalibrationPreparation>>
   printFlowCalibration: () => Promise<IpcResult<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }>>
   printTemperatureCalibration: () => Promise<IpcResult<{ remoteName: string; temperatures: number[] }>>
+  printPressureAdvanceCalibration: () => Promise<IpcResult<{ remoteName: string; values: number[] }>>
   prepareTemperatureCalibration: () => Promise<IpcResult<{ gcodePath: string; temperatures: number[]; notes: string[] }>>
   openCalibrationTest: (kind: CalibrationKind) => Promise<IpcResult<{ path: string }>>
   createProject: (name: string) => Promise<IpcResult<BootstrapData>>
