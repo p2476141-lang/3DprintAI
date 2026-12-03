@@ -1191,6 +1191,7 @@ export type RendererApi = {
   openOrcaSlicer: () => Promise<IpcResult>
   applyCalibrationResult: (input: CalibrationResultInput) => Promise<IpcResult<CalibrationApplyResult>>
   prepareFlowCalibration: () => Promise<IpcResult<FlowCalibrationPreparation>>
+  printFlowCalibration: () => Promise<IpcResult<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }>>
   openCalibrationTest: (kind: CalibrationKind) => Promise<IpcResult<{ path: string }>>
   createProject: (name: string) => Promise<IpcResult<BootstrapData>>
   switchProject: (projectId: string) => Promise<IpcResult<BootstrapData>>

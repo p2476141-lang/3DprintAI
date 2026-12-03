@@ -184,6 +184,20 @@ export class CalibrationService {
     }
   }
 
+  async printFlowTest(): Promise<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }> {
+    if (!this.devices) throw new Error('Принтер не подключён.')
+    const project = this.projects.getActive()
+    const deviceId = project.deviceId
+    if (!deviceId) throw new Error('Выберите принтер в проекте.')
+    const device = this.devices.get(deviceId)
+    if (device.connection !== 'online') throw new Error('Принтер не в сети. Подключите его по LAN.')
+    const prepared = await this.prepareFlowTest()
+    const remoteName = `3dprintAI-flow-${Date.now()}.gcode`
+    await this.devices.upload(deviceId, prepared.gcodePath, remoteName)
+    await this.devices.startPrint(deviceId, remoteName, { useAms: false, amsMapping: [] })
+    return { remoteName, blocks: prepared.blocks, layerHeight: prepared.layerHeight }
+  }
+
   async apply(input: CalibrationResultInput): Promise<CalibrationApplyResult> {
     const meta = CALIBRATION_META[input.kind]
     if (!meta) throw new Error('РќРµРёР·РІРµСЃС‚РЅС‹Р№ С‚РёРї РєР°Р»РёР±СЂРѕРІРєРё.')

@@ -82,6 +82,7 @@ const api: RendererApi = {
   openOrcaSlicer: () => ipcRenderer.invoke('settings:open-orca'),
   applyCalibrationResult: (input) => ipcRenderer.invoke('calibration:apply', input),
   prepareFlowCalibration: () => ipcRenderer.invoke('calibration:prepare-flow'),
+  printFlowCalibration: () => ipcRenderer.invoke('calibration:print-flow'),
   openCalibrationTest: (kind) => ipcRenderer.invoke('calibration:open-test', kind),
   uploadJob: (jobId) => ipcRenderer.invoke('jobs:upload', jobId),
   deleteJob: (jobId) => ipcRenderer.invoke('jobs:delete', jobId),

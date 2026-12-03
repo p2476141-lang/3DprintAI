@@ -1016,6 +1016,12 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('calibration:print-flow', async () => {
+    try {
+      return { ok: true, data: await calibration.printFlowTest() }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('calibration:open-test', async (_event, kind) => {
     try {
       return { ok: true, data: await calibration.openTest(kind) }
