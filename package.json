@@ -61,7 +61,8 @@
     "test:octoprint": "tsx scripts/octoprint-test.ts",
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",
     "test:moonraker": "tsx scripts/moonraker-test.ts",
-    "test:acceptance": "node scripts/acceptance.mjs"
+    "test:acceptance": "node scripts/acceptance.mjs",
+    "test:flow-scale": "tsx scripts/flow-scale-test.ts"
   },
   "dependencies": {
     "basic-ftp": "^6.2.6",
