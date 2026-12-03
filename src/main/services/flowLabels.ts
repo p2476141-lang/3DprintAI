@@ -30,9 +30,9 @@ const DIGITS: Record<string, string> = {
 }
 
 function textLines(text: string, centerX: number, centerY: number): string[] {
-  const width = 2.2
-  const height = 3.6
-  const gap = 1.2
+  const width = 3.4
+  const height = 5.5
+  const gap = 1.6
   const total = text.length * (width + gap) - gap
   const x0 = centerX - total / 2
   const y0 = centerY - height / 2
@@ -40,7 +40,7 @@ function textLines(text: string, centerX: number, centerY: number): string[] {
   const line = (ax: number, ay: number, bx: number, by: number): void => {
     out.push(`G1 X${ax.toFixed(3)} Y${ay.toFixed(3)} F6000`)
     const length = Math.hypot(bx - ax, by - ay)
-    out.push(`G1 X${bx.toFixed(3)} Y${by.toFixed(3)} E${(length * 0.04).toFixed(4)} F1800`)
+    out.push(`G1 X${bx.toFixed(3)} Y${by.toFixed(3)} E${(length * 0.06).toFixed(4)} F1800`)
   }
   for (let index = 0; index < text.length; index += 1) {
     const x = x0 + index * (width + gap)
@@ -113,17 +113,18 @@ export async function applyFlowLabels(inputPath: string, outputPath: string): Pr
     gcode.push(...textLines(text, label.x, label.y))
     gcode.push('G1 E-.4 F1800')
   }
-  const out: string[] = []
-  let inserted = false
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (!inserted && (trimmed.startsWith('M140 S0 ; turn off bed') || trimmed.startsWith('; pull back filament to AMS'))) {
-      out.push(...gcode)
-      inserted = true
-    }
-    out.push(line)
+  let insertAt = -1
+  for (let index = 0; index < lines.length; index += 1) {
+    const trimmed = lines[index].trim()
+    if (trimmed.startsWith('G392 S0 ;turn off nozzle clog detect') || trimmed.startsWith(';===== date:')) insertAt = index
   }
-  if (!inserted) out.push(...gcode)
+  const out: string[] = []
+  if (insertAt < 0) {
+    out.push(...lines, ...gcode)
+  } else {
+    out.push(...lines.slice(0, insertAt), ...gcode, ...lines.slice(insertAt))
+  }
   await writeFile(outputPath, out.join('\n'), 'utf8')
   return labels
 }
+

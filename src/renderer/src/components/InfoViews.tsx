@@ -234,7 +234,9 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
-              <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={16} /> Открыть в Orca</button>
+              {kind !== 'flow' && (
+                <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={16} /> Открыть в Orca</button>
+              )}
             </div>
             <div className="calibration-note"><Info size={15} /> {printed ? 'Тест печатается. На блоках выжжены номера — выберите нужный.' : 'Тест родной, качество Orca. На блоках будут выжжены номера.'}</div>
           </div>
@@ -247,7 +249,9 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               <h3>Сохранить результат калибровки</h3>
               <p>Один тест — одно значение. Напечатайте тест, посмотрите результат и сохраните его здесь.</p>
             </div>
-            <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={14} /> Открыть тест</button>
+            {kind !== 'flow' && (
+              <button className="secondary-button" onClick={() => void openTest()}><ExternalLink size={14} /> Открыть тест</button>
+            )}
             <button className="secondary-button calibration-doc-button" onClick={() => void window.api.openExternal(calibrationSource)} title="Открыть страницу Orca Wiki по этой калибровке"><ExternalLink size={14} /> Официальная процедура</button>
           </div>
           <div className="calibration-form">
