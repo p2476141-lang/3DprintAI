@@ -44,6 +44,7 @@ export class AIService {
   // Calibration is a multi-message dialog: screenshots and values must stay in
   // this context instead of being treated as ordinary print-defect photos.
   private calibrationSession: { active: boolean; index: number } = { active: false, index: 0 }
+  private redirectCalibration = false
   private readonly calibrationSteps = [
     {
       title: 'Temperature',
@@ -219,12 +220,16 @@ export class AIService {
     const cleaned = text.trim()
     const calibrationRequest = /(калибров|flow rate|pressure advance|temperature tower|температурн\w* башн|максимальн\w* поток|volumetric)/i.test(cleaned)
     const calibrationStop = /(закончил\w*|хватит|готово с калибровк|не надо калибров)/i.test(cleaned)
-    if (calibrationRequest) {
-      this.calibrationSession.active = true
+    if (calibrationRequest && !calibrationStop) {
+      this.redirectCalibration = true
+      this.calibrationSession.active = false
       this.calibrationSession.index = 0
-      void this.orca.openApp().catch(() => undefined)
+      this.callbacks.emit({ type: 'ui-action', action: 'open-calibration' })
     }
-    if (calibrationStop) this.calibrationSession.active = false
+    if (calibrationStop) {
+      this.redirectCalibration = false
+      this.calibrationSession.active = false
+    }
     // Restore the wizard after an app restart: the last assistant message
     // carries the step number, so navigation commands keep working.
     if (!this.calibrationSession.active && /(назад|дальше|шаг|пропустить|готово)/i.test(cleaned)) {
@@ -282,6 +287,21 @@ export class AIService {
     let settingsVerification: SettingsVerification[] = []
     let pendingMaintenanceTitle: string | null = null
     try {
+      if (this.redirectCalibration) {
+        this.redirectCalibration = false
+        const assistantMessage: ChatMessage = {
+          id: messageId,
+          role: 'assistant',
+          text: 'Открыл вкладку «Калибровки». Выберите тест и нажмите «Напечатать тест» — дальше приложение само подготовит и отправит его на принтер.',
+          createdAt: new Date().toISOString(),
+          steps,
+          kind: 'workflow'
+        }
+        await this.projects.appendMessage(projectId, assistantMessage)
+        this.callbacks.projectUpdated(this.projects.getActive())
+        this.callbacks.emit({ type: 'run-complete', runId, message: assistantMessage })
+        return
+      }
       let project = await this.projects.openProject(projectId)
       const printerDecision = await this.selectPrinterForRun(projectId, userText, attachments.length > 0)
       project = printerDecision.project

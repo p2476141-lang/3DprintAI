@@ -199,6 +199,7 @@ export default function App() {
     }
     if (event.type === 'ui-action') {
       if (event.action === 'open-material-catalog') setMaterialDialog(true)
+      if (event.action === 'open-calibration') setView('calibration')
       return
     }
     if (event.type === 'step') {

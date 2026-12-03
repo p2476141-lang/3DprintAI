@@ -1042,7 +1042,7 @@ export interface AiRunErrorEvent {
 
 export interface AiUiActionEvent {
   type: 'ui-action'
-  action: 'open-material-catalog'
+  action: 'open-material-catalog' | 'open-calibration'
 }
 
 export type AiEvent = AiRunStartEvent | AiStepEvent | AiTextEvent | AiRunCompleteEvent | AiRunErrorEvent | AiUiActionEvent
