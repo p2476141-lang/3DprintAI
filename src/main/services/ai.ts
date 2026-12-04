@@ -245,7 +245,6 @@ export class AIService {
     if (filamentChangeRequest && !calibrationRequest && !calibrationAdviceRequest) {
       this.filamentRedirect = true
       this.calibrationSession.active = false
-      this.callbacks.emit({ type: 'ui-action', action: 'open-calibration' })
     }
     // Restore the wizard after an app restart: the last assistant message
     // carries the step number, so navigation commands keep working.
@@ -334,7 +333,7 @@ export class AIService {
         const assistantMessage: ChatMessage = {
           id: messageId,
           role: 'assistant',
-          text: `Открыл вкладку «Калибровки». После смены пластика (${kind}) начните с: ${sequence}.\n\nВкладка сама подготовит тест и отправит его на выбранный принтер. После печати нажмите кнопку с номером зоны — значение подставится и сохранится.`,
+          text: `После смены пластика нужно сделать две вещи.\n\n1. Откройте «Настройки» и выберите модель и тип нового пластика — чтобы проект считал температуру, поток и ограничения уже для него.\n2. Перейдите в раздел «Калибровки» и обязательно выполните калибровку: ${sequence}.\n\nБез калибровки новый пластик может печатать с недоподачей, соплями или перегревом, даже если это та же марка. Вкладка «Калибровки» сама подготовит тест и отправит его на принтер.`,
           createdAt: new Date().toISOString(),
           steps,
           kind: 'workflow'
