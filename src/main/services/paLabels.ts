@@ -50,7 +50,7 @@ export async function applyPressureAdvanceLabels(inputPath: string, outputPath: 
     const kMatch = /M900 K(\d+(?:\.\d+)?)/.exec(trimmed)
     if (kMatch) {
       const value = Number(kMatch[1])
-      pending = value > 0 && value <= 0.2 ? value : null
+      pending = value > 0 && value <= 1 ? value : null
       continue
     }
     if (pending === null || !/^(G1|G0)\b/i.test(trimmed)) continue

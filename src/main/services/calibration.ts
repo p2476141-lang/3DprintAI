@@ -302,13 +302,28 @@ export class CalibrationService {
       effectivePath: join(dir, 'effective-settings.json')
     })
     if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест Pressure Advance: ${result.stderr || result.stdout || 'нет G-code'}`)
+    const bowden = (project.settings.extruderType ?? 'direct') === 'bowden'
+    const targetValues = bowden
+      ? Array.from({ length: 16 }, (_value, index) => Number((0.1 + index * 0.06).toFixed(2)))
+      : Array.from({ length: 16 }, (_value, index) => Number((0.005 + index * 0.005).toFixed(3)))
     const text = await readFile(result.gcodePath, 'utf8')
-    const values = [...new Set([...text.matchAll(/M900 K(\d+(?:\.\d+)?)/g)]
+    const foundValues = [...new Set([...text.matchAll(/M900 K(\d+(?:\.\d+)?)/g)]
       .map((match) => Number(match[1]))
-      .filter((value) => Number.isFinite(value) && value > 0 && value <= 0.2))]
+      .filter((value) => Number.isFinite(value) && value > 0 && value <= 1))]
       .sort((left, right) => left - right)
+    let sourceGcode = result.gcodePath
+    let values = foundValues
+    if (foundValues.length === targetValues.length) {
+      let rewritten = text
+      foundValues.forEach((oldValue, index) => {
+        rewritten = rewritten.split(`M900 K${oldValue}`).join(`M900 K${targetValues[index]}`)
+      })
+      sourceGcode = join(outputDir, 'plate_1-pa-values.gcode')
+      await writeFile(sourceGcode, rewritten, 'utf8')
+      values = targetValues
+    }
     const gcodePath = join(outputDir, 'plate_1-pa-labeled.gcode')
-    await applyPressureAdvanceLabels(result.gcodePath, gcodePath)
+    await applyPressureAdvanceLabels(sourceGcode, gcodePath)
     return { gcodePath, values }
   }
 
