@@ -43,15 +43,11 @@ export async function applyZoneLegend(inputPath: string, outputPath: string, lab
     gcode.push(...digitLines(labels[index], startX + index * spacing, y))
     gcode.push('G1 E-.6 F1800')
   }
-  const out: string[] = []
-  let inserted = false
-  for (const line of lines) {
-    if (!inserted && /^; layer num\/total_layer_count: 2\//.test(line.trim())) {
-      out.push(...gcode)
-      inserted = true
-    }
-    out.push(line)
+  const layer2 = lines.findIndex((line) => /^; layer num\/total_layer_count: 2\//.test(line.trim()))
+  let insertAt = layer2 >= 0 ? layer2 : lines.length
+  for (let index = insertAt - 1; index >= 0; index -= 1) {
+    if (lines[index].trim() === 'M625') { insertAt = index; break }
   }
-  if (!inserted) out.push(...gcode)
+  const out = lines.slice(0, insertAt).concat(gcode, lines.slice(insertAt))
   await writeFile(outputPath, out.join('\n'), 'utf8')
 }

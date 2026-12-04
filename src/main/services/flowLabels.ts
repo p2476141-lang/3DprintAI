@@ -119,12 +119,9 @@ export async function applyFlowLabels(inputPath: string, outputPath: string): Pr
     if (trimmed === 'M625' || trimmed.startsWith('M625 ')) insertAt = index
     else if (insertAt < 0 && (trimmed.startsWith('G392 S0 ;turn off nozzle clog detect') || trimmed.startsWith(';===== date:'))) insertAt = index
   }
-  const out: string[] = []
-  if (insertAt < 0) {
-    out.push(...lines, ...gcode)
-  } else {
-    out.push(...lines.slice(0, insertAt), ...gcode, ...lines.slice(insertAt))
-  }
+  const out = insertAt < 0
+    ? lines.concat(gcode)
+    : lines.slice(0, insertAt).concat(gcode, lines.slice(insertAt))
   await writeFile(outputPath, out.join('\n'), 'utf8')
   return labels
 }
