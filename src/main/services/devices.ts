@@ -118,7 +118,7 @@ export class DeviceManager {
           defaultMaterialId: null,
           materialSource: null,
           nozzleDiameter: printer.nozzleDiameter,
-          settings: { ...this.settingsDefaults(), nozzleDiameter: printer.nozzleDiameter },
+          settings: { ...this.settingsDefaults(), nozzleDiameter: printer.nozzleDiameter, extruderType: printer.extruderType ?? 'direct' },
           slots: process.env.DSH_3DPRINT_SEED_AMS_SLOTS === '1' && printer.id === 'bambu-a1'
             ? ['#FFFFFF', '#E53935', '#1E88E5', '#FDD835'].map((color, index) => ({
                 id: `seed-ams-${index + 1}`,
@@ -152,6 +152,10 @@ export class DeviceManager {
         migrated = true
       } else if (device.settings.nozzleDiameter !== device.nozzleDiameter) {
         device.settings = { ...device.settings, nozzleDiameter: device.nozzleDiameter }
+        migrated = true
+      }
+      if (!device.settings.extruderType) {
+        device.settings = { ...device.settings, extruderType: profile?.extruderType ?? 'direct' }
         migrated = true
       }
     }
@@ -376,7 +380,7 @@ export class DeviceManager {
       defaultMaterialId: slots[0].materialId,
       materialSource: 'manual',
       nozzleDiameter: profile.nozzleDiameter,
-      settings: { ...this.settingsDefaults(), nozzleDiameter: profile.nozzleDiameter },
+      settings: { ...this.settingsDefaults(), nozzleDiameter: profile.nozzleDiameter, extruderType: profile.extruderType ?? 'direct' },
       slots,
       virtual: true,
       amsType: 'ams_lite',

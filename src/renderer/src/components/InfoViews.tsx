@@ -53,7 +53,8 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     (_value, index) => temperatureStart - index * 5
   )
   const temperatureOptions = temperatures.length > 0 ? temperatures : temperatureZones
-  const bowden = (project.settings.extruderType ?? 'direct') === 'bowden'
+  const activePrinter = data.printers.find((printer) => printer.id === project.printerId)
+  const bowden = (project.settings.extruderType ?? activePrinter?.extruderType ?? 'direct') === 'bowden'
   const pressureAdvanceOptions = paValues.length > 0
     ? paValues
     : Array.from({ length: 16 }, (_value, index) => Number(((bowden ? 0.1 : 0.005) + index * (bowden ? 0.06 : 0.005)).toFixed(bowden ? 2 : 3)))

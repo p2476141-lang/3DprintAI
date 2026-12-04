@@ -302,7 +302,7 @@ export class CalibrationService {
       effectivePath: join(dir, 'effective-settings.json')
     })
     if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест Pressure Advance: ${result.stderr || result.stdout || 'нет G-code'}`)
-    const bowden = (project.settings.extruderType ?? 'direct') === 'bowden'
+    const bowden = (project.settings.extruderType ?? printer.extruderType ?? 'direct') === 'bowden'
     const targetValues = bowden
       ? Array.from({ length: 16 }, (_value, index) => Number((0.1 + index * 0.06).toFixed(2)))
       : Array.from({ length: 16 }, (_value, index) => Number((0.005 + index * 0.005).toFixed(3)))
@@ -383,7 +383,7 @@ export class CalibrationService {
     })
     if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест Retraction: ${result.stderr || result.stdout || 'нет G-code'}`)
     const gcodePath = join(outputDir, 'plate_1-retraction.gcode')
-    const bowden = (project.settings.extruderType ?? 'direct') === 'bowden'
+    const bowden = (project.settings.extruderType ?? printer.extruderType ?? 'direct') === 'bowden'
     const retractionStart = bowden ? 1 : 0.2
     const retractionStep = bowden ? 0.5 : 0.1
     const retractionEnd = bowden ? 5 : 1

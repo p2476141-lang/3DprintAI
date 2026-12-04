@@ -173,6 +173,7 @@ export interface PrinterInfo {
   vendor: string
   buildVolume: Vec3
   nozzleDiameter: number
+  extruderType?: 'direct' | 'bowden'
   maxSpeedMmS: number
   maxNozzleTemp: number
   image: string

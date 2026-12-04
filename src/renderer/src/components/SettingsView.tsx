@@ -222,7 +222,7 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify, on
             <div className="form-grid two">
               <label className="field-label">Сопло, мм<select value={print.nozzleDiameter ?? 0.4} onChange={(e) => setPrint({ ...print, nozzleDiameter: Number(e.target.value) })}><option value={0.2}>0,2</option><option value={0.4}>0,4</option><option value={0.6}>0,6</option><option value={0.8}>0,8</option></select><small className="field-hint">Фактическое сопло этого принтера. Для 0.6/0.8 нужен совместимый профиль материала Orca; иначе слайсинг остановится.</small></label>
               <label className="field-label">Экструдер
-                <select value={print.extruderType ?? 'direct'} onChange={(e) => setPrint({ ...print, extruderType: e.target.value as PrintSettings['extruderType'] })}>
+                <select value={print.extruderType ?? activeDevice?.settings.extruderType ?? 'direct'} onChange={(e) => setPrint({ ...print, extruderType: e.target.value as PrintSettings['extruderType'] })}>
                   <option value="direct">Прямой привод (direct)</option>
                   <option value="bowden">Bowden (трубка)</option>
                 </select>
