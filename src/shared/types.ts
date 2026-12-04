@@ -353,6 +353,7 @@ export type SupportMode = 'off' | 'tree' | 'normal'
 export interface PrintSettings {
   layerHeight: number
   nozzleDiameter?: number
+  extruderType?: 'direct' | 'bowden'
   initialLayerHeight?: number
   infillPercent: number
   walls: number

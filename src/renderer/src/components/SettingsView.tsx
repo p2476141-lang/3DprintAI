@@ -221,6 +221,13 @@ export function SettingsView({ data, project, onBootstrap, onProject, notify, on
             </div>
             <div className="form-grid two">
               <label className="field-label">Сопло, мм<select value={print.nozzleDiameter ?? 0.4} onChange={(e) => setPrint({ ...print, nozzleDiameter: Number(e.target.value) })}><option value={0.2}>0,2</option><option value={0.4}>0,4</option><option value={0.6}>0,6</option><option value={0.8}>0,8</option></select><small className="field-hint">Фактическое сопло этого принтера. Для 0.6/0.8 нужен совместимый профиль материала Orca; иначе слайсинг остановится.</small></label>
+              <label className="field-label">Экструдер
+                <select value={print.extruderType ?? 'direct'} onChange={(e) => setPrint({ ...print, extruderType: e.target.value as PrintSettings['extruderType'] })}>
+                  <option value="direct">Прямой привод (direct)</option>
+                  <option value="bowden">Bowden (трубка)</option>
+                </select>
+                <small className="field-hint">Влияет на диапазон ретракта: direct 0.2–1.0 мм, Bowden 1.0–5.0 мм.</small>
+              </label>
               <label className="field-label">Высота слоя, мм<input type="number" step="0.02" min="0.04" max="0.6" value={print.layerHeight} onChange={(e) => setPrint({ ...print, layerHeight: Number(e.target.value) })} /></label>
               <label className="field-label">Заполнение, %<input type="number" min="0" max="100" value={print.infillPercent} onChange={(e) => setPrint({ ...print, infillPercent: Number(e.target.value) })} /></label>
               <label className="field-label">Стенки<input type="number" min="1" max="8" value={print.walls} onChange={(e) => setPrint({ ...print, walls: Number(e.target.value) })} /></label>

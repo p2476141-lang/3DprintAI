@@ -368,8 +368,12 @@ export class CalibrationService {
     })
     if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест Retraction: ${result.stderr || result.stdout || 'нет G-code'}`)
     const gcodePath = join(outputDir, 'plate_1-retraction.gcode')
-    const values = Array.from({ length: 9 }, (_value, index) => Number((0.2 + index * 0.1).toFixed(2)))
-    await applyRetractionBands(result.gcodePath, gcodePath, 0.2, 0.1, 1.0, 9)
+    const bowden = (project.settings.extruderType ?? 'direct') === 'bowden'
+    const retractionStart = bowden ? 1 : 0.2
+    const retractionStep = bowden ? 0.5 : 0.1
+    const retractionEnd = bowden ? 5 : 1
+    const values = Array.from({ length: 9 }, (_value, index) => Number((retractionStart + index * retractionStep).toFixed(2)))
+    await applyRetractionBands(result.gcodePath, gcodePath, retractionStart, retractionStep, retractionEnd, 9)
     return { gcodePath, values }
   }
 
