@@ -190,11 +190,24 @@ export class CalibrationService {
     }
   }
 
+  private async homeAtEnd(gcodePath: string): Promise<void> {
+    const lines = (await readFile(gcodePath, 'utf8')).split(/\r?\n/)
+    if (lines.some((line) => /^G28\b/.test(line.trim()))) return
+    let insertAt = -1
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      if (lines[index].trim().startsWith('M18 X Y Z')) { insertAt = index; break }
+    }
+    if (insertAt < 0) return
+    lines.splice(insertAt, 0, 'G28 X Y ; return home after calibration')
+    await writeFile(gcodePath, lines.join('\n'), 'utf8')
+  }
+
   private async sendGcode(gcodePath: string, prefix: string, deviceId?: string): Promise<string> {
     if (!this.devices) throw new Error('Принтер не подключён.')
     const project = this.projects.getActive()
     const targetId = deviceId || project.deviceId
     if (!targetId) throw new Error('Выберите принтер в проекте.')
+    await this.homeAtEnd(gcodePath)
     const device = this.devices.get(targetId)
     if (device.connection !== 'online') throw new Error('Принтер не в сети. Подключите его по LAN.')
     const remoteName = `${prefix}-${Date.now()}.gcode`
