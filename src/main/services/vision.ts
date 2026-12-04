@@ -155,7 +155,7 @@ export class VisionService {
     }
   }
 
-  async analyze(attachments: ChatAttachment[], userQuestion: string, options: { mode?: 'part' | 'equipment' | 'calibration'; procedureContext?: string } = {}): Promise<VisionAnalysis> {
+  async analyze(attachments: ChatAttachment[], userQuestion: string, options: { mode?: 'part' | 'equipment' | 'calibration' | 'print_quality'; procedureContext?: string } = {}): Promise<VisionAnalysis> {
     if (attachments.length === 0) throw new VisionError('no_photos', 'Не передано ни одной фотографии.')
     const project = this.projects.getActive()
     const config = this.visionConfig()
@@ -163,6 +163,7 @@ export class VisionService {
     const images = await this.photos.visionImages(project, attachments.slice(0, MAX_PHOTOS))
     const equipment = options.mode === 'equipment'
     const calibration = options.mode === 'calibration'
+    const printQuality = options.mode === 'print_quality'
     // Only compare with the active project model when the user explicitly asks.
     // The photo may belong to another project that is currently printing.
     const compareWithModel = !equipment && !calibration && /(сравн|соответств|эталон|та же модель|это модель|сходится|похож)/i.test(userQuestion)
@@ -170,9 +171,11 @@ export class VisionService {
     const payloadImages: string[] = [...reference.map((view) => view.data.toString('base64')), ...images.map((image) => image.base64)]
     const prompt = calibration
       ? buildCalibrationPrompt(attachments, userQuestion)
-      : equipment
-        ? buildEquipmentPrompt(project, attachments, userQuestion, options.procedureContext)
-        : buildVisionPrompt(project, attachments, reference, userQuestion, compareWithModel)
+      : printQuality
+        ? buildPrintQualityPrompt(attachments, userQuestion)
+        : equipment
+          ? buildEquipmentPrompt(project, attachments, userQuestion, options.procedureContext)
+          : buildVisionPrompt(project, attachments, reference, userQuestion, compareWithModel)
     let rawText = ''
     let usedProvider = config.provider === 'ollama' ? 'Ollama' : 'OpenAI-совместимый API'
     if (config.provider === 'ollama') {
@@ -345,6 +348,49 @@ function buildCalibrationPrompt(attachments: ChatAttachment[], userQuestion: str
     `Вопрос пользователя: ${userQuestion || 'Помоги с текущим шагом калибровки.'}`,
     'Порядок изображений:',
     imageLabels || 'изображение пользователя'
+  ].join('\n')
+}
+
+function buildPrintQualityPrompt(attachments: ChatAttachment[], userQuestion: string): string {
+  const imageLabels = attachments.map((_, index) => `изображение ${index + 1} — фото напечатанной детали;`).join('\n')
+  return [
+    'Ты оцениваешь качество готовой FDM-печати по фотографии. Это не калибровочный тест и не экран слайсера.',
+    'Сначала реши: дефект виден или нет. Не выдумывай дефекты на чистой печати.',
+    'Чистая печать — это ровные стенки без полос, гладкая верхняя поверхность, чистые углы и отсутствие нитей. Если стенки грубые, слои волнистые или поверхность «песочная» — это дефект поверхности, а не норма.',
+    'Если деталь висит под соплом, лежит куском, развалилась или геометрия явно deformed — это сорванная печать, severity=serious.',
+    'Проверяй по порядку: сорвана ли печать; сдвиги слоёв; недопечатка/разрывы; переподача/наплывы; струны; коробление; мосты/нависания; поверхность.',
+    'Если деталь висит под соплом, лежит куском или развалилась — это сорванная печать, severity=serious.',
+    'Для каждого дефекта: что именно видно, где, вероятность и одна причина. Не предлагай менять настройки, которых нет в профиле.',
+    'Если дефектов нет — findings пустой, summary «дефектов не видно».',
+    'Не проси скриншот Orca. Если фото не позволяет оценить — скажи, какой ракурс нужен.',
+    'Верни строго один JSON-объект без markdown:',
+    JSON.stringify({
+      summary: '1–2 предложения: дефект есть или нет',
+      photo_quality: 'достаточно|частично|недостаточно',
+      findings: [{
+        title: 'название дефекта',
+        category: 'stringing|layer_shift|warping|under_extrusion|over_extrusion|surface|support|adhesion|failure|other',
+        visible_evidence: 'что именно видно',
+        location: 'где в кадре',
+        confidence: 'low|medium|high',
+        severity: 'info|warning|serious',
+        probable_causes: ['одна вероятная причина'],
+        recommendations: ['одно действие'],
+        confirmed: true,
+        photo_index: 1
+      }],
+      assumptions: [],
+      not_visible: ['что нельзя оценить по фото'],
+      needs: ['какой ракурс нужен, если недостаточно'],
+      material_recognition: { present: false, manufacturer: null, material_type: null, product_line: null, color: null, evidence: '', confidence: 'low', uncertain_fields: [] },
+      model_comparison: null,
+      recommendations: ['ровно одно следующее действие'],
+      limitations: ['по фото видна только внешняя поверхность']
+    }, null, 2),
+    '',
+    `Вопрос пользователя: ${userQuestion || 'Оцени качество печати.'}`,
+    'Изображения:',
+    imageLabels || 'фото пользователя'
   ].join('\n')
 }
 

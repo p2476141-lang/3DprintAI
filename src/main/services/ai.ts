@@ -298,6 +298,8 @@ export class AIService {
     const calibrationActive = this.calibrationSession.active
     const calibrationAdvice = this.calibrationAdvice
     this.calibrationAdvice = false
+    const printQualityMode = attachments.length > 0 && !calibrationActive && !calibrationAdvice
+      && /(качество|дефект|караблик|benchy|кубик|что не так|оцени|нормально)/i.test(userText)
     const steps: ToolStep[] = []
     let finalText = ''
     let sliceId: string | undefined
@@ -487,7 +489,7 @@ export class AIService {
         try {
           const equipmentIntent = /(сопл|хотэнд|hotend|экструдер|ремен|натяж|направляющ|вентилятор|кабел|разъ[её]м|ptfe|датчик|hms|каретк|подшипник|нагрев|термистор|дисплей|шестерн|хот-энд|дюза)/i.test(intentText)
           const analysis = await this.vision.analyze(attachments, visionQuestion, {
-            mode: calibrationActive || calibrationAdvice ? 'calibration' : equipmentIntent ? 'equipment' : 'part'
+            mode: printQualityMode ? 'print_quality' : calibrationActive || calibrationAdvice ? 'calibration' : equipmentIntent ? 'equipment' : 'part'
           })
           visionReport = analysis.report
           step.status = 'done'
@@ -524,6 +526,22 @@ export class AIService {
         }
       }
 
+      if (printQualityMode && visionReport) {
+        finalText = this.printQualityReply(visionReport)
+        const assistantMessage: ChatMessage = {
+          id: messageId,
+          role: 'assistant',
+          text: finalText,
+          createdAt: new Date().toISOString(),
+          steps,
+          visionReport,
+          kind: 'workflow'
+        }
+        await this.projects.appendMessage(projectId, assistantMessage)
+        this.callbacks.projectUpdated(this.projects.getActive())
+        this.callbacks.emit({ type: 'run-complete', runId, message: assistantMessage })
+        return
+      }
       const applyIntent = /(исправ|измен|примен|помен|настро|устрани|подбери|что делать|как убрать)/i.test(intentText)
       if (visionReport && applyIntent) {
         const activeProject = this.projects.getActive()
@@ -880,6 +898,18 @@ export class AIService {
       this.activeRuns.delete(runId)
       if (this.runningProject === projectId) this.runningProject = null
     }
+  }
+
+  private printQualityReply(report: VisionReport): string {
+    const confirmed = report.findings.filter((finding) => finding.confirmed || finding.severity === 'serious')
+    if (confirmed.length === 0) {
+      return '**Дефектов не видно.** Печать выглядит нормально: стенки, углы и верхняя поверхность без явных разрывов, сдвигов и наплывов.\n\nЕсли хочешь точнее — пришли фото сбоку и сверху при ровном свете.'
+    }
+    const failed = confirmed.some((finding) => finding.severity === 'serious' || /failure|сорван|упал|оторв/i.test(`${finding.category} ${finding.title}`))
+    const bullets = confirmed.slice(0, 3).map((finding) =>
+      `- **${finding.title}** — ${finding.visibleEvidence}${finding.probableCauses[0] ? ` Причина: ${finding.probableCauses[0]}` : ''}`).join('\n')
+    const action = report.recommendations[0] ?? confirmed[0]?.recommendations[0] ?? 'Сделать фото сбоку и сверху, затем повторить тест.'
+    return `**${failed ? 'Печать сорвалась или близка к этому.' : 'Есть дефекты.'}**\n\n${bullets}\n\n**Что сделать:** ${action}`
   }
 
   private calibrationAdviceReply(report: VisionReport | undefined, text: string): string {
