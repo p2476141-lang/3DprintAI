@@ -293,7 +293,7 @@ function ChatBubble({ message, project, color, onOpenPhoto, onOpenProcedure }: {
       <div className={`assistant-bubble ${message.error ? 'error-bubble' : ''}`}>
         <div className="assistant-name">AI-Технолог <span className="message-time">{formatTime(message.createdAt)}</span></div>
         {message.steps && message.steps.length > 0 && <StepList steps={message.steps} />}
-        {message.visionReport && <VisionReportCard report={message.visionReport} />}
+        {message.visionReport && !/это Retraction-тест|Что поставить:/.test(message.text) && <VisionReportCard report={message.visionReport} />}
         {message.procedureInvite && (
           <button className="procedure-invite" onClick={() => onOpenProcedure(message.procedureInvite!)}>
             <Wrench size={15} />
