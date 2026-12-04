@@ -409,7 +409,7 @@ export class ProfileRepository {
     return { data, notes, machineName, processName }
   }
 
-  async buildFilament(materialId: string, printerId: string, materialColor?: string | null, settings?: PrintSettings): Promise<{ data: Record<string, any>; notes: string[]; materialName: string }> {
+  async buildFilament(materialId: string, printerId: string, materialColor?: string | null, settings?: PrintSettings, allowBaseFilament = false): Promise<{ data: Record<string, any>; notes: string[]; materialName: string }> {
     const material = getMaterial(materialId)
     const map = PRINTER_PROCESS_MAP[printerId]
     if (!map) throw new ProfileError('printer_unsupported', 'Нет процесса для выбранного принтера.')
@@ -428,7 +428,7 @@ export class ProfileRepository {
     if (this.find(exactName, 'filament')) {
       data = await this.resolve(exactName, 'filament')
       profileBase = exactName
-    } else if (String(nozzle) === String(printer.nozzleDiameter) && this.find(baseName, 'filament')) {
+    } else if ((String(nozzle) === String(printer.nozzleDiameter) || allowBaseFilament) && this.find(baseName, 'filament')) {
       data = await this.resolve(baseName, 'filament')
       profileBase = baseName
       notes.push(`Для материала ${material.name} использован общий системный профиль ${baseName}; проверьте параметры для конкретного принтера.`)
@@ -512,8 +512,8 @@ export class ProfileRepository {
     return { data, notes, materialName: profileBase }
   }
 
-  async writeProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, materialColor?: string | null): Promise<PreparedProfiles> {
-    return this.writeMaterialProfiles(targetDir, printer, material, settings, [materialColor || material.color], false)
+  async writeProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, materialColor?: string | null, allowBaseFilament = false): Promise<PreparedProfiles> {
+    return this.writeMaterialProfiles(targetDir, printer, material, settings, [materialColor || material.color], false, allowBaseFilament)
   }
 
   async writeMultiProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, colors: string[]): Promise<PreparedProfiles> {
@@ -521,7 +521,7 @@ export class ProfileRepository {
     return this.writeMaterialProfiles(targetDir, printer, material, settings, colors, true)
   }
 
-  private async writeMaterialProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, colors: string[], multi: boolean): Promise<PreparedProfiles> {
+  private async writeMaterialProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, colors: string[], multi: boolean, allowBaseFilament = false): Promise<PreparedProfiles> {
     const machine = await this.buildCombinedSettings(printer.id, settings, { multiMaterial: multi, vendorGcode: true })
     await mkdir(targetDir, { recursive: true })
     const settingsPath = join(targetDir, 'machine-process.json')
@@ -531,7 +531,7 @@ export class ProfileRepository {
     const notes = [...machine.notes]
     let firstMaterialName = ''
     for (let index = 0; index < colors.length; index += 1) {
-      const filament = await this.buildFilament(material.id, printer.id, colors[index], settings)
+      const filament = await this.buildFilament(material.id, printer.id, colors[index], settings, allowBaseFilament)
       if (!firstMaterialName) firstMaterialName = filament.materialName
       if (multi) {
         const label = `${filament.data.name} ${index + 1}`

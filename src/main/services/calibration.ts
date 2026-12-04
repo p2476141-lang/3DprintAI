@@ -129,7 +129,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
     const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
     const filament = JSON.parse(await readFile(prepared.filamentPath, 'utf8')) as Record<string, unknown>
     const number = (value: unknown, fallback: number): number => {
@@ -231,7 +231,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
     const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
     const filament = JSON.parse(await readFile(prepared.filamentPath, 'utf8')) as Record<string, unknown>
     const start = Math.round(material.nozzleMax)
@@ -295,7 +295,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
     const result = await this.orca.slice({
       modelPath: source,
       outputDir,
@@ -350,7 +350,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
     const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
     settings.layer_height = 0.2
     settings.initial_layer_print_height = 0.2
@@ -414,7 +414,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
     const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
     const filament = JSON.parse(await readFile(prepared.filamentPath, 'utf8')) as Record<string, unknown>
     const nozzle = printer.nozzleDiameter
