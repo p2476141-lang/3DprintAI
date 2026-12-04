@@ -246,7 +246,13 @@ export class CalibrationService {
     const cutHeight = bandCount * 10
     const stlPath = join(dir, 'temperature-tower.stl')
     await writeStl(stlPath, mesh, (x, y, z) => [x + offsetX, y + offsetY, z], cutHeight)
-    await appendLegendToStl(stlPath, Array.from({ length: bandCount }, (_value, index) => String(start - index * step)), 11)
+    await appendLegendToStl(
+      stlPath,
+      Array.from({ length: bandCount }, (_value, index) => String(start - index * step)),
+      Math.min(11, (printer.buildVolume.x - 20) / bandCount),
+      printer.buildVolume.x / 2,
+      Math.max(15, printer.buildVolume.y * 0.08)
+    )
     const filamentPath = join(profileDir, 'filament-temperature.json')
     filament.nozzle_temperature = [String(start)]
     filament.nozzle_temperature_initial_layer = [String(start)]
@@ -344,7 +350,13 @@ export class CalibrationService {
     const offsetY = printer.buildVolume.y / 2 - (minY + maxY) / 2
     const stlPath = join(dir, 'retraction-tower.stl')
     await writeStl(stlPath, mesh, (x, y, z) => [x + offsetX, y + offsetY, z], 9.4)
-    await appendLegendToStl(stlPath, Array.from({ length: 9 }, (_value, index) => String(index + 1)), 7)
+    await appendLegendToStl(
+      stlPath,
+      Array.from({ length: 9 }, (_value, index) => String(index + 1)),
+      Math.min(9, (printer.buildVolume.x - 20) / 9),
+      printer.buildVolume.x / 2,
+      Math.max(15, printer.buildVolume.y * 0.08)
+    )
     const result = await this.orca.slice({
       modelPath: stlPath,
       outputDir,
@@ -398,8 +410,17 @@ export class CalibrationService {
     filament.filament_max_volumetric_speed = ['50']
     await writeFile(prepared.filamentPath, JSON.stringify(filament, null, 2), 'utf8')
     const stlPath = join(dir, 'volumetric-tower.stl')
+    const volumetricStart = Math.max(2, Math.round(5 * Math.pow(nozzle / 0.4, 1.5)))
+    const volumetricEnd = volumetricStart * 4
+    const values = Array.from({ length: 8 }, (_value, index) => Math.round(volumetricStart + (volumetricEnd - volumetricStart) * index / 7))
     await writeVolumetricTower(stlPath, printer.buildVolume.x / 2, printer.buildVolume.y / 2)
-    await appendLegendToStl(stlPath, ['5', '7', '9', '11', '13', '15', '17', '20'], 7)
+    await appendLegendToStl(
+      stlPath,
+      values.map(String),
+      Math.min(9, (printer.buildVolume.x - 20) / 8),
+      printer.buildVolume.x / 2,
+      Math.max(15, printer.buildVolume.y * 0.08)
+    )
     const result = await this.orca.slice({
       modelPath: stlPath,
       outputDir,
@@ -410,11 +431,11 @@ export class CalibrationService {
       effectivePath: join(dir, 'effective-settings.json')
     })
     if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест Max Volumetric: ${result.stderr || result.stdout || 'нет G-code'}`)
-    const values = [5, 7, 9, 11, 13, 15, 17, 20]
     const flowRatio = Number((Array.isArray(filament.filament_flow_ratio) ? filament.filament_flow_ratio[0] : filament.filament_flow_ratio) ?? 0.95)
     const mm3PerMm = (lineWidth * layerHeight - layerHeight * layerHeight * (1 - Math.PI / 4)) * flowRatio
     const gcodePath = join(outputDir, 'plate_1-volumetric.gcode')
-    await applyVolumetricBands(result.gcodePath, gcodePath, 5, 2, 5, 8, mm3PerMm)
+    const step = (values[7] - values[0]) / 7
+    await applyVolumetricBands(result.gcodePath, gcodePath, values[0], step, 5, 8, mm3PerMm)
     return { gcodePath, values }
   }
 

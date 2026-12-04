@@ -30,7 +30,7 @@ function boxesForText(text: string, centerX: number, centerY: number, z0: number
   return boxes
 }
 
-export async function appendLegendToStl(path: string, labels: string[], spacing = 7): Promise<void> {
+export async function appendLegendToStl(path: string, labels: string[], spacing = 7, centerX = 128, y = 20): Promise<void> {
   const data = await readFile(path)
   const count = data.readUInt32LE(80)
   const vertices: Array<[number, number, number]> = []
@@ -41,8 +41,7 @@ export async function appendLegendToStl(path: string, labels: string[], spacing 
       vertices.push([data.readFloatLE(base), data.readFloatLE(base + 4), data.readFloatLE(base + 8)])
     }
   }
-  const startX = 128 - ((labels.length - 1) * spacing) / 2
-  const y = 20
+  const startX = centerX - ((labels.length - 1) * spacing) / 2
   for (let index = 0; index < labels.length; index += 1) {
     for (const [x0, x1, y0, y1, z0, z1] of boxesForText(labels[index], startX + index * spacing, y, 0, 0.8)) {
       const points: Array<[number, number, number]> = [

@@ -57,7 +57,12 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     ? paValues
     : [0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0.08]
   const retractionOptions = retractionValues.length > 0 ? retractionValues : [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
-  const volumetricOptions = volumetricValues.length > 0 ? volumetricValues : [5, 7, 9, 11, 13, 15, 17, 20]
+  const nozzle = project.settings.nozzleDiameter || 0.4
+  const volumetricStart = Math.max(2, Math.round(5 * Math.pow(nozzle / 0.4, 1.5)))
+  const volumetricEnd = volumetricStart * 4
+  const volumetricOptions = volumetricValues.length > 0
+    ? volumetricValues
+    : Array.from({ length: 8 }, (_value, index) => Math.round(volumetricStart + (volumetricEnd - volumetricStart) * index / 7))
   const calibrationSource = kind === 'flow'
     ? 'https://github.com/OrcaSlicer/OrcaSlicer/wiki/flow_ratio_calib'
     : kind === 'pressure_advance'
@@ -75,7 +80,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
         ? 'Напечатайте паттерн. Линии идут слева направо, номера под ними: 5=0.005, 10=0.010, 15=0.015, 20=0.020, 25=0.025, 30=0.030, 35=0.035, 40=0.040, 45=0.045, 50=0.050, 55=0.055, 60=0.060, 65=0.065, 70=0.070, 75=0.075, 80=0.080. Выберите линию с чистыми углами и без соплей.'
         : kind === 'retraction'
           ? 'Напечатайте башню. Номера зон 1…9 напечатаны на подложке спереди. Снизу вверх: 1=0.2, 2=0.3, 3=0.4, 4=0.5, 5=0.6, 6=0.7, 7=0.8, 8=0.9, 9=1.0 мм. Выберите зону с минимумом паутины.'
-          : 'Напечатайте башню. Номера зон 1…8 напечатаны на подложке спереди. Снизу вверх: 1=5, 2=7, 3=9, 4=11, 5=13, 6=15, 7=17, 8=20 мм³/с. Выберите номер, где поверхность ещё глянцевая.'
+          : `Напечатайте башню. Номера зон 1…${volumetricOptions.length} напечатаны на подложке спереди. Снизу вверх: ${volumetricOptions.map((value, index) => `${index + 1}=${value}`).join(', ')} мм³/с. Выберите номер, где поверхность ещё глянцевая.`
 
   async function openTest(): Promise<void> {
     const result = await window.api.openCalibrationTest(kind)
