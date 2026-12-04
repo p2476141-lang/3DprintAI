@@ -1,4 +1,4 @@
-﻿import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 
 interface LabelPoint {
   name: string
@@ -104,7 +104,7 @@ export async function applyFlowLabels(inputPath: string, outputPath: string): Pr
     labels.push({ name, modifier, x: center[0], y: center[1] })
   }
 
-  const gcode: string[] = ['M83', 'G90', `G1 Z${(topZ + 0.1).toFixed(3)} F600`]
+  const gcode: string[] = ['M83', 'G90', `G1 Z${(topZ + 0.2).toFixed(3)} F600`]
   for (const label of labels) {
     gcode.push('G1 E-.6 F1800')
     gcode.push(`G1 X${label.x.toFixed(3)} Y${label.y.toFixed(3)} F6000`)
@@ -116,7 +116,8 @@ export async function applyFlowLabels(inputPath: string, outputPath: string): Pr
   let insertAt = -1
   for (let index = 0; index < lines.length; index += 1) {
     const trimmed = lines[index].trim()
-    if (trimmed.startsWith('G392 S0 ;turn off nozzle clog detect') || trimmed.startsWith(';===== date:')) insertAt = index
+    if (trimmed === 'M625' || trimmed.startsWith('M625 ')) insertAt = index
+    else if (insertAt < 0 && (trimmed.startsWith('G392 S0 ;turn off nozzle clog detect') || trimmed.startsWith(';===== date:'))) insertAt = index
   }
   const out: string[] = []
   if (insertAt < 0) {
