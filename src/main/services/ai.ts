@@ -51,7 +51,7 @@ export class AIService {
   private readonly calibrationSteps = [
     {
       title: 'Temperature',
-      text: '**Шаг 1 из 5 — Temperature**\nOrcaSlicer → Calibration → Temperature.\nПроверьте: принтер Bambu Lab A1, профиль Bambu PETG Basic.\nНажмите Calibrate и напечатайте температурную башню.\nПришлите фото башни и скриншот окна с результатом.',
+      text: '**Шаг 1 из 5 — Temperature**\nОткройте «Калибровки» → Temperature, напечатайте башню.\nПроверьте: принтер Bambu Lab A1, профиль Bambu PETG Basic.\nПришлите фото башни; скриншот Orca не нужен, если тест напечатан из приложения.',
       help: 'Смотрите на башню: лучшая температура — минимум паутины и наплывов, ровные стенки и прочные слои. Если разницы не видно, возьмите середину диапазона с катушки — например, 240 °C для PETG.'
     },
     {
@@ -838,7 +838,7 @@ export class AIService {
         finalText += `\n\n**Калибровка:** ${defectFix.calibration.test} — ${defectFix.calibration.reason}\n${defectFix.calibration.url}`
       }
       if (visionReport && /(тест|калибров|tower|flow ratio|pressure advance|retraction|volumetric)/i.test(visionReport.summary)
-        && !/Рекомендованный порядок/.test(finalText)) {
+        && !/Рекомендованный порядок/.test(finalText) && !/это Retraction-тест/.test(finalText)) {
         finalText += '\n\n**Рекомендованный порядок калибровки:**\n1. Просушить пластик.\n2. Temperature.\n3. Retraction.\n4. Flow Ratio.\n5. Max Volumetric.'
       }
       const assistantMessage: ChatMessage = {
@@ -927,7 +927,7 @@ export class AIService {
     if (stringing) {
       return `**По фото:** ${summary}\n\n**Что это значит:** это не дефект самого теста, а струны/паутина. Причины по порядку: влажный пластик, слишком высокая температура, недостаточный ретракт.\n\n**Рекомендованный порядок:**\n${order}\n\n**Что делать сейчас:** просушить катушку, затем Temperature и Retraction. Для текущего теста смотрите не на волосы, а на стенки ступеней: где начинается недопечатка или расслоение.`
     }
-    return `**По фото:** ${summary}\n\n**Что сохранить:** ${action}\n\n**Если результат неоднозначный — порядок такой:**\n${order}\n\nПосле калибровки откройте «Калибровки», выберите тот же тест и нажмите кнопку с номером зоны.`
+    return `**По фото:** ${summary}\n\n**Что сохранить:** ${action}\n\n**Если результат неоднозначный — порядок такой:**\n${order}\n\nЕсли тест напечатан из приложения, скриншот Orca не нужен — пришлите фото напечатанного теста. После калибровки откройте «Калибровки», выберите тот же тест и нажмите кнопку с номером зоны.`
   }
 
   private async calibrationReply(text: string, visionSummary: string | undefined, projectId: string): Promise<string> {
