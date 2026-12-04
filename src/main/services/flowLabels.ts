@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+﻿import { readFile, writeFile } from 'node:fs/promises'
 
 interface LabelPoint {
   name: string
@@ -40,7 +40,7 @@ function textLines(text: string, centerX: number, centerY: number): string[] {
   const line = (ax: number, ay: number, bx: number, by: number): void => {
     out.push(`G1 X${ax.toFixed(3)} Y${ay.toFixed(3)} F6000`)
     const length = Math.hypot(bx - ax, by - ay)
-    out.push(`G1 X${bx.toFixed(3)} Y${by.toFixed(3)} E${(length * 0.06).toFixed(4)} F1800`)
+    out.push(`G1 X${bx.toFixed(3)} Y${by.toFixed(3)} E${(length * 0.08).toFixed(4)} F1800`)
   }
   for (let index = 0; index < text.length; index += 1) {
     const x = x0 + index * (width + gap)
@@ -104,7 +104,7 @@ export async function applyFlowLabels(inputPath: string, outputPath: string): Pr
     labels.push({ name, modifier, x: center[0], y: center[1] })
   }
 
-  const gcode: string[] = ['M83', 'G90', `G1 Z${(topZ + 0.2).toFixed(3)} F600`]
+  const gcode: string[] = ['M83', 'G90', `G1 Z${(topZ).toFixed(3)} F600`]
   for (const label of labels) {
     gcode.push('G1 E-.6 F1800')
     gcode.push(`G1 X${label.x.toFixed(3)} Y${label.y.toFixed(3)} F6000`)
@@ -125,5 +125,6 @@ export async function applyFlowLabels(inputPath: string, outputPath: string): Pr
   await writeFile(outputPath, out.join('\n'), 'utf8')
   return labels
 }
+
 
 
