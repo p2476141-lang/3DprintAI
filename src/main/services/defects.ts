@@ -19,6 +19,7 @@ function round(value: number, digits = 2): number {
 
 function addChange(changes: DefectFixChange[], settings: PrintSettings, key: keyof PrintSettings, to: number | string | boolean, reason: string): void {
   const from = settings[key]
+  if (from === undefined || from === null || from === '') return
   if (from === to) return
   changes.push({ key, from: from as DefectFixChange['from'], to, reason })
 }
