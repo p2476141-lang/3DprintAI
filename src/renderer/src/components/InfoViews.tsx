@@ -84,7 +84,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     : kind === 'temperature'
       ? `Напечатайте башню. Снизу вверх: ${temperatureZones.map((value, index) => `${index + 1}=${value}`).join(', ')} °C. На подложке спереди печатаются эти же температуры. На родной башне Orca тоже есть выгравированные цифры, но они для диапазона 230–190; если диапазон обрезан под ваш пластик, ориентируйтесь на легенду и кнопки.`
       : kind === 'pressure_advance'
-        ? `Напечатайте паттерн. Галочки одинаковые, они сдвинуты в сторону. Отдельный маленький квадратик — это сторона 80; противоположная сторона — 5. Считайте по 16 линиям от 5 к 80: ${pressureAdvanceOptions.map((value) => `${Math.round(value * 1000)}=${value.toFixed(3)}`).join(', ')}.`
+        ? `Напечатайте паттерн. Найди отдельный маленький квадратик сбоку. Со стороны квадратика начинается 80; самая дальняя от него линия — 5. Считай 16 галочек от дальней линии к квадратику: ${pressureAdvanceOptions.map((value) => `${Math.round(value * 1000)}=${value.toFixed(3)}`).join(', ')}.`
         : kind === 'retraction'
           ? `Напечатайте башню. Номера зон 1…${retractionOptions.length} напечатаны на подложке спереди. Снизу вверх: ${retractionOptions.map((value, index) => `${index + 1}=${value.toFixed(1)}`).join(', ')} мм. Выберите зону с минимумом паутины.`
           : `Напечатайте башню. Номера зон 1…${volumetricOptions.length} напечатаны на подложке спереди. Снизу вверх: ${volumetricOptions.map((value, index) => `${index + 1}=${value}`).join(', ')} мм³/с. Выберите номер, где поверхность ещё глянцевая.`
