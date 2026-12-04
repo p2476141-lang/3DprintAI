@@ -16,7 +16,7 @@ import { applyTemperatureBands } from './temperature'
 import { applyRetractionBands } from './retraction'
 import { applyVolumetricBands, writeVolumetricTower } from './volumetric'
 import { applyPressureAdvanceLabels } from './paLabels'
-import { applyZoneLegend } from './zoneLegend'
+import { appendLegendToStl } from './legendGeometry'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -233,6 +233,7 @@ export class CalibrationService {
     const cutHeight = bandCount * 10
     const stlPath = join(dir, 'temperature-tower.stl')
     await writeStl(stlPath, mesh, (x, y, z) => [x + offsetX, y + offsetY, z], cutHeight)
+    await appendLegendToStl(stlPath, Array.from({ length: bandCount }, (_value, index) => String(start - index * step)), 11)
     const filamentPath = join(profileDir, 'filament-temperature.json')
     filament.nozzle_temperature = [String(start)]
     filament.nozzle_temperature_initial_layer = [String(start)]
@@ -250,9 +251,7 @@ export class CalibrationService {
     const gcodePath = join(outputDir, 'plate_1-temperature.gcode')
     const layerHeight = Number(settings.layer_height ?? project.settings.layerHeight)
     const bands = await applyTemperatureBands(result.gcodePath, gcodePath, start, end, step, layerHeight)
-    const legendPath = join(outputDir, 'plate_1-temperature-legend.gcode')
-    await applyZoneLegend(gcodePath, legendPath, bands.map((band) => String(band.temperature)), 11)
-    return { gcodePath: legendPath, temperatures: bands.map((band) => band.temperature), notes: prepared.notes }
+    return { gcodePath, temperatures: bands.map((band) => band.temperature), notes: prepared.notes }
   }
 
   async printTemperatureTest(deviceId?: string): Promise<{ remoteName: string; temperatures: number[] }> {
@@ -332,6 +331,7 @@ export class CalibrationService {
     const offsetY = printer.buildVolume.y / 2 - (minY + maxY) / 2
     const stlPath = join(dir, 'retraction-tower.stl')
     await writeStl(stlPath, mesh, (x, y, z) => [x + offsetX, y + offsetY, z], 9.4)
+    await appendLegendToStl(stlPath, Array.from({ length: 9 }, (_value, index) => String(index + 1)), 7)
     const result = await this.orca.slice({
       modelPath: stlPath,
       outputDir,
@@ -345,9 +345,7 @@ export class CalibrationService {
     const gcodePath = join(outputDir, 'plate_1-retraction.gcode')
     const values = Array.from({ length: 9 }, (_value, index) => Number((0.2 + index * 0.1).toFixed(2)))
     await applyRetractionBands(result.gcodePath, gcodePath, 0.2, 0.1, 1.0, 9)
-    const legendPath = join(outputDir, 'plate_1-retraction-legend.gcode')
-    await applyZoneLegend(gcodePath, legendPath, values.map((_value, index) => String(index + 1)), 7)
-    return { gcodePath: legendPath, values }
+    return { gcodePath, values }
   }
 
   async printRetractionTest(deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
@@ -388,6 +386,7 @@ export class CalibrationService {
     await writeFile(prepared.filamentPath, JSON.stringify(filament, null, 2), 'utf8')
     const stlPath = join(dir, 'volumetric-tower.stl')
     await writeVolumetricTower(stlPath, printer.buildVolume.x / 2, printer.buildVolume.y / 2)
+    await appendLegendToStl(stlPath, ['5', '7', '9', '11', '13', '15', '17', '20'], 7)
     const result = await this.orca.slice({
       modelPath: stlPath,
       outputDir,
@@ -403,9 +402,7 @@ export class CalibrationService {
     const mm3PerMm = (lineWidth * layerHeight - layerHeight * layerHeight * (1 - Math.PI / 4)) * flowRatio
     const gcodePath = join(outputDir, 'plate_1-volumetric.gcode')
     await applyVolumetricBands(result.gcodePath, gcodePath, 5, 2, 5, 8, mm3PerMm)
-    const legendPath = join(outputDir, 'plate_1-volumetric-legend.gcode')
-    await applyZoneLegend(gcodePath, legendPath, values.map(String), 7)
-    return { gcodePath: legendPath, values }
+    return { gcodePath, values }
   }
 
   async printVolumetricTest(deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
