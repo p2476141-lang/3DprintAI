@@ -17,6 +17,7 @@ import { applyRetractionBands } from './retraction'
 import { applyVolumetricBands, writeVolumetricTower } from './volumetric'
 import { applyPressureAdvanceLabels } from './paLabels'
 import { appendLegendToStl } from './legendGeometry'
+import { logInfo } from './logger'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -120,6 +121,7 @@ export class CalibrationService {
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
     const material = getMaterial(project.materialId)
+    logInfo('calibration.prepare', { kind: 'flow', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const source = findOrcaCalibrationFile('filament_flow/flowrate-test-pass1.3mf')
     if (!source) throw new Error('Не найден тест Flow Ratio в OrcaSlicer: resources/calib/filament_flow/flowrate-test-pass1.3mf.')
     const dir = join(this.projects.projectDir(project.id), 'calibration', `flow-${Date.now()}`)
@@ -221,6 +223,7 @@ export class CalibrationService {
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
     const material = getMaterial(project.materialId)
+    logInfo('calibration.prepare', { kind: 'temperature', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const source = findOrcaCalibrationFile('temperature_tower/temperature_tower.drc')
     if (!source) throw new Error('Не найден температурный тест OrcaSlicer.')
     const dir = join(this.projects.projectDir(project.id), 'calibration', `temperature-${Date.now()}`)
@@ -284,6 +287,7 @@ export class CalibrationService {
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
     const material = getMaterial(project.materialId)
+    logInfo('calibration.prepare', { kind: 'pressure_advance', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const source = findOrcaCalibrationFile('pressure_advance/pa_pattern.3mf')
     if (!source) throw new Error('Не найден тест Pressure Advance в OrcaSlicer.')
     const dir = join(this.projects.projectDir(project.id), 'calibration', `pa-${Date.now()}`)
@@ -338,6 +342,7 @@ export class CalibrationService {
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
     const material = getMaterial(project.materialId)
+    logInfo('calibration.prepare', { kind: 'retraction', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const source = findOrcaCalibrationFile('retraction/retraction_tower.drc')
     if (!source) throw new Error('Не найден тест Retraction в OrcaSlicer.')
     const dir = join(this.projects.projectDir(project.id), 'calibration', `retraction-${Date.now()}`)
@@ -403,6 +408,7 @@ export class CalibrationService {
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
     const material = getMaterial(project.materialId)
+    logInfo('calibration.prepare', { kind: 'max_volumetric', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const dir = join(this.projects.projectDir(project.id), 'calibration', `volumetric-${Date.now()}`)
     const profileDir = join(dir, 'profiles')
     const outputDir = join(dir, 'sliced')
