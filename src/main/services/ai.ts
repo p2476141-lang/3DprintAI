@@ -836,6 +836,10 @@ export class AIService {
       if (defectFix?.calibration && !/калибров/i.test(finalText)) {
         finalText += `\n\n**Калибровка:** ${defectFix.calibration.test} — ${defectFix.calibration.reason}\n${defectFix.calibration.url}`
       }
+      if (visionReport && /(тест|калибров|tower|flow ratio|pressure advance|retraction|volumetric)/i.test(visionReport.summary)
+        && !/Рекомендованный порядок/.test(finalText)) {
+        finalText += '\n\n**Рекомендованный порядок калибровки:**\n1. Просушить пластик.\n2. Temperature.\n3. Retraction.\n4. Flow Ratio.\n5. Max Volumetric.'
+      }
       const assistantMessage: ChatMessage = {
         id: messageId,
         role: 'assistant',
@@ -906,7 +910,18 @@ export class AIService {
             : kind === 'max_volumetric'
               ? 'Объёмный поток = 5 + (номер зоны − 1) мм³/с.'
               : 'Сохраните значение выбранной зоны.'
-    return `**По фото:** ${summary}\n\n**Что сохранить:** ${action}\n\nЕсли согласны — откройте «Калибровки», выберите тот же тест и нажмите нужную кнопку.`
+    const stringing = /паутин|волос|струн|string|сопл/i.test(lower)
+    const order = [
+      '1. Просушить пластик: PETG — 60–65 °C 4–6 ч, PLA — 45–50 °C 3–4 ч.',
+      '2. Temperature: выбрать зону без паутины и перегрева.',
+      '3. Retraction: убрать струны и капли.',
+      '4. Flow Ratio: выровнять подачу.',
+      '5. Max Volumetric: определить предел потока.'
+    ].join('\n')
+    if (stringing) {
+      return `**По фото:** ${summary}\n\n**Что это значит:** это не дефект самого теста, а струны/паутина. Причины по порядку: влажный пластик, слишком высокая температура, недостаточный ретракт.\n\n**Рекомендованный порядок:**\n${order}\n\n**Что делать сейчас:** просушить катушку, затем Temperature и Retraction. Для текущего теста смотрите не на волосы, а на стенки ступеней: где начинается недопечатка или расслоение.`
+    }
+    return `**По фото:** ${summary}\n\n**Что сохранить:** ${action}\n\n**Если результат неоднозначный — порядок такой:**\n${order}\n\nПосле калибровки откройте «Калибровки», выберите тот же тест и нажмите кнопку с номером зоны.`
   }
 
   private async calibrationReply(text: string, visionSummary: string | undefined, projectId: string): Promise<string> {
