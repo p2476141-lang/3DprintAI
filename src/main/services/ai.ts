@@ -46,6 +46,7 @@ export class AIService {
   private calibrationSession: { active: boolean; index: number } = { active: false, index: 0 }
   private redirectCalibration = false
   private calibrationAdvice = false
+  private filamentRedirect = false
   private readonly calibrationSteps = [
     {
       title: 'Temperature',
@@ -225,6 +226,7 @@ export class AIService {
       || /(что|как|какой|выбрать|оцени|посмотри|правильн|лучше|результат|фото|после калибров)/i.test(cleaned))
     this.redirectCalibration = false
     this.calibrationAdvice = false
+    this.filamentRedirect = false
     if (calibrationAdviceRequest) {
       this.calibrationAdvice = true
       this.calibrationSession.active = false
@@ -238,6 +240,12 @@ export class AIService {
     if (calibrationStop) {
       this.redirectCalibration = false
       this.calibrationSession.active = false
+    }
+    const filamentChangeRequest = /(поменял|сменил|заменил|поставил|установил)[^.!?]{0,60}(катушк|пластик|филамент|пруток|бобин)|(катушк|пластик|филамент|пруток|бобин)[^.!?]{0,40}(поменял|сменил|заменил|нов)/i.test(cleaned)
+    if (filamentChangeRequest && !calibrationRequest && !calibrationAdviceRequest) {
+      this.filamentRedirect = true
+      this.calibrationSession.active = false
+      this.callbacks.emit({ type: 'ui-action', action: 'open-calibration' })
     }
     // Restore the wizard after an app restart: the last assistant message
     // carries the step number, so navigation commands keep working.
@@ -304,6 +312,29 @@ export class AIService {
           id: messageId,
           role: 'assistant',
           text: 'Открыл вкладку «Калибровки». Выберите тест и нажмите «Напечатать тест» — дальше приложение само подготовит и отправит его на принтер.',
+          createdAt: new Date().toISOString(),
+          steps,
+          kind: 'workflow'
+        }
+        await this.projects.appendMessage(projectId, assistantMessage)
+        this.callbacks.projectUpdated(this.projects.getActive())
+        this.callbacks.emit({ type: 'run-complete', runId, message: assistantMessage })
+        return
+      }
+      if (this.filamentRedirect) {
+        this.filamentRedirect = false
+        const kind = /petg/i.test(userText) ? 'PETG' : /tpu/i.test(userText) ? 'TPU' : /abs|asa/i.test(userText) ? 'ABS/ASA' : 'PLA'
+        const sequence = kind === 'PETG'
+          ? 'Flow Ratio → Temperature → Retraction'
+          : kind === 'TPU'
+            ? 'Temperature → Max Volumetric → Retraction'
+            : kind === 'ABS/ASA'
+              ? 'Temperature → Flow Ratio'
+              : 'Flow Ratio → Temperature'
+        const assistantMessage: ChatMessage = {
+          id: messageId,
+          role: 'assistant',
+          text: `Открыл вкладку «Калибровки». После смены пластика (${kind}) начните с: ${sequence}.\n\nВкладка сама подготовит тест и отправит его на выбранный принтер. После печати нажмите кнопку с номером зоны — значение подставится и сохранится.`,
           createdAt: new Date().toISOString(),
           steps,
           kind: 'workflow'
