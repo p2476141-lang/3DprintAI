@@ -20,6 +20,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [note, setNote] = useState('')
   const [flowChoice, setFlowChoice] = useState<number | null>(null)
   const [printing, setPrinting] = useState(false)
+  const [confirmPrint, setConfirmPrint] = useState<CalibrationKind | null>(null)
   const [printed, setPrinted] = useState(false)
   const [temperatures, setTemperatures] = useState<number[]>([])
   const [temperatureChoice, setTemperatureChoice] = useState<number | null>(null)
@@ -227,6 +228,22 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     }
   }
 
+  async function runConfirmedPrint(): Promise<void> {
+    const target = confirmPrint
+    setConfirmPrint(null)
+    if (target === 'flow') await printFlow()
+    else if (target === 'temperature') await printTemperature()
+    else if (target === 'pressure_advance') await printPressureAdvance()
+    else if (target === 'retraction') await printRetraction()
+    else if (target === 'max_volumetric') await printVolumetric()
+  }
+
+  const printTestName = confirmPrint === 'flow' ? 'Flow Ratio'
+    : confirmPrint === 'temperature' ? 'Temperature'
+      : confirmPrint === 'pressure_advance' ? 'Pressure Advance'
+        : confirmPrint === 'retraction' ? 'Retraction'
+          : confirmPrint === 'max_volumetric' ? 'Max Volumetric' : ''
+
   return (
     <main className="page-view">
       <header className="page-header">
@@ -241,27 +258,27 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
             <p>Приложение подготовит родной тест OrcaSlicer и отправит его на печать. После печати выберите блок, который выглядит лучше всего — значение рассчитается само.</p>
             <div className="calibration-actions">
               {kind === 'flow' && (
-                <button className="primary-button" onClick={() => void printFlow()} disabled={printing || onlineDevices.length === 0}>
+                <button className="primary-button" onClick={() => setConfirmPrint('flow')} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
               {kind === 'temperature' && (
-                <button className="primary-button" onClick={() => void printTemperature()} disabled={printing || onlineDevices.length === 0}>
+                <button className="primary-button" onClick={() => setConfirmPrint('temperature')} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
               {kind === 'pressure_advance' && (
-                <button className="primary-button" onClick={() => void printPressureAdvance()} disabled={printing || onlineDevices.length === 0}>
+                <button className="primary-button" onClick={() => setConfirmPrint('pressure_advance')} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
               {kind === 'retraction' && (
-                <button className="primary-button" onClick={() => void printRetraction()} disabled={printing || onlineDevices.length === 0}>
+                <button className="primary-button" onClick={() => setConfirmPrint('retraction')} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
               {kind === 'max_volumetric' && (
-                <button className="primary-button" onClick={() => void printVolumetric()} disabled={printing || onlineDevices.length === 0}>
+                <button className="primary-button" onClick={() => setConfirmPrint('max_volumetric')} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
@@ -457,6 +474,18 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
           </article>
         </div>
       </div>
+      {confirmPrint && (
+        <div className="modal-backdrop" onClick={() => setConfirmPrint(null)}>
+          <div className="modal small-modal" onClick={(event) => event.stopPropagation()}>
+            <h3>Запустить тест?</h3>
+            <p>Тест <strong>{printTestName}</strong> будет подготовлен и отправлен на принтер <strong>{onlineDevices.find((device) => device.id === calibrationDeviceId)?.name ?? 'выбранный принтер'}</strong>. Печать начнётся сразу.</p>
+            <div className="modal-actions">
+              <button className="secondary-button" onClick={() => setConfirmPrint(null)}>Отмена</button>
+              <button className="primary-button" onClick={() => void runConfirmedPrint()}><Send size={15} /> Запустить</button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
