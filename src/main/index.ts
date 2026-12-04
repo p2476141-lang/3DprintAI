@@ -1034,15 +1034,15 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-volumetric', async () => {
+  ipcMain.handle('calibration:print-volumetric', async (_event, deviceId) => {
     try {
-      return { ok: true, data: await calibration.printVolumetricTest() }
+      return { ok: true, data: await calibration.printVolumetricTest(deviceId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-retraction', async () => {
+  ipcMain.handle('calibration:print-retraction', async (_event, deviceId) => {
     try {
-      return { ok: true, data: await calibration.printRetractionTest() }
+      return { ok: true, data: await calibration.printRetractionTest(deviceId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
@@ -1052,21 +1052,21 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-pa', async () => {
+  ipcMain.handle('calibration:print-pa', async (_event, deviceId) => {
     try {
-      return { ok: true, data: await calibration.printPressureAdvanceTest() }
+      return { ok: true, data: await calibration.printPressureAdvanceTest(deviceId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-temperature', async () => {
+  ipcMain.handle('calibration:print-temperature', async (_event, deviceId) => {
     try {
-      return { ok: true, data: await calibration.printTemperatureTest() }
+      return { ok: true, data: await calibration.printTemperatureTest(deviceId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-flow', async () => {
+  ipcMain.handle('calibration:print-flow', async (_event, deviceId) => {
     try {
-      return { ok: true, data: await calibration.printFlowTest() }
+      return { ok: true, data: await calibration.printFlowTest(deviceId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 

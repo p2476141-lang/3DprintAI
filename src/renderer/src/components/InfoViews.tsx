@@ -29,6 +29,13 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [retractionChoice, setRetractionChoice] = useState<number | null>(null)
   const [volumetricValues, setVolumetricValues] = useState<number[]>([])
   const [volumetricChoice, setVolumetricChoice] = useState<number | null>(null)
+  const [calibrationDeviceId, setCalibrationDeviceId] = useState(project.deviceId ?? '')
+  const onlineDevices = data.devices.filter((device) => device.connection === 'online')
+
+  useEffect(() => {
+    const online = data.devices.filter((device) => device.connection === 'online')
+    if (!online.some((device) => device.id === calibrationDeviceId)) setCalibrationDeviceId(online[0]?.id ?? '')
+  }, [data.devices, project.deviceId])
   const [applying, setApplying] = useState(false)
   const [pending, setPending] = useState<PendingMaintenanceRecord | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -79,7 +86,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printFlow(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printFlowCalibration()
+      const result = await window.api.printFlowCalibration(calibrationDeviceId || undefined)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест на печать.'); return }
       setPrinted(true)
       notify('success', `Тест отправлен: ${result.data.blocks.length} блоков, ${result.data.layerHeight} мм слой.`)
@@ -91,7 +98,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printTemperature(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printTemperatureCalibration()
+      const result = await window.api.printTemperatureCalibration(calibrationDeviceId || undefined)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить температурный тест.'); return }
       setTemperatures(result.data.temperatures)
       setPrinted(true)
@@ -104,7 +111,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printVolumetric(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printVolumetricCalibration()
+      const result = await window.api.printVolumetricCalibration(calibrationDeviceId || undefined)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест Max Volumetric.'); return }
       setVolumetricValues(result.data.values)
       setPrinted(true)
@@ -123,7 +130,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printRetraction(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printRetractionCalibration()
+      const result = await window.api.printRetractionCalibration(calibrationDeviceId || undefined)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест Retraction.'); return }
       setRetractionValues(result.data.values)
       setPrinted(true)
@@ -142,7 +149,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printPressureAdvance(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printPressureAdvanceCalibration()
+      const result = await window.api.printPressureAdvanceCalibration(calibrationDeviceId || undefined)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест Pressure Advance.'); return }
       setPaValues(result.data.values)
       setPrinted(true)
@@ -223,27 +230,27 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
             <p>Приложение подготовит родной тест OrcaSlicer и отправит его на печать. После печати выберите блок, который выглядит лучше всего — значение рассчитается само.</p>
             <div className="calibration-actions">
               {kind === 'flow' && (
-                <button className="primary-button" onClick={() => void printFlow()} disabled={printing}>
+                <button className="primary-button" onClick={() => void printFlow()} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
               {kind === 'temperature' && (
-                <button className="primary-button" onClick={() => void printTemperature()} disabled={printing}>
+                <button className="primary-button" onClick={() => void printTemperature()} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
               {kind === 'pressure_advance' && (
-                <button className="primary-button" onClick={() => void printPressureAdvance()} disabled={printing}>
+                <button className="primary-button" onClick={() => void printPressureAdvance()} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
               {kind === 'retraction' && (
-                <button className="primary-button" onClick={() => void printRetraction()} disabled={printing}>
+                <button className="primary-button" onClick={() => void printRetraction()} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
               {kind === 'max_volumetric' && (
-                <button className="primary-button" onClick={() => void printVolumetric()} disabled={printing}>
+                <button className="primary-button" onClick={() => void printVolumetric()} disabled={printing || onlineDevices.length === 0}>
                   {printing ? <LoaderCircle size={16} className="spin" /> : <Send size={16} />} Напечатать тест
                 </button>
               )}
@@ -268,6 +275,17 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
             <button className="secondary-button calibration-doc-button" onClick={() => void window.api.openExternal(calibrationSource)} title="Открыть страницу Orca Wiki по этой калибровке"><ExternalLink size={14} /> Официальная процедура</button>
           </div>
           <div className="calibration-form">
+            <div className="calibration-device-row">
+              <label className="field-label">Принтер для теста
+                <select value={calibrationDeviceId} onChange={(event) => setCalibrationDeviceId(event.target.value)} disabled={onlineDevices.length === 0}>
+                  {onlineDevices.length === 0 && <option value="">Нет принтеров онлайн</option>}
+                  {onlineDevices.map((device) => <option key={device.id} value={device.id}>{device.name}</option>)}
+                </select>
+              </label>
+              <span className="calibration-device-hint">
+                {onlineDevices.length > 1 ? 'Выберите, на какой принтер отправить тест.' : onlineDevices.length === 1 ? 'Тест уйдёт на этот принтер.' : 'Подключите принтер по LAN.'}
+              </span>
+            </div>
             <label className="field-label">Что калибровали
               <select value={kind} onChange={(event) => { setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setTemperatureChoice(null); setTemperatures([]); setPaChoice(null); setPaValues([]); setRetractionChoice(null); setRetractionValues([]); setVolumetricChoice(null); setVolumetricValues([]); setPrinted(false); setValue(''); setNote('') }}>
                 <option value="flow">Flow Ratio</option>
@@ -612,3 +630,4 @@ export function AboutView({ data, notify }: { data: BootstrapData; notify: (tone
     </main>
   )
 }
+

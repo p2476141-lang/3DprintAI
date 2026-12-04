@@ -193,16 +193,16 @@ export class CalibrationService {
     }
   }
 
-  private async sendGcode(gcodePath: string, prefix: string): Promise<string> {
+  private async sendGcode(gcodePath: string, prefix: string, deviceId?: string): Promise<string> {
     if (!this.devices) throw new Error('Принтер не подключён.')
     const project = this.projects.getActive()
-    const deviceId = project.deviceId
-    if (!deviceId) throw new Error('Выберите принтер в проекте.')
-    const device = this.devices.get(deviceId)
+    const targetId = deviceId || project.deviceId
+    if (!targetId) throw new Error('Выберите принтер в проекте.')
+    const device = this.devices.get(targetId)
     if (device.connection !== 'online') throw new Error('Принтер не в сети. Подключите его по LAN.')
     const remoteName = `${prefix}-${Date.now()}.gcode`
-    await this.devices.upload(deviceId, gcodePath, remoteName)
-    await this.devices.startPrint(deviceId, remoteName, { useAms: false, amsMapping: [] })
+    await this.devices.upload(targetId, gcodePath, remoteName)
+    await this.devices.startPrint(targetId, remoteName, { useAms: false, amsMapping: [] })
     return remoteName
   }
 
@@ -258,9 +258,9 @@ export class CalibrationService {
     return { gcodePath: legendPath, temperatures: bands.map((band) => band.temperature), notes: prepared.notes }
   }
 
-  async printTemperatureTest(): Promise<{ remoteName: string; temperatures: number[] }> {
+  async printTemperatureTest(deviceId?: string): Promise<{ remoteName: string; temperatures: number[] }> {
     const prepared = await this.prepareTemperatureTest()
-    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-temperature')
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-temperature', deviceId)
     return { remoteName, temperatures: prepared.temperatures }
   }
 
@@ -297,9 +297,9 @@ export class CalibrationService {
     return { gcodePath, values }
   }
 
-  async printPressureAdvanceTest(): Promise<{ remoteName: string; values: number[] }> {
+  async printPressureAdvanceTest(deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
     const prepared = await this.preparePressureAdvanceTest()
-    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-pa')
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-pa', deviceId)
     return { remoteName, values: prepared.values }
   }
 
@@ -353,9 +353,9 @@ export class CalibrationService {
     return { gcodePath: legendPath, values }
   }
 
-  async printRetractionTest(): Promise<{ remoteName: string; values: number[] }> {
+  async printRetractionTest(deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
     const prepared = await this.prepareRetractionTest()
-    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-retraction')
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-retraction', deviceId)
     return { remoteName, values: prepared.values }
   }
 
@@ -411,15 +411,15 @@ export class CalibrationService {
     return { gcodePath: legendPath, values }
   }
 
-  async printVolumetricTest(): Promise<{ remoteName: string; values: number[] }> {
+  async printVolumetricTest(deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
     const prepared = await this.prepareVolumetricTest()
-    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-volumetric')
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-volumetric', deviceId)
     return { remoteName, values: prepared.values }
   }
 
-  async printFlowTest(): Promise<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }> {
+  async printFlowTest(deviceId?: string): Promise<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }> {
     const prepared = await this.prepareFlowTest()
-    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-flow')
+    const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-flow', deviceId)
     return { remoteName, blocks: prepared.blocks, layerHeight: prepared.layerHeight }
   }
 
