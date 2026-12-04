@@ -45,6 +45,86 @@ function metadata(objectId: string, values: Record<string, string>): string {
   return `  <object id="${objectId}">\n${rows}\n  </object>`
 }
 
+interface Box {
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+  z0: number
+  z1: number
+}
+
+const DIGIT_SEGMENTS: Record<string, string> = {
+  '0': 'ABCDEF', '1': 'BC', '2': 'ABGED', '3': 'ABGCD', '4': 'FGBC',
+  '5': 'AFGCD', '6': 'AFGECD', '7': 'ABC', '8': 'ABCDEFG', '9': 'ABCDFG'
+}
+
+function textBoxes(text: string, centerX: number, centerY: number, z0: number): Box[] {
+  const width = 3.2
+  const height = 5
+  const gap = 1.5
+  const thickness = 0.8
+  const depth = 0.8
+  const total = text.length * (width + gap) - gap
+  const startX = centerX - total / 2
+  const bottom = centerY - height / 2
+  const boxes: Box[] = []
+  const horizontal = (x: number, y: number): void => {
+    boxes.push({ x0: x, x1: x + width, y0: y - thickness / 2, y1: y + thickness / 2, z0, z1: z0 + depth })
+  }
+  const vertical = (x: number, y: number): void => {
+    boxes.push({ x0: x - thickness / 2, x1: x + thickness / 2, y0: y, y1: y + height / 2, z0, z1: z0 + depth })
+  }
+  for (let index = 0; index < text.length; index += 1) {
+    const x = startX + index * (width + gap)
+    const character = text[index]
+    if (character === '+') {
+      horizontal(x, bottom + height / 2)
+      boxes.push({ x0: x + width / 2 - thickness / 2, x1: x + width / 2 + thickness / 2, y0: bottom, y1: bottom + height, z0, z1: z0 + depth })
+    } else if (character === '-') {
+      horizontal(x, bottom + height / 2)
+    } else {
+      const segments = DIGIT_SEGMENTS[character] ?? ''
+      if (segments.includes('A')) horizontal(x, bottom + height)
+      if (segments.includes('B')) vertical(x + width, bottom + height / 2)
+      if (segments.includes('C')) vertical(x + width, bottom)
+      if (segments.includes('D')) horizontal(x, bottom)
+      if (segments.includes('E')) vertical(x, bottom)
+      if (segments.includes('F')) vertical(x, bottom + height / 2)
+      if (segments.includes('G')) horizontal(x, bottom + height / 2)
+    }
+  }
+  return boxes
+}
+
+function appendNumberGeometry(objectXml: string, modifier: number): string {
+  const vertexMatches = [...objectXml.matchAll(/<vertex\b[^>]*\bx="([^"]+)"[^>]*\by="([^"]+)"[^>]*\bz="([^"]+)"/g)]
+  if (vertexMatches.length === 0) return objectXml
+  const xs = vertexMatches.map((match) => Number(match[1]))
+  const ys = vertexMatches.map((match) => Number(match[2]))
+  const zs = vertexMatches.map((match) => Number(match[3]))
+  const minX = Math.min(...xs), maxX = Math.max(...xs)
+  const minY = Math.min(...ys), maxY = Math.max(...ys)
+  const topZ = Math.max(...zs)
+  const boxes = textBoxes(`${modifier > 0 ? '+' : ''}${modifier}`, (minX + maxX) / 2, (minY + maxY) / 2, topZ)
+  const base = vertexMatches.length
+  const vertices: string[] = []
+  const triangles: string[] = []
+  boxes.forEach((box, boxIndex) => {
+    const index = base + boxIndex * 8
+    const points: Array<[number, number, number]> = [
+      [box.x0, box.y0, box.z0], [box.x1, box.y0, box.z0], [box.x1, box.y1, box.z0], [box.x0, box.y1, box.z0],
+      [box.x0, box.y0, box.z1], [box.x1, box.y0, box.z1], [box.x1, box.y1, box.z1], [box.x0, box.y1, box.z1]
+    ]
+    for (const [x, y, z] of points) vertices.push(`<vertex x="${x.toFixed(4)}" y="${y.toFixed(4)}" z="${z.toFixed(4)}"/>`)
+    const faces = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]]
+    for (const [a, b, c] of faces) triangles.push(`<triangle v1="${index + a}" v2="${index + b}" v3="${index + c}"/>`)
+  })
+  let result = objectXml.replace('</vertices>', `${vertices.join('')}</vertices>`)
+  result = result.replace('</triangles>', `${triangles.join('')}</triangles>`)
+  return result
+}
+
 export async function buildNativeFlowProject(options: NativeFlowOptions): Promise<NativeFlowProject> {
   const archive = unzipSync(new Uint8Array(await readFile(options.sourcePath)))
   const modelEntry = archive['3D/3dmodel.model']
@@ -74,6 +154,11 @@ export async function buildNativeFlowProject(options: NativeFlowOptions): Promis
     const scaled = Number(value) * zScale
     return `${prefix}${scaled.toFixed(6)}${suffix}`
   })
+
+  for (const object of objects) {
+    const pattern = new RegExp(`<object\\b[^>]*\\bid="${object.id}"[\\s\\S]*?</object>`)
+    model = model.replace(pattern, (xml) => appendNumberGeometry(xml, object.modifierPercent))
+  }
 
   const config = [
     '<?xml version="1.0" encoding="UTF-8"?>',
