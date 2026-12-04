@@ -323,7 +323,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
                 <option value="retraction">Длина ретракта</option>
               </select>
             </label>
-            <div className="calibration-current">Сейчас: <strong>{currentValue ?? 'не задано'}</strong></div>
+            <div className="calibration-current">Сейчас в профиле: <strong>{currentValue ?? 'не задано'}</strong></div>
             <div className="calibration-hint-line"><Info size={14} /> {calibrationHint}</div>
             {kind === 'flow' && (
               <div className="flow-block-picker">
