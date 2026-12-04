@@ -225,7 +225,7 @@ export class AIService {
     const calibrationStop = /(закончил\w*|хватит|готово с калибровк|не надо калибров)/i.test(cleaned)
     const calibrationAdviceRequest = calibrationRequest && !calibrationStop && (attachments.length > 0
       || /(что|как|какой|выбрать|оцени|посмотри|правильн|лучше|результат|фото|после калибров)/i.test(cleaned))
-      || (attachments.length > 0 && /(какое значение|что поставить|какую (зону|выбирать|выбрать|ставить)|какой (выбирать|выбрать)|что выбрать|башенк|ретракт|retraction)/i.test(cleaned))
+      || (attachments.length > 0 && /(какое значение|что поставить|какую (зону|выбирать|выбрать|ставить)|какой (выбирать|выбрать)|что выбрать|нормальн|это норм|норма для|башенк|ретракт|retraction)/i.test(cleaned))
     this.redirectCalibration = false
     this.calibrationAdvice = false
     this.filamentRedirect = false
