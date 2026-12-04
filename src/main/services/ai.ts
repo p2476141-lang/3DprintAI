@@ -47,6 +47,7 @@ export class AIService {
   private redirectCalibration = false
   private calibrationAdvice = false
   private filamentRedirect = false
+  private pendingFixes = new Map<string, DefectFixPlan>()
   private readonly calibrationSteps = [
     {
       title: 'Temperature',
@@ -305,6 +306,55 @@ export class AIService {
     let settingsVerification: SettingsVerification[] = []
     let pendingMaintenanceTitle: string | null = null
     try {
+      const pendingFix = this.pendingFixes.get(projectId)
+      if (pendingFix && /^(да|давай|ок|подтверждаю|применяй|попробуем|согласен)/i.test(userText.trim())) {
+        this.pendingFixes.delete(projectId)
+        if (/калибров/i.test(userText)) {
+          this.callbacks.emit({ type: 'ui-action', action: 'open-calibration' })
+          const assistantMessage: ChatMessage = {
+            id: messageId,
+            role: 'assistant',
+            text: `Хорошо, открыл «Калибровки». Начните с теста: ${pendingFix.calibration?.test ?? 'Flow Ratio'}.`,
+            createdAt: new Date().toISOString(),
+            steps,
+            kind: 'workflow'
+          }
+          await this.projects.appendMessage(projectId, assistantMessage)
+          this.callbacks.projectUpdated(this.projects.getActive())
+          this.callbacks.emit({ type: 'run-complete', runId, message: assistantMessage })
+          return
+        }
+        if (pendingFix.changes.length > 0) {
+          const result = await this.tools.execute('update_print_settings', defectToolArgs(pendingFix), { projectId, onProgress: () => {} })
+          const assistantMessage: ChatMessage = {
+            id: messageId,
+            role: 'assistant',
+            text: `Применил: ${pendingFix.changes.map((change) => `${change.key}: ${change.from} → ${change.to}`).join(', ')}.\n\n${result.summary}`,
+            createdAt: new Date().toISOString(),
+            steps,
+            kind: 'workflow'
+          }
+          await this.projects.appendMessage(projectId, assistantMessage)
+          this.callbacks.projectUpdated(this.projects.getActive())
+          this.callbacks.emit({ type: 'run-complete', runId, message: assistantMessage })
+          return
+        }
+      }
+      if (pendingFix && /^(нет|не надо|отмена|отмени)/i.test(userText.trim())) {
+        this.pendingFixes.delete(projectId)
+        const assistantMessage: ChatMessage = {
+          id: messageId,
+          role: 'assistant',
+          text: 'Хорошо, ничего не меняю. Если понадобится — скажите, какой тест или параметр поправить.',
+          createdAt: new Date().toISOString(),
+          steps,
+          kind: 'workflow'
+        }
+        await this.projects.appendMessage(projectId, assistantMessage)
+        this.callbacks.projectUpdated(this.projects.getActive())
+        this.callbacks.emit({ type: 'run-complete', runId, message: assistantMessage })
+        return
+      }
       if (this.redirectCalibration) {
         this.redirectCalibration = false
         const assistantMessage: ChatMessage = {
@@ -474,6 +524,26 @@ export class AIService {
       }
 
       const applyIntent = /(исправ|измен|примен|помен|настро|устрани|подбери|что делать|как убрать)/i.test(intentText)
+      if (visionReport && applyIntent) {
+        const activeProject = this.projects.getActive()
+        const plan = planDefectFix(visionReport, activeProject.settings, getMaterial(activeProject.materialId), getPrinter(activeProject.printerId))
+        if (plan.changes.length > 0 || plan.calibration) {
+          this.pendingFixes.set(projectId, plan)
+          const changes = plan.changes.map((change) => `${change.key}: ${change.from} → ${change.to}`).join(', ')
+          const assistantMessage: ChatMessage = {
+            id: messageId,
+            role: 'assistant',
+            text: `По фото: ${visionReport.summary}\n\nПредлагаю ${changes ? `изменить: ${changes}` : 'сделать калибровку'}${plan.calibration ? `\nИли сделать калибровку: ${plan.calibration.test} — ${plan.calibration.reason}` : ''}.\n\nПопробуем? Ответьте «да» — применю настройки. Если хотите сначала калибровку — ответьте «да, калибровку».`,
+            createdAt: new Date().toISOString(),
+            steps,
+            kind: 'workflow'
+          }
+          await this.projects.appendMessage(projectId, assistantMessage)
+          this.callbacks.projectUpdated(this.projects.getActive())
+          this.callbacks.emit({ type: 'run-complete', runId, message: assistantMessage })
+          return
+        }
+      }
       if (visionReport && applyIntent) {
         const activeProject = this.projects.getActive()
         const plan = planDefectFix(visionReport, activeProject.settings, getMaterial(activeProject.materialId), getPrinter(activeProject.printerId))
