@@ -1,6 +1,6 @@
-{
+﻿{
   "name": "3dprintai",
-  "version": "1.7.14",
+  "version": "1.7.15",
   "description": "3dprintAI — AI-технолог для подготовки 3D-моделей к печати",
   "main": "out/main/index.js",
   "author": "3dprintAI",
@@ -112,7 +112,7 @@
         "provider": "github",
         "owner": "p2476141-lang",
         "repo": "3DprintAI",
-        "releaseType": "draft"
+        "releaseType": "release"
       }
     ],
     "win": {
@@ -144,3 +144,4 @@
     }
   }
 }
+
