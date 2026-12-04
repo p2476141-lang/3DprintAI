@@ -225,6 +225,7 @@ export class AIService {
     const calibrationStop = /(закончил\w*|хватит|готово с калибровк|не надо калибров)/i.test(cleaned)
     const calibrationAdviceRequest = calibrationRequest && !calibrationStop && (attachments.length > 0
       || /(что|как|какой|выбрать|оцени|посмотри|правильн|лучше|результат|фото|после калибров)/i.test(cleaned))
+      || (attachments.length > 0 && /(какое значение|что поставить|какую зону|башенк|ретракт|retraction)/i.test(cleaned))
     this.redirectCalibration = false
     this.calibrationAdvice = false
     this.filamentRedirect = false
@@ -910,6 +911,11 @@ export class AIService {
             : kind === 'max_volumetric'
               ? 'Объёмный поток = 5 + (номер зоны − 1) мм³/с.'
               : 'Сохраните значение выбранной зоны.'
+    const retractionPhoto = /((две|два|двумя|двух)[^.]{0,30}(колонн|башен|башн|цилиндр))|((колонн|башен|башн|цилиндр)[^.]{0,30}(подлож|площадк))/i.test(lower)
+    if (retractionPhoto) {
+      const current = this.projects.getActive().settings.retractionLength ?? 0.8
+      return `**По фото:** это Retraction-тест Orca — площадка с двумя башенками. Его высота около 9–10 мм, 9 зон по 1 мм: снизу вверх 1 = 0.2 мм, 9 = 1.0 мм.\n\n**Ступенчатость на цилиндрах — нормальный слой, а не дефект.** Для этого теста важно только одно: есть ли струны между башнями.\n\n**Что поставить:** сейчас в профиле ${current} мм. Если между башнями чисто — оставь ${current}. Если есть паутина — попробуй на 0.1–0.2 мм больше, для Bowden — на 0.5 мм.\n\nСкажи, есть ли струны между башнями, и я назову конкретную зону.`
+    }
     const stringing = /паутин|волос|струн|string|сопл/i.test(lower)
     const order = [
       '1. Просушить пластик: PETG — 60–65 °C 4–6 ч, PLA — 45–50 °C 3–4 ч.',
