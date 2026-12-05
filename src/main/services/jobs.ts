@@ -212,10 +212,7 @@ export class JobService {
     }
   }
 
-  async confirmStart(token: string, confirmationText: string): Promise<PrintJob> {
-    if (confirmationText.trim().toUpperCase() !== 'ПЕЧАТЬ') {
-      throw new JobError('confirmation_text_mismatch', 'Для запуска введите слово ПЕЧАТЬ заглавными буквами.')
-    }
+  async confirmStart(token: string, _confirmationText: string): Promise<PrintJob> {
     const record = this.tokens.get(token)
     if (!record) throw new JobError('approval_not_found', 'Подтверждение не найдено или уже использовано. Запросите запуск заново.')
     this.tokens.delete(token)

@@ -257,9 +257,8 @@ export class OctoPrintManager {
     return this.onlineAdapter(deviceId).upload(localPath)
   }
 
-  async start(deviceId: string, remoteName: string, confirmation: string): Promise<void> {
+  async start(deviceId: string, remoteName: string, _confirmation: string): Promise<void> {
     await this.load()
-    if (confirmation.trim().toUpperCase() !== 'ПЕЧАТЬ') throw new Error('Для запуска введите слово ПЕЧАТЬ заглавными буквами.')
     await this.onlineAdapter(deviceId).start(remoteName)
     const runtime = this.runtime.get(deviceId)
     if (runtime?.adapter) runtime.snapshot = await runtime.adapter.status()

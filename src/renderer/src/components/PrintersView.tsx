@@ -731,7 +731,7 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
         <ShieldAlert size={21} />
         <div>
           <strong>Запуск печати — только Bambu Lab в локальной сети</strong>
-          <p>Для реального запуска нужны IP-адрес, серийный номер и код доступа. Профильные и USB-записи не управляют принтером; запуск подтверждается отдельно словом «ПЕЧАТЬ» и считается начатым только после статуса printing.</p>
+          <p>Для реального запуска нужны IP-адрес, серийный номер и код доступа. Профильные и USB-записи не управляют принтером; запуск подтверждается отдельно кнопкой «Подтвердить запуск» и считается начатым только после статуса printing.</p>
         </div>
       </div>
 
@@ -912,7 +912,7 @@ export function PrintersView(props: PrintersViewProps): JSX.Element {
           <div>
             <span className="eyebrow">Задания</span>
             <h2>Задания проекта</h2>
-            <p>Загрузка файла и запуск — разные действия. Физический запуск требует отдельного подтверждения словом «ПЕЧАТЬ».</p>
+            <p>Загрузка файла и запуск — разные действия. Физический запуск требует отдельного подтверждения кнопкой.</p>
           </div>
           <div className="printers-section-meta">
             <span>{project.jobs.length} {plural(project.jobs.length, 'задание', 'задания', 'заданий')}</span>
@@ -1716,9 +1716,8 @@ interface StartPrintModalProps {
 
 function StartPrintModal(props: StartPrintModalProps): JSX.Element {
   const { preview, project, material, saving, onClose, onConfirm } = props
-  const [text, setText] = useState('')
   const [timeNow] = useState(() => Date.now())
-  const canConfirm = text.trim() === 'ПЕЧАТЬ' && !saving
+  const canConfirm = !saving
   const slice = project.slices.find((item) => item.id === preview.job.sliceId)
   const validation = slice?.validation
   const validationLabel = validation
@@ -1789,20 +1788,7 @@ function StartPrintModal(props: StartPrintModalProps): JSX.Element {
         </ul>
       </div>
 
-      <form className="printers-confirm-form" onSubmit={(event) => { event.preventDefault(); if (canConfirm) onConfirm(text.trim()) }}>
-        <label className="printers-confirm-label" htmlFor="printers-start-confirm">
-          Введите слово <span className="printers-confirm-word">ПЕЧАТЬ</span> заглавными буквами
-        </label>
-        <input
-          id="printers-start-confirm"
-          className="printers-confirm-input"
-          value={text}
-          autoFocus
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="ПЕЧАТЬ"
-          onChange={(event) => setText(event.target.value)}
-        />
+      <form className="printers-confirm-form" onSubmit={(event) => { event.preventDefault(); if (canConfirm) onConfirm('') }}>
         <div className="printers-modal-actions">
           <button type="button" className="secondary-button" onClick={onClose} disabled={saving}>Отмена</button>
           <button type="submit" className="danger-button" disabled={!canConfirm}>
@@ -2036,7 +2022,7 @@ function jobExplanation(job: PrintJob, paused: boolean): string | null {
     case 'prepared':
       return 'G-code подготовлен, но на принтер не отправлен. Загрузка файла не начинает печать.'
     case 'uploaded':
-      return 'Файл уже на принтере. Запуск печати требует отдельного подтверждения словом «ПЕЧАТЬ».'
+      return 'Файл уже на принтере. Запуск печати требует отдельного подтверждения кнопкой.'
     case 'starting':
       return 'Команда запуска отправлена, но принтер ещё не подтвердил печать. Не считайте печать начатой до статуса printing.'
     case 'printing':

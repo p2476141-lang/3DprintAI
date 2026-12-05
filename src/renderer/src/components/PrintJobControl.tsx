@@ -15,13 +15,12 @@ interface PrintJobControlProps {
 
 /**
  * One-window print flow for the main AI screen:
- * prepared G-code -> upload to the selected physical printer -> explicit ПЕЧАТЬ -> launch.
- * It never opens OrcaSlicer and never starts a print without the typed confirmation.
+ * prepared G-code -> upload to the selected physical printer -> explicit confirmation -> launch.
+ * It never opens OrcaSlicer and never starts a print without the confirmation button.
  */
 export function PrintJobControl({ job, device, slice, onBootstrap, notify, className = 'rail-primary', compact = false }: PrintJobControlProps) {
   const [busy, setBusy] = useState<'prepare' | null>(null)
   const [preview, setPreview] = useState<JobStartPreview | null>(null)
-  const [confirmation, setConfirmation] = useState('')
   const [confirming, setConfirming] = useState(false)
   const uploading = useJobUploading(job?.id)
 
@@ -77,7 +76,6 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
         notify('error', result.error ?? 'Запуск невозможен: проверьте подключение и проверку G-code.')
         return
       }
-      setConfirmation('')
       setPreview(result.data)
     } catch (error) {
       notify('error', error instanceof Error ? error.message : String(error))
@@ -90,7 +88,7 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
     if (!preview || confirming) return
     setConfirming(true)
     try {
-      const result = await window.api.confirmJobStart(preview.token, confirmation)
+      const result = await window.api.confirmJobStart(preview.token, '')
       setPreview(null)
       await refresh()
       if (!result.ok || !result.data) {
@@ -151,13 +149,10 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
             <ul className="main-print-safety">
               {preview.safetySummary.slice(0, 5).map((line, index) => <li key={index}>{line}</li>)}
             </ul>
-            <div className="main-print-warning"><ShieldCheck size={15} /> Загрузка файла не запускает печать. Принтер получит команду только после ввода слова <strong>ПЕЧАТЬ</strong>.</div>
-            <label className="main-print-confirm-label">Введите слово <strong>ПЕЧАТЬ</strong> заглавными буквами
-              <input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="ПЕЧАТЬ" autoFocus />
-            </label>
+            <div className="main-print-warning"><ShieldCheck size={15} /> Загрузка файла не запускает печать. Принтер получит команду только после нажатия «Подтвердить печать».</div>
             <div className="main-print-modal-actions">
               <button className="secondary-button" onClick={() => setPreview(null)} disabled={confirming}>Отмена</button>
-              <button className="primary-button" onClick={() => void confirmStart()} disabled={confirmation.trim() !== 'ПЕЧАТЬ' || confirming}>
+              <button className="primary-button" onClick={() => void confirmStart()} disabled={confirming}>
                 {confirming ? <LoaderCircle size={15} className="spin" /> : <Play size={15} />} Подтвердить печать
               </button>
             </div>

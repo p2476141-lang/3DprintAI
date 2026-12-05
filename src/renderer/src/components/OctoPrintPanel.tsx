@@ -242,10 +242,8 @@ export function OctoPrintPanel({ devices, notify, onBootstrap }: OctoPrintPanelP
               {uploaded[device.id] && (
                 <div className="octoprint-start">
                   <div><FileCode2 size={14} /> Загружен файл: <b>{uploaded[device.id]}</b></div>
-                  <input value={confirmed[device.id] ?? ''} onChange={(event) => setConfirmed((current) => ({ ...current, [device.id]: event.target.value }))} placeholder="Введите ПЕЧАТЬ" />
-                  <button className="primary-button" disabled={busy === device.id || device.capabilities?.start === false || confirmed[device.id]?.trim().toUpperCase() !== 'ПЕЧАТЬ'} onClick={() => {
-                    void run(device.id, () => window.api.octoPrintStart(device.id, uploaded[device.id], confirmed[device.id] ?? ''), 'Команда печати отправлена')
-                    setConfirmed((current) => ({ ...current, [device.id]: '' }))
+                  <button className="primary-button" disabled={busy === device.id || device.capabilities?.start === false} onClick={() => {
+                    void run(device.id, () => window.api.octoPrintStart(device.id, uploaded[device.id], ''), 'Команда печати отправлена')
                   }}><Play size={14} /> Начать печать</button>
                 </div>
               )}
