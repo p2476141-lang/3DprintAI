@@ -805,6 +805,10 @@ h1, h2, h3, p { margin: 0; }
   background: linear-gradient(135deg, #f7fbff 0%, #edf6ff 55%, #e5f1ff 100%);
   border-color: #d6e8fc;
 }
+.about-community-card.bambu {
+  background: linear-gradient(135deg, #fffaf2 0%, #fff3e2 55%, #ffecd2 100%);
+  border-color: #f4dfbf;
+}
 .about-community-card.github { display: flex; align-items: flex-start; gap: 12px; background: linear-gradient(140deg, #fff 0%, #fbfdff 100%); }
 .community-copy { min-width: 0; flex: 1; }
 .community-copy h3 { font-size: 17px; color: #193552; letter-spacing: -.2px; margin-top: 5px; }
