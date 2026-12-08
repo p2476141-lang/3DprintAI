@@ -6,7 +6,6 @@ import {
 import type { BootstrapData, CalibrationKind, PendingMaintenanceRecord, ProjectState, UpdateStatus } from '../../../shared/types'
 import type { AppView } from './Sidebar'
 import telegramQr from '../assets/telegram-qr-styled.png'
-import bambuQr from '../assets/bambu-qr-styled.png'
 
 export function CalibrationView({ data, project, onProject, onBootstrap, notify, onNavigate }: {
   data: BootstrapData
@@ -651,20 +650,6 @@ export function AboutView({ data, notify }: { data: BootstrapData; notify: (tone
             </div>
             <button className="telegram-qr-shell" onClick={() => void window.api.openExternal('https://t.me/+JmL1YToRr2o3NDUy')} aria-label="QR-код Telegram-сообщества 3dprintAI" title="Открыть Telegram-сообщество">
               <img src={telegramQr} alt="QR-код Telegram-сообщества 3dprintAI" width={320} height={320} />
-            </button>
-          </article>
-          <article className="about-community-card telegram bambu">
-            <div className="community-copy">
-              <span className="eyebrow">Партнёрское сообщество</span>
-              <h3>Bambu Lab RU</h3>
-              <p>Русскоязычное сообщество Bambu Lab: помощь с принтерами, материалами и настройками. Наведите камеру Telegram на QR-код или откройте ссылку.</p>
-              <code className="community-url">@BAMBULABRU</code>
-              <button className="community-link" onClick={() => void window.api.openExternal('https://t.me/bambulabru')}>
-                <Send size={15} /> Открыть Bambu Lab RU <ExternalLink size={13} />
-              </button>
-            </div>
-            <button className="telegram-qr-shell" onClick={() => void window.api.openExternal('https://t.me/bambulabru')} aria-label="QR-код сообщества Bambu Lab RU" title="Открыть Bambu Lab RU">
-              <img src={bambuQr} alt="QR-код сообщества Bambu Lab RU" width={320} height={320} />
             </button>
           </article>
           <article className="about-community-card github">
