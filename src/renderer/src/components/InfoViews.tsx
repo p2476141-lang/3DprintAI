@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
-  Archive, Box, CheckCircle2, Download, ExternalLink, Github, Info, Layers3, LoaderCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
+  Archive, Box, CheckCircle2, Download, ExternalLink, Info, Layers3, LoaderCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
   SlidersHorizontal, Star, Wrench
 } from 'lucide-react'
 import type { BootstrapData, CalibrationKind, PendingMaintenanceRecord, ProjectState, UpdateStatus } from '../../../shared/types'
 import type { AppView } from './Sidebar'
-import telegramQr from '../assets/telegram-qr-styled.png'
+import telegramQr from '../assets/telegram-qr-clean.png'
+import bambuQr from '../assets/bambu-qr-styled.png'
+import githubMark from '../assets/github-mark.png'
 
 export function CalibrationView({ data, project, onProject, onBootstrap, notify, onNavigate }: {
   data: BootstrapData
@@ -639,28 +641,45 @@ export function AboutView({ data, notify }: { data: BootstrapData; notify: (tone
           </div>
         </section>
         <section className="about-community">
-          <article className="about-community-card telegram">
+          <article className="community-tile">
+            <button className="community-qr" onClick={() => void window.api.openExternal('https://t.me/+JmL1YToRr2o3NDUy')} aria-label="QR-код Telegram-сообщества 3dprintAI" title="Открыть Telegram-сообщество">
+              <img src={telegramQr} alt="QR-код Telegram-сообщества 3dprintAI" />
+            </button>
             <div className="community-copy">
               <span className="eyebrow">Наше сообщество</span>
               <h3>3dprintAI в Telegram</h3>
-              <p>Обсуждения, обновления, помощь по моделям, принтерам и настройкам. Наведите камеру Telegram на QR-код или откройте ссылку.</p>
+              <p>Обсуждения, обновления и помощь по печати.</p>
+              <code className="community-url">@3dprintAI</code>
               <button className="community-link" onClick={() => void window.api.openExternal('https://t.me/+JmL1YToRr2o3NDUy')}>
-                <Send size={15} /> Открыть Telegram <ExternalLink size={13} />
+                <Send size={14} /> Открыть <ExternalLink size={12} />
               </button>
             </div>
-            <button className="telegram-qr-shell" onClick={() => void window.api.openExternal('https://t.me/+JmL1YToRr2o3NDUy')} aria-label="QR-код Telegram-сообщества 3dprintAI" title="Открыть Telegram-сообщество">
-              <img src={telegramQr} alt="QR-код Telegram-сообщества 3dprintAI" width={320} height={320} />
-            </button>
           </article>
-          <article className="about-community-card github">
-            <span className="community-icon"><Github size={20} /></span>
+          <article className="community-tile">
+            <button className="community-qr cat" onClick={() => void window.api.openExternal('https://github.com/p2476141-lang/3DprintAI')} aria-label="GitHub 3dprintAI" title="Открыть GitHub">
+              <img src={githubMark} alt="GitHub 3dprintAI" />
+            </button>
             <div className="community-copy">
               <span className="eyebrow">Открытый исходный код</span>
               <h3>Поддержать проект звездой</h3>
-              <p>Проект развивается в открытом репозитории. Поставьте звезду на GitHub, чтобы поддержать разработку и следить за обновлениями.</p>
-              <code className="community-url">github.com/p2476141-lang/3DprintAI</code>
+              <p>Поставьте звезду, чтобы поддержать разработку.</p>
+              <code className="community-url">3DprintAI</code>
               <button className="community-link github-link" onClick={() => void window.api.openExternal('https://github.com/p2476141-lang/3DprintAI')}>
-                <Star size={15} /> Поставить звезду на GitHub <ExternalLink size={13} />
+                <Star size={14} /> Поставить звезду <ExternalLink size={12} />
+              </button>
+            </div>
+          </article>
+          <article className="community-tile">
+            <button className="community-qr" onClick={() => void window.api.openExternal('https://t.me/bambulabru')} aria-label="QR-код сообщества Bambu Lab RU" title="Открыть Bambu Lab RU">
+              <img src={bambuQr} alt="QR-код сообщества Bambu Lab RU" />
+            </button>
+            <div className="community-copy">
+              <span className="eyebrow">Партнёрское сообщество</span>
+              <h3>Bambu Lab RU</h3>
+              <p>Помощь с принтерами, материалами и настройками.</p>
+              <code className="community-url">@BAMBULABRU</code>
+              <button className="community-link" onClick={() => void window.api.openExternal('https://t.me/bambulabru')}>
+                <Send size={14} /> Открыть <ExternalLink size={12} />
               </button>
             </div>
           </article>
