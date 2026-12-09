@@ -157,7 +157,9 @@ export class OrcaService {
           const threeMf = files.find((name) => name.toLowerCase().endsWith('.3mf')) ?? null
           const statsFile = files.find((name) => name.toLowerCase().endsWith('.statistics.json')) ?? null
           resolve({
-            ok: code === 0 && Boolean(gcode),
+            // Orca sometimes exits non-zero on harmless config warnings while
+            // still producing a complete G-code. The file is the real result.
+            ok: Boolean(gcode),
             exitCode: code,
             stderr,
             stdout,

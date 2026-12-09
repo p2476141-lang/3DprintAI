@@ -27,6 +27,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [objectTest, setObjectTest] = useState<{ kind: 'support_top_z' | 'bridge_flow'; values: number[] } | null>(null)
   const [objectValue, setObjectValue] = useState<number | null>(null)
   const [objectBusy, setObjectBusy] = useState('')
+  const [confirmObjectTest, setConfirmObjectTest] = useState<'support_top_z' | 'bridge_flow' | null>(null)
   const [confirmPrint, setConfirmPrint] = useState<CalibrationKind | null>(null)
   const [printed, setPrinted] = useState(false)
   const [temperatures, setTemperatures] = useState<number[]>([])
@@ -98,6 +99,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
 
   async function runObjectTest(kind: 'support_top_z' | 'bridge_flow'): Promise<void> {
     if (!calibrationDeviceId) { notify('error', 'Выберите принтер для теста.'); return }
+    setConfirmObjectTest(null)
     setObjectBusy(kind)
     const result = await window.api.printObjectTest(kind, calibrationDeviceId)
     setObjectBusy('')
@@ -341,10 +343,10 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
             <div><h3>Тесты поддержек и мостов</h3><p>Печать нескольких вариантов за один раз, затем выберите лучший.</p></div>
           </div>
           <div className="calibration-object-buttons">
-            <button className="secondary-button" onClick={() => void runObjectTest('support_top_z')} disabled={Boolean(objectBusy) || onlineDevices.length === 0}>
+            <button className="secondary-button" onClick={() => setConfirmObjectTest('support_top_z')} disabled={Boolean(objectBusy) || onlineDevices.length === 0}>
               {objectBusy === 'support_top_z' ? <LoaderCircle size={16} className="spin" /> : <Send size={15} />} Support Top Z · 0,10–0,40 мм
             </button>
-            <button className="secondary-button" onClick={() => void runObjectTest('bridge_flow')} disabled={Boolean(objectBusy) || onlineDevices.length === 0}>
+            <button className="secondary-button" onClick={() => setConfirmObjectTest('bridge_flow')} disabled={Boolean(objectBusy) || onlineDevices.length === 0}>
               {objectBusy === 'bridge_flow' ? <LoaderCircle size={16} className="spin" /> : <Send size={15} />} Bridge Flow · 1,1–1,9
             </button>
           </div>
@@ -546,6 +548,19 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
           </article>
         </div>
       </div>
+      {confirmObjectTest && (
+        <div className="modal-backdrop" onClick={() => setConfirmObjectTest(null)}>
+          <div className="modal small-modal" onClick={(event) => event.stopPropagation()}>
+            <h3>Запустить тест?</h3>
+            <p>Тест <strong>{confirmObjectTest === 'support_top_z' ? 'Support Top Z' : 'Bridge Flow'}</strong> будет подготовлен и отправлен на принтер <strong>{onlineDevices.find((device) => device.id === calibrationDeviceId)?.name ?? 'выбранный принтер'}</strong>. Печать начнётся сразу.</p>
+            <div className="modal-actions">
+              <button className="secondary-button" onClick={() => setConfirmObjectTest(null)}>Отмена</button>
+              <button className="primary-button" onClick={() => void runObjectTest(confirmObjectTest)}><Send size={15} /> Запустить</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {confirmPrint && (
         <div className="modal-backdrop" onClick={() => setConfirmPrint(null)}>
           <div className="modal small-modal" onClick={(event) => event.stopPropagation()}>
