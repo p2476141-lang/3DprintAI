@@ -1804,8 +1804,9 @@
       "kind": "recommended",
       "interval": {
         "months": 1,
+        "hours": 100,
         "basis": "recommended",
-        "note": "Ежемесячная профилактика по официальной странице A1 series; уточняйте актуальность для ревизии."
+        "note": "Ежемесячная профилактика по официальной странице A1 series; 100 ч — рекомендация 3dprintAI, уточняйте актуальность для ревизии."
       },
       "priority": "normal",
       "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance/lubricate-y-axis",
@@ -1837,8 +1838,9 @@
       "kind": "recommended",
       "interval": {
         "months": 1,
+        "hours": 100,
         "basis": "recommended",
-        "note": "Официальная страница описывает процедуру; интервал — профилактическая рекомендация 3dprintAI."
+        "note": "Официальная страница описывает процедуру; 100 ч — профилактическая рекомендация 3dprintAI."
       },
       "priority": "high",
       "sourceUrl": "https://wiki.bambulab.com/en/a1-mini/maintenance/clean-hotend-assembly",

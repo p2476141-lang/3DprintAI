@@ -148,6 +148,37 @@ export function MaintenanceDialog({
     setStepIndex(0)
   }
 
+  async function quickMarkDone(task: MaintenanceTaskStatus): Promise<void> {
+    if (!dashboard || saving) return
+    setSaving(true)
+    try {
+      const requested = await window.api.requestMaintenanceRecord({
+        deviceId: dashboard.deviceId,
+        taskId: task.task.id,
+        note: 'Отмечено пользователем: работа выполнена.',
+        parts: [],
+        attachmentIds: []
+      })
+      if (!requested.ok || !requested.data) throw new Error(requested.error ?? 'Не удалось подготовить запись.')
+      const confirmed = await window.api.confirmMaintenanceRecord(dashboard.deviceId, requested.data.id)
+      if (!confirmed.ok) throw new Error(confirmed.error ?? 'Не удалось подтвердить запись.')
+      notify('success', `«${task.task.title}» отмечено выполненным. Отсчёт начат заново.`)
+      await refresh()
+    } catch (error) {
+      notify('error', error instanceof Error ? error.message : String(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function hoursProgress(task: MaintenanceTaskStatus): { percent: number; remaining: number; total: number } | null {
+    if (!dashboard || task.nextDueHours == null || task.hoursAtLastService == null) return null
+    const total = Math.max(0.1, task.nextDueHours - task.hoursAtLastService)
+    const remaining = Math.max(0, task.nextDueHours - dashboard.hours)
+    const percent = Math.max(0, Math.min(100, ((dashboard.hours - task.hoursAtLastService) / total) * 100))
+    return { percent, remaining, total }
+  }
+
   async function refresh(): Promise<void> {
     try {
       const target = dashboard?.deviceId ?? initialDeviceId ?? null
@@ -258,20 +289,32 @@ export function MaintenanceDialog({
             <section className="maintenance-modal-section">
               <div className="maintenance-section-title"><Wrench size={15} /> Регламентные работы</div>
               {dashboard.tasks.length === 0 && <p className="muted-text">Для этой модели пока нет зарегистрированных задач.</p>}
-              {dashboard.tasks.map((task) => (
+              {dashboard.tasks.map((task) => {
+                const progress = hoursProgress(task)
+                return (
                 <div className="maintenance-modal-task" key={task.task.id}>
                   <div className={`maintenance-modal-status ${STATUS_CLASS[task.status]}`}>{STATUS_LABEL[task.status]}</div>
                   <div className="maintenance-modal-task-copy">
                     <strong>{task.task.title}</strong>
                     <p>{task.task.description}</p>
                     <small>{task.task.kind === 'manufacturer' ? 'Регламент производителя' : 'Рекомендация 3dprintAI'} · {task.dueNote}</small>
+                    {progress ? (
+                      <div className="maintenance-progress">
+                        <div className="maintenance-progress-bar"><span style={{ width: `${progress.percent}%` }} /></div>
+                        <small>Осталось {progress.remaining.toFixed(1)} ч из {progress.total.toFixed(0)} ч</small>
+                      </div>
+                    ) : task.task.interval?.hours ? (
+                      <small className="maintenance-progress-empty">Отсчёт начнётся после первой отметки · интервал {task.task.interval.hours} ч</small>
+                    ) : null}
                   </div>
                   <div className="maintenance-modal-task-actions">
                     <button className="secondary-button" onClick={() => void window.api.openExternal(task.task.sourceUrl)}><ExternalLink size={13} /> Источник</button>
+                    <button className="secondary-button" onClick={() => void quickMarkDone(task)} disabled={saving}><Check size={13} /> Сделал</button>
                     <button className="primary-button" onClick={() => void loadProcedure(task.task.procedureId)}>Пройти</button>
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </section>
             <section className="maintenance-modal-section">
               <div className="maintenance-section-title"><BookOpen size={15} /> Официальные процедуры и калибровки</div>
