@@ -258,9 +258,9 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                 <article className="detail-card">
                   <div className="card-heading"><div><h3>Диагностика</h3><p>Факты из треугольной сетки</p></div><Info size={19} /></div>
                   <div className="diagnostic-list">
-                    <Diagnostic label="Граничных рёбер" value={selectedVersion.analysis.boundaryEdges} bad={selectedVersion.analysis.boundaryEdges > 0} />
-                    <Diagnostic label="Неманифолдных рёбер" value={selectedVersion.analysis.nonManifoldEdges} bad={selectedVersion.analysis.nonManifoldEdges > 0} />
-                    <Diagnostic label="Вырожденных граней" value={selectedVersion.analysis.degenerateTriangles} bad={selectedVersion.analysis.degenerateTriangles > 0} />
+                    <Diagnostic label="Граничных рёбер" value={selectedVersion.analysis.boundaryEdges} />
+                    <Diagnostic label="Неманифолдных рёбер" value={selectedVersion.analysis.nonManifoldEdges} />
+                    <Diagnostic label="Вырожденных граней" value={selectedVersion.analysis.degenerateTriangles} />
                     <Diagnostic label="Площадь поверхности" value={`${(selectedVersion.analysis.surfaceAreaMm2 / 100).toFixed(1)} см²`} />
                   </div>
                   {selectedVersion.analysis.issues.length > 0 ? (

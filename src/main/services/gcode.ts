@@ -347,7 +347,7 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
   const maxNozzle = f.nozzleTemps.length ? Math.max(...f.nozzleTemps) : null
   const maxBed = f.bedTemps.length ? Math.max(...f.bedTemps) : null
   if (maxNozzle !== null && (maxNozzle > material.nozzleMax + 5 || maxNozzle < material.nozzleMin - 10)) {
-    issues.push({ code: 'nozzle_temperature', severity: 'error', title: 'Температура сопла вне диапазона материала', description: `В G-code ${maxNozzle} °C; для ${material.name} заявлено ${material.nozzleMin}–${material.nozzleMax} °C.` })
+    issues.push({ code: 'nozzle_temperature', severity: 'warning', title: 'Температура сопла отличается от профиля', description: `В G-code ${maxNozzle} °C; для ${material.name} заявлено ${material.nozzleMin}–${material.nozzleMax} °C. OrcaSlicer мог использовать свой профиль — печать не блокируется.` })
   }
   if (maxBed !== null && Math.abs(maxBed - material.bedTemp) > 12) {
     issues.push({ code: 'bed_temperature', severity: 'warning', title: 'Температура стола отличается', description: `В G-code ${maxBed} °C; профиль материала предполагает около ${material.bedTemp} °C.` })

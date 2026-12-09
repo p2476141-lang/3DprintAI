@@ -259,22 +259,22 @@ export function analyzeMesh(positions: Float32Array, overhangAngle = 45): MeshAn
   const issues: MeshIssue[] = []
   if (nonManifoldEdges > 0) {
     issues.push({
-      code: 'non_manifold_edges', severity: 'error', title: 'Неманифолдные рёбра',
-      description: `Найдено ${nonManifoldEdges} рёбер, к которым примыкает больше двух треугольников.`,
+      code: 'non_manifold_edges', severity: 'warning', title: 'Неманифолдные рёбра',
+      description: `Найдено ${nonManifoldEdges} рёбер, к которым примыкает больше двух треугольников. OrcaSlicer обычно исправляет это при слайсинге; печать не блокируется.`,
       repairable: true
     })
   }
   if (boundaryEdges > 0) {
     issues.push({
-      code: 'open_boundary', severity: 'error', title: 'Незакрытая поверхность',
-      description: `Найдено ${boundaryEdges} граничных рёбер. Модель не герметична.`,
+      code: 'open_boundary', severity: 'warning', title: 'Незакрытая поверхность',
+      description: `Найдено ${boundaryEdges} граничных рёбер. Модель не герметична, но OrcaSlicer часто справляется с этим сам; это предупреждение, а не запрет печати.`,
       repairable: true
     })
   }
   if (inconsistentEdges > 0) {
     issues.push({
-      code: 'negative_volume', severity: 'error', title: 'Нарушена ориентация граней',
-      description: `У ${inconsistentEdges} рёбер треугольники ориентированы в разные стороны.`,
+      code: 'negative_volume', severity: 'warning', title: 'Нарушена ориентация граней',
+      description: `У ${inconsistentEdges} рёбер треугольники ориентированы в разные стороны. Обычно исправляется автоматически при слайсинге.`,
       repairable: true
     })
   }
@@ -301,14 +301,14 @@ export function analyzeMesh(positions: Float32Array, overhangAngle = 45): MeshAn
   }
 
   let score = 100
-  if (nonManifoldEdges > 0) score -= 35
+  if (nonManifoldEdges > 0) score -= 8
   if (boundaryEdges > 0) {
     // A few open edges in a large mesh are far less critical than a mostly open
     // surface, so scale the penalty by the share of boundary edges.
     const ratio = boundaryEdges / Math.max(1, triangleCount)
-    score -= Math.min(25, 5 + Math.round(20 * Math.min(1, ratio * 1000)))
+    score -= Math.min(15, 3 + Math.round(12 * Math.min(1, ratio * 1000)))
   }
-  if (inconsistentEdges > 0 || inverted) score -= 15
+  if (inconsistentEdges > 0 || inverted) score -= 5
   if (degenerateTriangles > 0) score -= 5
   if (shells > 1) score -= 3
   if (overhangPercent > 12) score -= 8
