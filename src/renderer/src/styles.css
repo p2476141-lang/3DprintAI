@@ -476,6 +476,11 @@ h1, h2, h3, p { margin: 0; }
 .param-row:last-child { border-bottom: 0; }
 .param-row strong { color: #3c536d; font-weight: 650; }
 .issues-card { max-height: 250px; overflow: auto; }
+.gcode-issue-group { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.gcode-issue-group-title { font-size: 8.5px; font-weight: 800; letter-spacing: .35px; text-transform: uppercase; }
+.gcode-issue-group-title.error { color: #b04444; }
+.gcode-issue-group-title.warning { color: #a36b12; }
+.gcode-issue-note { margin: 0 0 2px; color: #8a9bae; font-size: 8.5px; line-height: 1.4; }
 .gcode-issue { display: flex; flex-direction: column; gap: 2px; padding: 6px 7px; border-radius: 6px; background: #fff9ef; border: 1px solid #f5e8cf; }
 .gcode-issue.error { background: #fff6f6; border-color: #f1dada; }
 .gcode-issue strong { font-size: 9.5px; color: #a47225; }

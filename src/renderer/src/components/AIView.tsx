@@ -568,7 +568,7 @@ function ProjectRail({ project, data, slice, printJob, printDevice, onOpenSettin
   const version = activeVersion(project)
   const activeSettings = device ? { ...device.settings, nozzleDiameter: device.nozzleDiameter } : project.settings
   const validation = slice?.validation
-  const label = !slice ? 'Ожидает подготовки' : validation?.status === 'valid' ? 'Ошибок не найдено' : validation?.status === 'warning' ? 'Есть предупреждения' : validation?.status === 'invalid' ? 'Есть ошибки' : 'Слайсинг выполнен'
+  const label = !slice ? 'Ожидает подготовки' : validation?.status === 'valid' ? 'Ошибок не найдено' : validation?.status === 'warning' ? 'Предупреждения — печать разрешена' : validation?.status === 'invalid' ? 'Есть ошибки' : 'Слайсинг выполнен'
   return (
     <>
       <div className="rail-head"><span>Проект</span><span className="rail-count">{project.models.length} {plural(project.models.length, 'модель', 'модели', 'моделей')}</span></div>

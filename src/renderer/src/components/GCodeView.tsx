@@ -220,9 +220,23 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
           {validation?.issues.length ? (
             <div className="stat-card issues-card">
               <span className="stat-card-title">Замечания</span>
-              {validation.issues.map((issue) => (
-                <div className={`gcode-issue ${issue.severity}`} key={issue.code}><strong>{issue.title}</strong><span>{issue.description}</span></div>
-              ))}
+              {validation.issues.some((issue) => issue.severity === 'error') && (
+                <div className="gcode-issue-group">
+                  <span className="gcode-issue-group-title error">Ошибки — блокируют печать</span>
+                  {validation.issues.filter((issue) => issue.severity === 'error').map((issue) => (
+                    <div className={`gcode-issue ${issue.severity}`} key={issue.code}><strong>{issue.title}</strong><span>{issue.description}</span></div>
+                  ))}
+                </div>
+              )}
+              {validation.issues.some((issue) => issue.severity !== 'error') && (
+                <div className="gcode-issue-group">
+                  <span className="gcode-issue-group-title warning">Предупреждения — печать разрешена</span>
+                  <p className="gcode-issue-note">Это не ошибки G-code. Печать можно запустить, но лучше проверить, что именно предупреждает программа.</p>
+                  {validation.issues.filter((issue) => issue.severity !== 'error').map((issue) => (
+                    <div className={`gcode-issue ${issue.severity}`} key={issue.code}><strong>{issue.title}</strong><span>{issue.description}</span></div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : null}
           <button className="secondary-button wide" onClick={validateAgain} disabled={validating}>{validating ? <LoaderCircle size={16} className="spin" /> : <ShieldCheck size={16} />} Проверить заново</button>
