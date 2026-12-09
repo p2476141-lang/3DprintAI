@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Archive, Box, CheckCircle2, Download, ExternalLink, Info, Layers3, LoaderCircle, RefreshCw, RotateCcw, Send, ShieldCheck,
-  SlidersHorizontal, Star, Wrench
+  SlidersHorizontal, Star, Wrench, X
 } from 'lucide-react'
 import type { BootstrapData, CalibrationKind, PendingMaintenanceRecord, ProjectState, UpdateStatus } from '../../../shared/types'
 import type { AppView } from './Sidebar'
@@ -22,6 +22,11 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [note, setNote] = useState('')
   const [flowChoice, setFlowChoice] = useState<number | null>(null)
   const [printing, setPrinting] = useState(false)
+  const [supportBusy, setSupportBusy] = useState(false)
+  const [supportDialog, setSupportDialog] = useState(false)
+  const [objectTest, setObjectTest] = useState<{ kind: 'support_top_z' | 'bridge_flow'; values: number[] } | null>(null)
+  const [objectValue, setObjectValue] = useState<number | null>(null)
+  const [objectBusy, setObjectBusy] = useState('')
   const [confirmPrint, setConfirmPrint] = useState<CalibrationKind | null>(null)
   const [printed, setPrinted] = useState(false)
   const [temperatures, setTemperatures] = useState<number[]>([])
@@ -90,6 +95,44 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
         : kind === 'retraction'
           ? `Напечатайте башню. Номера зон 1…${retractionOptions.length} напечатаны на подложке спереди. Снизу вверх: ${retractionOptions.map((value, index) => `${index + 1}=${value.toFixed(1)}`).join(', ')} мм. Выберите зону с минимумом паутины.`
           : `Напечатайте башню. Номера зон 1…${volumetricOptions.length} напечатаны на подложке спереди. Снизу вверх: ${volumetricOptions.map((value, index) => `${index + 1}=${value}`).join(', ')} мм³/с. Выберите номер, где поверхность ещё глянцевая.`
+
+  async function runObjectTest(kind: 'support_top_z' | 'bridge_flow'): Promise<void> {
+    if (!calibrationDeviceId) { notify('error', 'Выберите принтер для теста.'); return }
+    setObjectBusy(kind)
+    const result = await window.api.printObjectTest(kind, calibrationDeviceId)
+    setObjectBusy('')
+    if (result.ok && result.data) {
+      setObjectTest({ kind, values: result.data.values })
+      setObjectValue(null)
+      notify('success', `Тест отправлен на печать: ${result.data.remoteName}.`)
+    } else notify('error', result.error ?? 'Не удалось отправить тест.')
+  }
+
+  async function applyObjectValue(): Promise<void> {
+    if (!objectTest || objectValue == null) return
+    const patch = objectTest.kind === 'support_top_z'
+      ? { supportTopZDistance: objectValue }
+      : { bridgeFlow: objectValue }
+    const result = await window.api.updatePrintSettings(patch)
+    if (result.ok && result.data) {
+      onProject(result.data)
+      notify('success', objectTest.kind === 'support_top_z' ? `Support Top Z: ${objectValue} мм сохранён.` : `Bridge Flow: ${objectValue} сохранён.`)
+      setObjectTest(null)
+      setObjectValue(null)
+    } else notify('error', result.error ?? 'Не удалось сохранить значение.')
+  }
+
+  async function prepareSupportTest(variant: 'quick' | 'full'): Promise<void> {
+    setSupportBusy(true)
+    const result = await window.api.prepareSupportTest(variant)
+    setSupportBusy(false)
+    if (result.ok && result.data) {
+      onProject(result.data)
+      setSupportDialog(false)
+      notify('success', variant === 'quick' ? 'Быстрый тест поддержек добавлен в проект.' : 'Полный тест поддержек добавлен в проект.')
+      onNavigate('models')
+    } else notify('error', result.error ?? 'Не удалось добавить тест поддержек.')
+  }
 
   async function openTest(): Promise<void> {
     const result = await window.api.openCalibrationTest(kind)
@@ -292,6 +335,32 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
           </div>
         </section>
 
+        <section className="calibration-card calibration-object-tests">
+          <div className="calibration-assistant-head">
+            <span className="calibration-icon"><Layers3 size={20} /></span>
+            <div><h3>Тесты поддержек и мостов</h3><p>Печать нескольких вариантов за один раз, затем выберите лучший.</p></div>
+          </div>
+          <div className="calibration-object-buttons">
+            <button className="secondary-button" onClick={() => void runObjectTest('support_top_z')} disabled={Boolean(objectBusy) || onlineDevices.length === 0}>
+              {objectBusy === 'support_top_z' ? <LoaderCircle size={16} className="spin" /> : <Send size={15} />} Support Top Z · 0,10–0,40 мм
+            </button>
+            <button className="secondary-button" onClick={() => void runObjectTest('bridge_flow')} disabled={Boolean(objectBusy) || onlineDevices.length === 0}>
+              {objectBusy === 'bridge_flow' ? <LoaderCircle size={16} className="spin" /> : <Send size={15} />} Bridge Flow · 1,1–1,9
+            </button>
+          </div>
+          {objectTest && (
+            <div className="calibration-object-result">
+              <span>Какой вариант лучше?</span>
+              <div className="flow-blocks">
+                {objectTest.values.map((value) => (
+                  <button key={value} className={objectValue === value ? 'active' : ''} onClick={() => setObjectValue(value)}>{value}</button>
+                ))}
+              </div>
+              <button className="primary-button" onClick={() => void applyObjectValue()} disabled={objectValue == null}>Сохранить в профиль</button>
+            </div>
+          )}
+        </section>
+
         <section className="calibration-card calibration-assistant">
           <div className="calibration-assistant-head">
             <span className="calibration-icon"><SlidersHorizontal size={20} /></span>
@@ -317,8 +386,9 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               </span>
             </div>
             <label className="field-label">Что калибровали
-              <select value={kind} onChange={(event) => { setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setTemperatureChoice(null); setTemperatures([]); setPaChoice(null); setPaValues([]); setRetractionChoice(null); setRetractionValues([]); setVolumetricChoice(null); setVolumetricValues([]); setPrinted(false); setValue(''); setNote('') }}>
+              <select value={kind} onChange={(event) => { if (event.target.value === 'supports') { setSupportDialog(true); return } setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setTemperatureChoice(null); setTemperatures([]); setPaChoice(null); setPaValues([]); setRetractionChoice(null); setRetractionValues([]); setVolumetricChoice(null); setVolumetricValues([]); setPrinted(false); setValue(''); setNote('') }}>
                 <option value="flow">Flow Ratio</option>
+                <option value="supports">Тест поддержек</option>
                 <option value="pressure_advance">Pressure Advance</option>
                 <option value="temperature">Температура сопла</option>
                 <option value="max_volumetric">Максимальный объёмный поток</option>
@@ -485,6 +555,25 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               <button className="secondary-button" onClick={() => setConfirmPrint(null)}>Отмена</button>
               <button className="primary-button" onClick={() => void runConfirmedPrint()}><Send size={15} /> Запустить</button>
             </div>
+          </div>
+        </div>
+      )}
+      {supportDialog && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSupportDialog(false) }}>
+          <div className="modal calibration-support-modal" role="dialog" aria-modal="true" aria-label="Тест поддержек">
+            <div className="modal-head"><div><span className="eyebrow">Калибровка</span><h2>Тест поддержек</h2></div><button className="icon-button" onClick={() => setSupportDialog(false)}><X size={18} /></button></div>
+            <p className="calibration-support-copy">Модель с мостом, нависающей крышей и трубой. Печать с текущими настройками поддержек, затем проверьте, как они отрываются и какая поверхность под ними.</p>
+            <div className="calibration-support-options">
+              <button className="calibration-support-option" onClick={() => void prepareSupportTest('quick')} disabled={supportBusy}>
+                <strong>Быстрый · ~45–50 мин</strong>
+                <span>Крыша, мост и небольшое отверстие. Для первой проверки.</span>
+              </button>
+              <button className="calibration-support-option" onClick={() => void prepareSupportTest('full')} disabled={supportBusy}>
+                <strong>Полный · 2–5 ч</strong>
+                <span>Больше свесов и высокие поддержки. Для тонкой настройки.</span>
+              </button>
+            </div>
+            {supportBusy && <div className="calibration-support-busy"><LoaderCircle size={16} className="spin" /> Добавляю тест в проект…</div>}
           </div>
         </div>
       )}

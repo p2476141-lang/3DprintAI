@@ -18,6 +18,7 @@ import { applyVolumetricBands, writeVolumetricTower } from './volumetric'
 import { applyPressureAdvanceLabels } from './paLabels'
 import { appendLegendToStl } from './legendGeometry'
 import { logInfo } from './logger'
+import { resourcesRoot } from '../paths'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -474,6 +475,43 @@ export class CalibrationService {
     const prepared = await this.prepareFlowTest()
     const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-flow', deviceId)
     return { remoteName, blocks: prepared.blocks, layerHeight: prepared.layerHeight }
+  }
+
+  async prepareObjectTest(kind: 'support_top_z' | 'bridge_flow'): Promise<{ gcodePath: string; values: number[] }> {
+    if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
+    const project = this.projects.getActive()
+    const printer = getPrinter(project.printerId)
+    const material = getMaterial(project.materialId)
+    const file = kind === 'support_top_z' ? 'support-top-z.3mf' : 'bridge-flow.3mf'
+    const source = join(resourcesRoot(), 'samples', 'calibration', file)
+    if (!existsSync(source)) throw new Error(`Не найден тест ${file}.`)
+    logInfo('calibration.prepare', { kind, printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
+    const dir = join(this.projects.projectDir(project.id), 'calibration', `${kind}-${Date.now()}`)
+    const profileDir = join(dir, 'profiles')
+    const outputDir = join(dir, 'sliced')
+    await mkdir(profileDir, { recursive: true })
+    await mkdir(outputDir, { recursive: true })
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
+    const result = await this.orca.slice({
+      modelPath: source,
+      outputDir,
+      profilesDir: profileDir,
+      logPath: join(dir, 'orca.log'),
+      settingsPath: prepared.settingsPath,
+      filamentPath: prepared.filamentPath,
+      effectivePath: join(dir, 'effective-settings.json')
+    })
+    if (!result.ok || !result.gcodePath) throw new Error(`OrcaSlicer не подготовил тест: ${result.stderr || result.stdout || 'нет G-code'}`)
+    const values = kind === 'support_top_z'
+      ? [0.1, 0.12, 0.14, 0.16, 0.18, 0.22, 0.24, 0.26, 0.28, 0.3, 0.32, 0.34, 0.36, 0.38, 0.4]
+      : [1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9]
+    return { gcodePath: result.gcodePath, values }
+  }
+
+  async printObjectTest(kind: 'support_top_z' | 'bridge_flow', deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
+    const prepared = await this.prepareObjectTest(kind)
+    const remoteName = await this.sendGcode(prepared.gcodePath, `3dprintAI-${kind}`, deviceId)
+    return { remoteName, values: prepared.values }
   }
 
   async apply(input: CalibrationResultInput): Promise<CalibrationApplyResult> {

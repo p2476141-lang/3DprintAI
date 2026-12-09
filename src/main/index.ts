@@ -1076,6 +1076,24 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('calibration:prepare-support-test', async (_event, variant?: 'quick' | 'full') => {
+    try {
+      const project = projectService.getActive()
+      const file = variant === 'full' ? 'support-test.stl' : 'support-test-quick.stl'
+      const sample = join(resourcesRoot(), 'samples', file)
+      if (!existsSync(sample)) throw new Error('Файл теста поддержек не найден.')
+      const imported = await projectService.importModel(project.id, sample, variant === 'full' ? 'Тест поддержек — полный' : 'Тест поддержек — быстрый')
+      broadcastProject()
+      return { ok: true, data: imported.project }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
+  ipcMain.handle('calibration:print-object-test', async (_event, kind: 'support_top_z' | 'bridge_flow', deviceId?: string) => {
+    try {
+      return { ok: true, data: await calibration.printObjectTest(kind, deviceId) }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('calibration:prepare-flow', async () => {
     try {
       return { ok: true, data: await calibration.prepareFlowTest() }
