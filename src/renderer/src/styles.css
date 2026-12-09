@@ -872,6 +872,10 @@ h1, h2, h3, p { margin: 0; }
 .maintenance-hours-edit button { border: 1px solid #d5e5f7; background: #fff; border-radius: 4px; color: #2d527b; font-size: 9px; padding: 2px 4px; cursor: pointer; }
 .maintenance-source { margin-top: 3px; color: #97a7ba; font-size: 8.5px; }
 .maintenance-hours-note { margin-top: 4px; color: #8a9bae; font-size: 8.5px; line-height: 1.35; }
+.maintenance-rail-progress { margin-top: 7px; }
+.maintenance-rail-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #5b7593; font-size: 8.5px; }
+.maintenance-rail-progress-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.maintenance-rail-progress-head b { color: #2f5f93; font-size: 9.5px; font-variant-numeric: tabular-nums; }
 .maintenance-summary { display: flex; flex-wrap: wrap; gap: 2px 7px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed #e2ecf8; color: #7d90a7; font-size: 8.5px; }
 .maintenance-summary b { color: #355b85; font-size: 10px; }
 .maintenance-summary .bad b { color: #c45151; }

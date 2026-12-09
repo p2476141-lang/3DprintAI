@@ -57,6 +57,21 @@ export function MaintenancePanel({
     return result
   }, [dashboard])
 
+  const nearest = useMemo(() => {
+    if (!dashboard) return null
+    const candidates = dashboard.tasks
+      .filter((task) => task.nextDueHours != null && task.hoursAtLastService != null)
+      .sort((left, right) => (left.nextDueHours ?? 0) - (right.nextDueHours ?? 0))
+    const task = candidates[0]
+    if (!task || task.nextDueHours == null || task.hoursAtLastService == null) return null
+    const total = Math.max(0.1, task.nextDueHours - task.hoursAtLastService)
+    return {
+      title: task.task.title,
+      remaining: Math.max(0, task.nextDueHours - dashboard.hours),
+      percent: Math.max(0, Math.min(100, ((dashboard.hours - task.hoursAtLastService) / total) * 100))
+    }
+  }, [dashboard])
+
   if (!dashboard) {
     return (
       <section className="maintenance-rail">
@@ -126,6 +141,12 @@ export function MaintenancePanel({
       </div>
       <div className="maintenance-source">{dashboard.hoursSource === 'manual' ? 'ручное значение' : dashboard.hoursSource === 'print_log' ? 'оценка по журналу' : 'нет счётчика'}</div>
       {dashboard.hoursNote && <p className="maintenance-hours-note">{dashboard.hoursNote}</p>}
+      {nearest && (
+        <div className="maintenance-rail-progress">
+          <div className="maintenance-rail-progress-head"><span>{nearest.title}</span><b>{nearest.remaining.toFixed(1)} ч</b></div>
+          <div className="maintenance-progress-bar"><span style={{ width: `${nearest.percent}%` }} /></div>
+        </div>
+      )}
       <div className="maintenance-summary">
         <span className={counts.overdue ? 'bad' : ''}><b>{counts.overdue}</b> просрочено</span>
         <span><b>{counts.due}</b> скоро/не выполнено</span>
