@@ -214,7 +214,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                     <Metric label="Оценка" value={`${selectedVersion.analysis.printabilityScore}/100`} tone={selectedVersion.analysis.printabilityScore >= 80 ? 'good' : 'warn'} />
                   </div>
                   <div className="model-health">
-                    {selectedVersion.analysis.watertight ? <span className="health-pill good"><CheckCircle2 size={14} /> Герметична</span> : <span className="health-pill bad"><AlertCircle size={14} /> Не герметична</span>}
+                    {selectedVersion.analysis.watertight ? <span className="health-pill good"><CheckCircle2 size={14} /> Герметична</span> : <span className="health-pill"><Info size={14} /> Мелкие дефекты сетки</span>}
                     <span className="health-pill"><Layers3 size={14} /> {selectedVersion.analysis.shells} {plural(selectedVersion.analysis.shells, 'оболочка', 'оболочки', 'оболочек')}</span>
                     <span className="health-pill"><Info size={14} /> Нависания {selectedVersion.analysis.overhangPercent.toFixed(1)}%</span>
                     {selectedVersion.embeddedSettings && <span className="health-pill good"><FileCode2 size={14} /> Профиль 3MF: {selectedVersion.embeddedSettings.printerModel}</span>}
@@ -265,12 +265,18 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                   </div>
                   {selectedVersion.analysis.issues.length > 0 ? (
                     <div className="issue-list">
-                      {selectedVersion.analysis.issues.map((issue) => (
-                        <div className={`issue-row ${issue.severity}`} key={issue.code}>
-                          <span>{issue.severity === 'error' ? <AlertCircle size={14} /> : <Info size={14} />}</span>
-                          <div><strong>{issue.title}</strong><small>{issue.description}</small></div>
-                        </div>
-                      ))}
+                      {selectedVersion.analysis.issues.map((issue) => {
+                        const soft = issue.code === 'non_manifold_edges' || issue.code === 'open_boundary' || issue.code === 'negative_volume'
+                        const description = soft
+                          ? 'OrcaSlicer обычно исправляет это при слайсинге. Это предупреждение, печать не блокируется.'
+                          : issue.description
+                        return (
+                          <div className={`issue-row ${soft ? 'warning' : issue.severity}`} key={issue.code}>
+                            <span>{issue.severity === 'error' && !soft ? <AlertCircle size={14} /> : <Info size={14} />}</span>
+                            <div><strong>{issue.title}</strong><small>{description}</small></div>
+                          </div>
+                        )
+                      })}
                     </div>
                   ) : <div className="no-issues"><CheckCircle2 size={16} /> Явных проблем сетки не найдено</div>}
                 </article>
