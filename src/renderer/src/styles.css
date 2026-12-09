@@ -925,7 +925,8 @@ h1, h2, h3, p { margin: 0; }
 .maintenance-modal-task-copy small { color: #9aa8b8; font-size: 8.5px; }
 .maintenance-progress { margin-top: 6px; }
 .maintenance-progress-bar { height: 5px; border-radius: 999px; background: #e8f0f9; overflow: hidden; }
-.maintenance-progress-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3f8fe8, #67b3ff); }
+.maintenance-progress-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #35a86b, #62d394); transition: width .25s ease; }
+.maintenance-progress-bar.overdue > span { background: linear-gradient(90deg, #d94b4b, #f07a7a); }
 .maintenance-progress small, .maintenance-progress-empty { display: block; margin-top: 3px; color: #6f8aa8; font-size: 8px; }
 .maintenance-modal-task-actions { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
 .maintenance-modal-task-actions .primary-button, .maintenance-modal-task-actions .secondary-button { font-size: 9px; padding: 4px 7px; white-space: nowrap; }

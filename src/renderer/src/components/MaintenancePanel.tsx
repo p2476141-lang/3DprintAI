@@ -144,7 +144,7 @@ export function MaintenancePanel({
       {nearest && (
         <div className="maintenance-rail-progress">
           <div className="maintenance-rail-progress-head"><span>{nearest.title}</span><b>{nearest.remaining.toFixed(1)} ч</b></div>
-          <div className="maintenance-progress-bar"><span style={{ width: `${nearest.percent}%` }} /></div>
+          <div className={`maintenance-progress-bar ${nearest.remaining <= 0 ? 'overdue' : ''}`}><span style={{ width: `${nearest.percent}%` }} /></div>
         </div>
       )}
       <div className="maintenance-summary">

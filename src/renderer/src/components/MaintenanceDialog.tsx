@@ -300,7 +300,7 @@ export function MaintenanceDialog({
                     <small>{task.task.kind === 'manufacturer' ? 'Регламент производителя' : 'Рекомендация 3dprintAI'} · {task.dueNote}</small>
                     {progress ? (
                       <div className="maintenance-progress">
-                        <div className="maintenance-progress-bar"><span style={{ width: `${progress.percent}%` }} /></div>
+                        <div className={`maintenance-progress-bar ${progress.percent >= 100 ? 'overdue' : ''}`}><span style={{ width: `${progress.percent}%` }} /></div>
                         <small>Осталось {progress.remaining.toFixed(1)} ч из {progress.total.toFixed(0)} ч</small>
                       </div>
                     ) : task.task.interval?.hours ? (

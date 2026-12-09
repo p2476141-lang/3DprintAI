@@ -3,6 +3,55 @@
   "updatedAt": "2026-12-02",
   "procedures": [
     {
+      "id": "a1-xz-cleaning",
+      "title": "Очистка X-оси и винтов Z Bambu Lab A1",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "category": "maintenance",
+      "summary": "Профилактическая очистка X-направляющей и винтов Z A1 от пыли и старой смазки. Отдельной официальной страницы Bambu для X/Z нет, поэтому шаги собраны как рекомендация 3dprintAI на основе общей страницы обслуживания A1.",
+      "source": {
+        "title": "A1 Maintenance and How To guides",
+        "url": "https://wiki.bambulab.com/en/a1/maintenance",
+        "publisher": "Bambu Lab Wiki",
+        "official": true,
+        "lastChecked": "2026-12-09",
+        "revision": null
+      },
+      "safety": [
+        "Выключите принтер и отсоедините питание перед доступом к механике.",
+        "Не наносите смазку на ремни и горячие поверхности.",
+        "Работайте в перчатках, не допускайте попадания масла на кожу и глаза."
+      ],
+      "tools": [
+        "Безворсовая салфетка",
+        "Масло для направляющих",
+        "Перчатки"
+      ],
+      "parts": [],
+      "steps": [
+        {
+          "id": "inspect",
+          "title": "Осмотрите X и Z",
+          "body": "Проверьте X-направляющую и винты Z на пыль, налипший пластик и сухие участки. Не разбирайте узел без необходимости.",
+          "check": "Видно состояние направляющей и винтов, принтер выключен."
+        },
+        {
+          "id": "clean",
+          "title": "Очистите от пыли и старой смазки",
+          "body": "Безворсовой салфеткой снимите пыль и остатки старой смазки с X-направляющей и винтов Z. Не используйте абразивы и растворители, агрессивные к пластику.",
+          "check": "На поверхности нет комков старой смазки и пыли."
+        },
+        {
+          "id": "lubricate",
+          "title": "Нанесите тонкий слой смазки",
+          "body": "Нанесите немного масла на X-направляющую и винты Z, затем несколько раз переместите оси, чтобы смазка распределилась. Излишки уберите салфеткой.",
+          "check": "Оси двигаются плавно, лишней смазки нет."
+        }
+      ],
+      "updatedAt": "2026-12-09"
+    },
+    {
       "id": "a1-belt-tension",
       "title": "Натяжение ремней Bambu Lab A1",
       "printerModels": [
@@ -1793,6 +1842,43 @@
     }
   ],
   "tasks": [
+    {
+      "id": "a1-x-rail",
+      "title": "Очистка X-оси A1",
+      "description": "Очистка X-направляющей от пыли и старой смазки, проверка плавности хода каретки.",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "procedureId": "a1-xz-cleaning",
+      "kind": "recommended",
+      "interval": {
+        "hours": 100,
+        "basis": "recommended",
+        "note": "100 ч — рекомендация 3dprintAI; отдельного официального интервала Bambu для X-оси нет."
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance",
+      "sourceTitle": "A1 Maintenance and How To guides"
+    },
+    {
+      "id": "a1-z-screws",
+      "title": "Очистка и смазка винтов Z A1",
+      "description": "Очистка винтов Z от пыли и старой смазки, нанесение тонкого слоя масла, проверка плавности подъёма.",
+      "printerModels": [
+        "bambu-a1"
+      ],
+      "procedureId": "a1-xz-cleaning",
+      "kind": "recommended",
+      "interval": {
+        "months": 3,
+        "hours": 300,
+        "basis": "recommended",
+        "note": "3 месяца или 300 ч — рекомендация 3dprintAI; официальный интервал Bambu для A1 не задан."
+      },
+      "priority": "normal",
+      "sourceUrl": "https://wiki.bambulab.com/en/a1/maintenance",
+      "sourceTitle": "A1 Maintenance and How To guides"
+    },
     {
       "id": "a1-y-rail",
       "title": "Очистка и смазка Y-направляющей A1",
