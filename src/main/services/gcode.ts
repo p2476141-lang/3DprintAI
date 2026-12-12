@@ -224,7 +224,7 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
     if (macroBed) bedTemps.push(Number(macroBed[1]))
     const bed = command.match(/^M(?:140|190)\s+S([0-9.]+)/i)
     if (bed) { bedTemps.push(Number(bed[1])); continue }
-    if (!/^G[01]\b/i.test(command)) continue
+    if (!/^G[0-3]\b/i.test(command)) continue
     moveCount++
     const tokens = command.split(/\s+/)
     const values: Record<string, number> = {}
@@ -260,7 +260,23 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
     const feed = values.F && values.F > 0 ? values.F : lastFeedrate
     if (values.F && values.F > 0) lastFeedrate = values.F
     if (feed > 0) {
-      const distance = Math.hypot(nx - x, ny - y, nz - z)
+      let distance = Math.hypot(nx - x, ny - y, nz - z)
+      if (/^G[23]\b/i.test(command) && values.I !== undefined && values.J !== undefined) {
+        // G2/G3 can describe almost a full circle while the chord is short.
+        // Use the real arc length, otherwise flow and layer time are wrong.
+        const cx = x + values.I
+        const cy = y + values.J
+        const radius = Math.hypot(values.I, values.J)
+        const startAngle = Math.atan2(y - cy, x - cx)
+        const endAngle = Math.atan2(ny - cy, nx - cx)
+        let delta = endAngle - startAngle
+        if (/^G2\b/i.test(command)) {
+          while (delta >= 0) delta -= Math.PI * 2
+        } else {
+          while (delta <= 0) delta += Math.PI * 2
+        }
+        distance = radius * Math.abs(delta)
+      }
       const seconds = distance / (feed / 60)
       if (Number.isFinite(seconds) && seconds > 0) {
         layerTime += seconds
