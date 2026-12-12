@@ -29,6 +29,7 @@ const api: RendererApi = {
   deleteCustomMaterial: (materialId) => ipcRenderer.invoke('materials:delete', materialId),
   selectModel: (modelId) => ipcRenderer.invoke('project:select-model', modelId),
   updatePrintSettings: (patch) => ipcRenderer.invoke('project:update-settings', patch),
+  applySmartSettings: () => ipcRenderer.invoke('project:smart-settings'),
   sliceCurrent: (request = {}) => ipcRenderer.invoke('slice:current', request),
   sliceEmbedded: () => ipcRenderer.invoke('slice:embedded'),
   prepareModel: (options = {}) => ipcRenderer.invoke('slice:prepare', options),

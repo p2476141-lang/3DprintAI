@@ -277,6 +277,29 @@ export class ProfileRepository {
     }
   }
 
+  async smartSettings(printerId: string, materialId: string, current: PrintSettings): Promise<Partial<PrintSettings>> {
+    const speeds = await this.speedDefaults(printerId, current.nozzleDiameter ?? getPrinter(printerId).nozzleDiameter)
+    const material = getMaterial(materialId)
+    const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, Math.round(value)))
+    const flow = material.type === 'PETG' ? 12 : material.type === 'PLA' ? 18 : 10
+    return {
+      outerWallSpeed: clamp(speeds.outerWall, 35, 120),
+      innerWallSpeed: clamp(speeds.innerWall, 45, 180),
+      infillSpeed: clamp(speeds.infill, 60, 220),
+      travelSpeed: clamp(speeds.travel, 200, 500),
+      initialLayerSpeed: clamp(speeds.initialLayer, 20, 60),
+      bridgeSpeed: clamp(speeds.bridge, 20, 60),
+      supportSpeed: clamp(speeds.support, 30, 120),
+      maxVolumetricSpeed: flow,
+      supportAngle: 50,
+      supportTopZDistance: 0.3,
+      supportBottomZDistance: 0.3,
+      supportInterfaceLayers: 3,
+      supportInterfaceSpacing: 0.25,
+      supportBasePatternSpacing: 3
+    }
+  }
+
   async buildCombinedSettings(printerId: string, settings: PrintSettings, options: { multiMaterial?: boolean; vendorGcode?: boolean } = {}): Promise<{ data: Record<string, any>; notes: string[]; machineName: string; processName: string }> {
     const printer = getPrinter(printerId)
     const map = PRINTER_PROCESS_MAP[printerId]
@@ -290,7 +313,13 @@ export class ProfileRepository {
     const fallbackMachine = join(this.resourcesRoot, 'profiles', 'fallback-a1-machine.json')
     if (nozzle === printer.nozzleDiameter && printerId === 'bambu-a1' && !this.find(printer.profileName, 'machine') && existsSync(fallbackMachine)) {
       machine = JSON.parse(readFileSync(fallbackMachine, 'utf8'))
-      process = {}
+      // Keep Orca's native A1 process profile for speeds and cooling. Using an
+      // empty process made every print fall back to the very slow app defaults.
+      try {
+        process = processName ? await this.resolve(processName, 'process') : {}
+      } catch {
+        process = {}
+      }
       notes.push('Принтер Bambu Lab A1 использует встроенный проверенный профиль 3dprintAI.')
     } else {
       machine = await this.resolve(machineName, 'machine')
@@ -327,6 +356,11 @@ export class ProfileRepository {
       const supportWidth = Number(data.support_line_width ?? nozzle)
       const tip = Number(data.tree_support_tip_diameter ?? 0)
       if (!Number.isFinite(tip) || tip < supportWidth) data.tree_support_tip_diameter = String(Math.max(0.4, supportWidth))
+      // PETG sticks to supports: thinner tips and a larger contact gap make
+      // them removable without tearing the surface.
+      data.tree_support_tip_diameter = '0.8'
+      data.tree_support_branch_diameter = '2'
+      data.tree_support_branch_angle = '45'
     }
     data.support_top_z_distance = String(settings.supportTopZDistance ?? 0.2)
     data.support_bottom_z_distance = String(settings.supportBottomZDistance ?? 0.2)

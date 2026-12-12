@@ -38,6 +38,16 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     setProjectNameDraft(project.name)
   }, [project.name])
 
+  async function applySmart(): Promise<void> {
+    setBusy('smart')
+    const result = await window.api.applySmartSettings()
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data)
+      notify('success', 'Умные настройки применены: скорости из профиля принтера, поток по материалу, щадящие поддержки. Переслайсьте модель.')
+    } else notify('error', result.error ?? 'Не удалось применить умные настройки.')
+  }
+
   async function analyze(): Promise<void> {
     if (!model) return
     setBusy('analyze')
@@ -181,6 +191,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
           <p>Проекты, версии моделей и реальные операции с геометрией</p>
         </div>
         <div className="page-actions">
+          <button className="secondary-button" onClick={() => void applySmart()} disabled={busy !== null}>{busy === 'smart' ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />} Умная печать</button>
           <button className="secondary-button" onClick={() => setNewProjectOpen(true)}><FolderPlus size={16} /> Новый проект</button>
           <button className="primary-button" onClick={importModel}><Upload size={16} /> Импорт STL / 3MF</button>
         </div>

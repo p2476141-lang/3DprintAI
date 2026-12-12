@@ -538,6 +538,16 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('project:smart-settings', async () => {
+    try {
+      const project = projectService.getActive()
+      const smart = await profileRepo.smartSettings(project.printerId, project.materialId, project.settings)
+      const updated = await updateActivePrinterSettings(smart)
+      broadcastProject()
+      return { ok: true, data: updated }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('slice:current', async (_event, request: SliceRequest = {}) => {
     try {
       let project = projectService.getActive()

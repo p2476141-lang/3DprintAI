@@ -1126,6 +1126,7 @@ export type RendererApi = {
   deleteCustomMaterial: (materialId: string) => Promise<IpcResult<BootstrapData>>
   selectModel: (modelId: string) => Promise<IpcResult<ProjectState>>
   updatePrintSettings: (patch: Partial<PrintSettings>) => Promise<IpcResult<ProjectState>>
+  applySmartSettings: () => Promise<IpcResult<ProjectState>>
   sliceCurrent: (request?: SliceRequest) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   sliceEmbedded: () => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   prepareModel: (options?: { modelId?: string; printerId?: string; deviceId?: string; materialId?: string; settings?: Partial<PrintSettings> }) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
