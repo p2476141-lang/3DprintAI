@@ -1216,3 +1216,18 @@ h1, h2, h3, p { margin: 0; }
 .calibration-object-result { margin-top:14px; display:flex; flex-direction:column; gap:8px; }
 .calibration-object-result > span { color:#5f7893; font-size:11px; font-weight:650; }
 .calibration-object-result .flow-blocks button.active { background:#2e86ea; border-color:#2e86ea; color:#fff; }
+.smart-analysis-card { border-color:#d8e8fb; }
+.smart-score { display:flex; align-items:center; gap:5px; margin:6px 0 10px; }
+.smart-score > strong { font-size:30px; line-height:1; color:#2e86ea; }
+.smart-score > span { color:#8aa0b8; font-size:12px; margin-right:8px; }
+.smart-score div { display:flex; flex-direction:column; }
+.smart-score b { font-size:11px; color:#2f557d; }
+.smart-score small { font-size:9px; color:#8aa0b8; }
+.smart-metrics { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.smart-metrics div { background:#f5f9ff; border-radius:8px; padding:6px 7px; }
+.smart-metrics span { display:block; color:#7d94ac; font-size:8px; }
+.smart-metrics b { color:#315a86; font-size:11px; }
+.smart-recommendations { margin-top:9px; display:flex; flex-direction:column; gap:5px; }
+.smart-recommendations p { margin:0; color:#6b8098; font-size:9px; line-height:1.45; }
+.smart-ok { margin:8px 0 0; color:#2e8a62; font-size:9px; }
+.smart-apply { width:100%; margin-top:10px; font-size:9px; padding:7px; }

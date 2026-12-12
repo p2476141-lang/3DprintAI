@@ -64,6 +64,14 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
   const layer = preview?.layers[layerIndex]
   const tone = validationTone(validation?.status ?? slice?.status)
 
+  async function applySmartSettings(): Promise<void> {
+    const result = await window.api.applySmartSettings()
+    if (result.ok && result.data) {
+      onProject(result.data)
+      notify('success', 'Умные настройки применены. Переслайсьте G-code, чтобы увидеть новый прогноз.')
+    } else notify('error', result.error ?? 'Не удалось применить умные настройки.')
+  }
+
   async function validateAgain(): Promise<void> {
     if (!slice) return
     setValidating(true)
@@ -161,6 +169,24 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
             {tone === 'good' ? <CheckCircle2 size={23} /> : tone === 'bad' ? <AlertCircle size={23} /> : <ShieldCheck size={23} />}
             <div><span>Проверка G-code</span><strong>{validation ? (validation.status === 'valid' ? 'Ошибок не найдено' : validation.status === 'warning' ? 'Есть предупреждения' : 'Есть ошибки') : 'Не выполнялась'}</strong></div>
           </div>
+          {validation?.smart && (
+            <div className="stat-card smart-analysis-card">
+              <span className="stat-card-title">Умный анализ качества</span>
+              <div className="smart-score"><strong>{validation.smart.score}</strong><span>/100</span><div><b>{validation.smart.score >= 80 ? 'Хорошо' : validation.smart.score >= 55 ? 'Есть риск' : 'Плохо'}</b><small>оценка G-code</small></div></div>
+              <div className="smart-metrics">
+                <div><span>Мин. слой</span><b>{validation.smart.minLayerTime} с</b></div>
+                <div><span>Пик потока</span><b>{validation.smart.maxFlowMm3S} мм³/с</b></div>
+                <div><span>Холодных слоёв</span><b>{validation.smart.coldLayers}</b></div>
+                <div><span>Поддержки</span><b>{validation.smart.supportMoves}</b></div>
+              </div>
+              {validation.smart.recommendations.length > 0 ? (
+                <div className="smart-recommendations">
+                  {validation.smart.recommendations.map((text) => <p key={text}>{text}</p>)}
+                </div>
+              ) : <p className="smart-ok">Критичных проблем не найдено.</p>}
+              <button className="secondary-button smart-apply" onClick={() => void applySmartSettings()}><Sparkles size={14} /> Применить умные настройки</button>
+            </div>
+          )}
           <div className="stat-card">
             <span className="stat-card-title">Прогноз OrcaSlicer</span>
             <div className="big-stat"><Clock3 size={19} /><div><strong>{formatDuration(slice.stats?.timeSeconds)}</strong><span>время печати</span></div></div>

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import type { GcodeIssue, GcodeLayerInfo, GcodePreview, GcodeValidation, MaterialInfo, PrinterInfo, PurgeMatrix, SliceStats } from '../../shared/types'
+import type { GcodeIssue, GcodeLayerInfo, GcodePreview, GcodeSmartAnalysis, GcodeValidation, MaterialInfo, PrinterInfo, PurgeMatrix, SliceStats } from '../../shared/types'
 
 const FEATURE_COLORS: Record<string, string> = {
   perimeter: '#2f7ef7',
@@ -48,6 +48,12 @@ interface ParsedGcode {
     hasRelativeExtrusion: boolean
     hasG92PerLayer: boolean
     endCommands: string[]
+    layerTimes: number[]
+    layerZ: number[]
+    maxFlowMm3S: number
+    bridgeMoves: number
+    supportMoves: number
+    extrusionTime: number
   }
 }
 
@@ -132,16 +138,28 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
   let sawLayerChange = false
   let declaredLayerCount = 0
   let layerMarkerCount = 0
+  let layerTime = 0
+  let lastFeedrate = 0
+  let maxFlowMm3S = 0
+  let bridgeMoves = 0
+  let supportMoves = 0
+  let extrusionTime = 0
+  const layerTimes: number[] = []
+  const layerZ: number[] = []
 
   const finishLayer = (): void => {
     if (currentLayerVertices > 0) {
       accumulatedVertices += currentLayerVertices
       layers.push({ z: currentLayerZ, vertexCount: accumulatedVertices, index: currentLayerIndex++ })
+      layerTimes.push(Number(layerTime.toFixed(3)))
+      layerZ.push(currentLayerZ)
       currentLayerVertices = 0
+      layerTime = 0
     }
   }
 
   const addSegment = (fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number, feature: string): void => {
+    if (currentLayerZ === 0 && toZ > 0) currentLayerZ = toZ
     if (segmentCount >= maxSegments) {
       skipped++
       return
@@ -226,11 +244,38 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
     if (ny < minY) minY = ny
     if (ny > maxY) maxY = ny
     const eValue = values.E
+    const previousE = lastE
+    let eDelta = 0
     let extruding = false
     if (eValue !== undefined) {
-      if (relativeE) extruding = eValue > 0
-      else extruding = eValue > lastE + 1e-6
+      if (relativeE) {
+        extruding = eValue > 0
+        eDelta = eValue
+      } else {
+        extruding = eValue > lastE + 1e-6
+        eDelta = eValue - previousE
+      }
       lastE = relativeE ? lastE : eValue
+    }
+    const feed = values.F && values.F > 0 ? values.F : lastFeedrate
+    if (values.F && values.F > 0) lastFeedrate = values.F
+    if (feed > 0) {
+      const distance = Math.hypot(nx - x, ny - y, nz - z)
+      const seconds = distance / (feed / 60)
+      if (Number.isFinite(seconds) && seconds > 0) {
+        layerTime += seconds
+        if (extruding) {
+          extrusionTime += seconds
+          // Ignore retraction/wipe blips and absolute-E resets: they produce
+          // huge instantaneous "flow" numbers that are not real extrusion.
+          if (seconds >= 0.02 && distance >= 0.5 && eDelta > 0 && eDelta < 10) {
+            const flow = (eDelta * 2.405) / seconds
+            if (Number.isFinite(flow) && flow > maxFlowMm3S) maxFlowMm3S = flow
+          }
+          if (FEATURE_MAP[currentFeature] === 'bridge') bridgeMoves++
+          if (FEATURE_MAP[currentFeature] === 'support') supportMoves++
+        }
+      }
     }
     if (extruding && (nx !== x || ny !== y)) {
       extrusionMoves++
@@ -284,7 +329,13 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
       bedTemps,
       hasRelativeExtrusion: relativeE,
       hasG92PerLayer,
-      endCommands
+      endCommands,
+      layerTimes,
+      layerZ,
+      maxFlowMm3S,
+      bridgeMoves,
+      supportMoves,
+      extrusionTime
     }
   }
 }
@@ -364,11 +415,55 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
   if (f.endCommands.length === 0) {
     issues.push({ code: 'no_end_commands', severity: 'warning', title: 'Не найдены завершающие команды', description: 'В конце файла не видно отключения нагрева или парковки.' })
   }
+  const printedLayers = f.layerTimes.map((time, index) => ({ index, z: f.layerZ[index] ?? 0, timeSeconds: time })).filter((layer) => layer.timeSeconds > 0)
+  const minLayerTime = printedLayers.length ? Math.min(...printedLayers.map((layer) => layer.timeSeconds)) : 0
+  const coldLimit = material.type === 'PETG' ? 10 : material.type === 'PLA' ? 6 : 8
+  const hotLimit = 240
+  const coldLayers = printedLayers.filter((layer) => layer.timeSeconds < coldLimit).length
+  const hotLayers = printedLayers.filter((layer) => layer.timeSeconds > hotLimit).length
+  const flowLimit = material.type === 'PETG' ? 12 : material.type === 'PLA' ? 18 : 10
+  const supportShare = f.extrusionMoves > 0 ? f.supportMoves / f.extrusionMoves : 0
+  const recommendations: string[] = []
+  if (coldLayers > 0) {
+    recommendations.push(`${coldLayers} слоёв печатаются быстрее ${coldLimit} с. Добавьте минимальное время слоя или замедлите мелкие слои — иначе перегрев и наплывы.`)
+    issues.push({ code: 'short_layer_time', severity: 'warning', title: 'Слишком быстрые мелкие слои', description: `Минимальное время слоя ${minLayerTime.toFixed(1)} с при рекомендуемом минимуме ${coldLimit} с для ${material.name}.` })
+  }
+  if (f.maxFlowMm3S > flowLimit * 1.05) {
+    recommendations.push(`Пиковый поток ${f.maxFlowMm3S.toFixed(1)} мм³/с выше безопасного для ${material.name} (${flowLimit} мм³/с). Ограничьте максимальный объёмный поток.`)
+    issues.push({ code: 'flow_limit', severity: 'warning', title: 'Поток выше предела материала', description: `Пиковый поток ${f.maxFlowMm3S.toFixed(1)} мм³/с, безопасный предел ${flowLimit} мм³/с.` })
+  }
+  if (supportShare > 0.4) {
+    recommendations.push(`Поддержки занимают ${Math.round(supportShare * 100)}% экструзий. Проверьте ориентацию и зоны поддержек — это лишний пластик и следы.`)
+    issues.push({ code: 'support_share', severity: 'info', title: 'Много поддержек', description: `Поддержки — ${Math.round(supportShare * 100)}% всех экструзийных перемещений.` })
+  }
+  if (f.bridgeMoves > 0 && f.maxFlowMm3S > flowLimit) {
+    recommendations.push('На мостах снизьте скорость и проверьте bridge flow — иначе будет провис.')
+  }
+  const smartLayers = printedLayers.map((layer) => ({
+    ...layer,
+    risk: layer.timeSeconds < coldLimit ? 'cold' as const : layer.timeSeconds > hotLimit ? 'hot' as const : 'ok' as const
+  }))
+  const score = Math.max(0, Math.min(100, Math.round(100
+    - Math.min(40, coldLayers * 6)
+    - Math.min(30, Math.max(0, f.maxFlowMm3S - flowLimit) * 5)
+    - Math.min(20, Math.max(0, supportShare - 0.4) * 50))))
+  const smart: GcodeSmartAnalysis = {
+    score,
+    minLayerTime: Number(minLayerTime.toFixed(1)),
+    maxFlowMm3S: Number(f.maxFlowMm3S.toFixed(1)),
+    bridgeMoves: f.bridgeMoves,
+    supportMoves: f.supportMoves,
+    coldLayers,
+    hotLayers,
+    layers: smartLayers,
+    recommendations
+  }
   const status: GcodeValidation['status'] = issues.some((i) => i.severity === 'error') ? 'invalid' : issues.some((i) => i.severity === 'warning') ? 'warning' : 'valid'
   return {
     status,
     checkedAt: new Date().toISOString(),
     issues,
+    smart,
     facts: {
       gcode_lines: f.lineCount,
       moves: f.moveCount,

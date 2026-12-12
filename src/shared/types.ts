@@ -430,6 +430,26 @@ export interface GcodeValidation {
   checkedAt: string
   issues: GcodeIssue[]
   facts: Record<string, string | number | boolean | null>
+  smart?: GcodeSmartAnalysis
+}
+
+export interface GcodeSmartLayer {
+  index: number
+  z: number
+  timeSeconds: number
+  risk: 'ok' | 'cold' | 'hot'
+}
+
+export interface GcodeSmartAnalysis {
+  score: number
+  minLayerTime: number
+  maxFlowMm3S: number
+  bridgeMoves: number
+  supportMoves: number
+  coldLayers: number
+  hotLayers: number
+  layers: GcodeSmartLayer[]
+  recommendations: string[]
 }
 
 export interface PurgeMatrix {
