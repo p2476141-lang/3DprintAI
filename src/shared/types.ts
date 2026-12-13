@@ -452,6 +452,17 @@ export interface GcodeSmartAnalysis {
   recommendations: string[]
 }
 
+export interface GcodeOptimizationResult {
+  optimizedPath: string
+  applied: boolean
+  changedMoves: number
+  changedLayers: number
+  shortLayers: number
+  flowClampedMoves: number
+  before: GcodeSmartAnalysis | null
+  after: GcodeSmartAnalysis | null
+}
+
 export interface PurgeMatrix {
   size: number
   volumes: number[][]
@@ -1151,6 +1162,7 @@ export type RendererApi = {
   sliceEmbedded: () => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   prepareModel: (options?: { modelId?: string; printerId?: string; deviceId?: string; materialId?: string; settings?: Partial<PrintSettings> }) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   validateSlice: (sliceId: string) => Promise<IpcResult<GcodeValidation>>
+  optimizeSlice: (sliceId: string, apply?: boolean) => Promise<IpcResult<GcodeOptimizationResult>>
   getGeometry: (modelId: string, versionId?: string) => Promise<GeometryPayload>
   getGcodePreview: (sliceId: string) => Promise<GcodePreview>
   exportModel: (modelId?: string) => Promise<IpcResult<{ path: string } | null>>

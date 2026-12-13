@@ -3,7 +3,7 @@ import {
   AlertCircle, CheckCircle2, ChevronLeft, Clock3, FileCode2, Layers3, LoaderCircle, Pause, Play,
   RefreshCw, Scale, ShieldCheck, Sparkles, SquareArrowOutUpRight, Trash2
 } from 'lucide-react'
-import type { BootstrapData, GcodePreview, ProjectState, SliceRecord } from '../../../shared/types'
+import type { BootstrapData, GcodeOptimizationResult, GcodePreview, ProjectState, SliceRecord } from '../../../shared/types'
 import { formatDate, formatDuration, formatGrams, formatNumber, featureLabel, validationTone } from '../lib/format'
 import { GcodeViewer3D } from './GcodeViewer3D'
 
@@ -25,6 +25,8 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
   const [loading, setLoading] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [validating, setValidating] = useState(false)
+  const [optimizing, setOptimizing] = useState(false)
+  const [optimization, setOptimization] = useState<GcodeOptimizationResult | null>(null)
 
   useEffect(() => {
     if (!selectedId && sorted[0]) setSelectedId(sorted[0].id)
@@ -63,6 +65,20 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
   const validation = slice?.validation
   const layer = preview?.layers[layerIndex]
   const tone = validationTone(validation?.status ?? slice?.status)
+
+  async function optimize(apply = false): Promise<void> {
+    if (!slice) return
+    setOptimizing(true)
+    const result = await window.api.optimizeSlice(slice.id, apply)
+    setOptimizing(false)
+    if (result.ok && result.data) {
+      setOptimization(result.data)
+      if (apply) {
+        notify('success', 'Оптимизированный G-code применён. Старый сохранён как .before-optimize.gcode.')
+        await validateAgain()
+      } else if (result.data.changedMoves === 0) notify('info', 'Оптимизация не нужна: проблемных слоёв и потоков нет.')
+    } else notify('error', result.error ?? 'Не удалось оптимизировать G-code.')
+  }
 
   async function applySmartSettings(): Promise<void> {
     const result = await window.api.applySmartSettings()
@@ -185,6 +201,18 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
                 </div>
               ) : <p className="smart-ok">Критичных проблем не найдено.</p>}
               <button className="secondary-button smart-apply" onClick={() => void applySmartSettings()}><Sparkles size={14} /> Применить умные настройки</button>
+              <button className="secondary-button smart-apply" onClick={() => void optimize(false)} disabled={optimizing}>{optimizing ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />} Оптимизировать G-code</button>
+              {optimization && (
+                <div className="smart-optimization">
+                  <strong>Изменено слоёв: {optimization.changedLayers}, перемещений: {optimization.changedMoves}</strong>
+                  <span>Оценка: {optimization.before?.score ?? '—'} → {optimization.after?.score ?? '—'}</span>
+                  <span>Поток: {optimization.before?.maxFlowMm3S ?? '—'} → {optimization.after?.maxFlowMm3S ?? '—'} мм³/с</span>
+                  {!optimization.applied && optimization.changedMoves > 0 && (
+                    <button className="primary-button" onClick={() => void optimize(true)}>Применить оптимизацию</button>
+                  )}
+                  {optimization.applied && <span className="smart-ok">Оптимизация применена.</span>}
+                </div>
+              )}
             </div>
           )}
           <div className="stat-card">

@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
-import type { GcodePreview, GcodeValidation, MaterialInfo, OrcaStatus, PlateSliceSummary, PrinterInfo, PurgeMatrix, SettingsVerification, SlicePlatesOutcome, SliceRecord, SliceRequest, SliceStats } from '../../shared/types'
+import { mkdir, readFile, readdir, stat, writeFile, copyFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import type { GcodeOptimizationResult, GcodePreview, GcodeValidation, MaterialInfo, OrcaStatus, PlateSliceSummary, PrinterInfo, PurgeMatrix, SettingsVerification, SlicePlatesOutcome, SliceRecord, SliceRequest, SliceStats } from '../../shared/types'
 import type { PrintSettings } from '../../shared/types'
 import { getMaterial, getPrinter } from './catalog'
 import { inspectMultiColorGcode, parseGcode, parsePurgeMatrix, parseSliceStats, validateGcode } from './gcode'
+import { optimizeGcode } from './gcodeOptimize'
 import { boundsOfPositions } from './mesh'
 import { buildPlate3MF, packPlates, type PlateItem, type PlatePlan } from './platePlanner'
 import type { ProfileRepository } from './profiles'
@@ -852,6 +853,35 @@ export class SliceService {
     const parsed = await parseGcode(path)
     parsed.preview.sliceId = sliceId
     return parsed.preview
+  }
+
+  async optimize(sliceId: string, apply = false): Promise<GcodeOptimizationResult> {
+    const project = this.projects.getActive()
+    const slice = project.slices.find((item) => item.id === sliceId)
+    if (!slice?.gcodePath) throw new Error('G-code для оптимизации не найден.')
+    const source = this.projects.resolveProjectFile(project.id, slice.gcodePath)
+    const output = join(dirname(source), 'optimized.gcode')
+    const printer = getPrinter(slice.printerId)
+    const material = getMaterial(slice.materialId)
+    const minLayerTime = material.type === 'PETG' ? 10 : material.type === 'PLA' ? 6 : 8
+    const flowLimit = material.type === 'PETG' ? 12 : material.type === 'PLA' ? 18 : 10
+    const stats = await optimizeGcode(source, output, { minLayerTime, flowLimit })
+    const before = await validateGcode(source, printer, material, slice.stats)
+    const after = await validateGcode(output, printer, material, slice.stats)
+    if (apply && stats.changedMoves > 0) {
+      const backup = source.replace(/\.gcode$/i, '.before-optimize.gcode')
+      await copyFile(source, backup)
+      await copyFile(output, source)
+      slice.validation = after
+      await this.projects.saveSlice(project.id, slice)
+    }
+    return {
+      optimizedPath: this.projects.rel(project.id, output),
+      applied: apply && stats.changedMoves > 0,
+      ...stats,
+      before: before.smart ?? null,
+      after: after.smart ?? null
+    }
   }
 
   async validate(sliceId: string): Promise<GcodeValidation> {

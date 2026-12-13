@@ -1231,3 +1231,7 @@ h1, h2, h3, p { margin: 0; }
 .smart-recommendations p { margin:0; color:#6b8098; font-size:9px; line-height:1.45; }
 .smart-ok { margin:8px 0 0; color:#2e8a62; font-size:9px; }
 .smart-apply { width:100%; margin-top:10px; font-size:9px; padding:7px; }
+.smart-optimization { display:flex; flex-direction:column; gap:4px; margin-top:8px; padding:8px; border-radius:8px; background:#f5f9ff; }
+.smart-optimization strong { font-size:9px; color:#315a86; }
+.smart-optimization span { font-size:9px; color:#6b8098; }
+.smart-optimization .primary-button { margin-top:4px; font-size:9px; padding:6px; }

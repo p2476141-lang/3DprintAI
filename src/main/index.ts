@@ -591,6 +591,14 @@ function registerIpc(): void {
     }
   })
 
+  ipcMain.handle('slice:optimize', async (_event, sliceId: string, apply = false) => {
+    try {
+      const result = await slices.optimize(sliceId, apply)
+      broadcastProject()
+      return { ok: true, data: result }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('slice:validate', async (_event, sliceId: string) => {
     try {
       const validation = await slices.validate(sliceId)
