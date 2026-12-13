@@ -77,20 +77,37 @@ export interface GeneratedSupports {
 
 export function generateBreakawaySupports(model: Float32Array, options: { angleDeg?: number; gapMm?: number; gridMm?: number } = {}): GeneratedSupports {
   const angle = options.angleDeg ?? 50
-  const gap = options.gapMm ?? 0.3
-  const grid = options.gridMm ?? 6
+  // Breakaway columns need a real air gap: PETG droops ~0.2-0.3 mm and fuses
+  // to a 0.3 mm tip. 0.5 mm keeps the roof printable and still removable.
+  const gap = Math.max(0.5, options.gapMm ?? 0.3)
+  const grid = options.gridMm ?? 10
   const triangles = trianglesOf(model)
   const threshold = -Math.cos((angle * Math.PI) / 180)
   const candidates = new Map<string, { x: number; y: number; z: number }>()
+  const inside = (px: number, py: number, triangle: Triangle): boolean => {
+    const d1 = (px - triangle.bx) * (triangle.ay - triangle.by) - (triangle.ax - triangle.bx) * (py - triangle.by)
+    const d2 = (px - triangle.cx) * (triangle.by - triangle.cy) - (triangle.bx - triangle.cx) * (py - triangle.cy)
+    const d3 = (px - triangle.ax) * (triangle.cy - triangle.ay) - (triangle.cx - triangle.ax) * (py - triangle.ay)
+    const hasNegative = d1 < 0 || d2 < 0 || d3 < 0
+    const hasPositive = d1 > 0 || d2 > 0 || d3 > 0
+    return !(hasNegative && hasPositive)
+  }
   for (const triangle of triangles) {
     if (triangle.nz > threshold) continue
-    const x = (triangle.ax + triangle.bx + triangle.cx) / 3
-    const y = (triangle.ay + triangle.by + triangle.cy) / 3
-    const z = (triangle.az + triangle.bz + triangle.cz) / 3
-    if (z < 3) continue
-    const key = `${Math.round(x / grid)}:${Math.round(y / grid)}`
-    const current = candidates.get(key)
-    if (!current || z < current.z) candidates.set(key, { x, y, z })
+    const minX = Math.min(triangle.ax, triangle.bx, triangle.cx)
+    const maxX = Math.max(triangle.ax, triangle.bx, triangle.cx)
+    const minY = Math.min(triangle.ay, triangle.by, triangle.cy)
+    const maxY = Math.max(triangle.ay, triangle.by, triangle.cy)
+    for (let x = minX; x <= maxX; x += 2) {
+      for (let y = minY; y <= maxY; y += 2) {
+        if (!inside(x, y, triangle)) continue
+        const z = Math.max(triangle.az, triangle.bz, triangle.cz)
+        if (z < 3) continue
+        const key = `${Math.round(x / grid)}:${Math.round(y / grid)}`
+        const current = candidates.get(key)
+        if (!current || z < current.z) candidates.set(key, { x, y, z })
+      }
+    }
   }
 
   const supports: number[] = []
@@ -151,12 +168,14 @@ export function generateBreakawaySupports(model: Float32Array, options: { angleD
     for (const candidate of roots) {
       const z = surfaceZ(candidate.x, candidate.y, top)
       if (z > top - 2) continue
-      if (!clear(candidate.x, candidate.y, z, point.x, point.y, top, 1.5, top)) continue
+      if (!clear(candidate.x, candidate.y, z, point.x, point.y, top, 2.2, top)) continue
       root = { ...candidate, z }
       break
     }
     if (!root) { skipped += 1; continue }
-    supports.push(...tubeBetween(root.x, root.y, root.z, point.x, point.y, top, 1.5, 0.55))
+    const baseTop = Math.min(root.z + 1.2, top - 0.5)
+    supports.push(...tubeBetween(root.x, root.y, root.z, root.x, root.y, baseTop, 2.8, 2.2))
+    supports.push(...tubeBetween(root.x, root.y, baseTop, point.x, point.y, top, 2.2, 0.5))
     columns += 1
   }
   return { positions: new Float32Array(supports), columns, skipped }
