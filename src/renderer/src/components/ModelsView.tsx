@@ -38,6 +38,16 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     setProjectNameDraft(project.name)
   }, [project.name])
 
+  async function reorientForSupports(): Promise<void> {
+    setBusy('orient')
+    const result = await window.api.autoOrientModel(project.activeModelId ?? undefined)
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data.project)
+      notify('success', `${result.data.summary} Теперь нажмите «Умные поддержки», чтобы подобрать режим под новую ориентацию.`)
+    } else notify('error', result.error ?? 'Не удалось переориентировать модель.')
+  }
+
   async function applySmartSupports(): Promise<void> {
     setBusy('supports')
     const result = await window.api.applySmartSupports(project.activeModelId ?? undefined)
@@ -203,6 +213,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
           <p>Проекты, версии моделей и реальные операции с геометрией</p>
         </div>
         <div className="page-actions">
+          <button className="secondary-button" onClick={() => void reorientForSupports()} disabled={busy !== null}>{busy === 'orient' ? <LoaderCircle size={16} className="spin" /> : <RotateCcw size={16} />} Переориентировать</button>
           <button className="secondary-button" onClick={() => void applySmartSupports()} disabled={busy !== null}>{busy === 'supports' ? <LoaderCircle size={16} className="spin" /> : <Layers3 size={16} />} Умные поддержки</button>
           <button className="secondary-button" onClick={() => void applySmart()} disabled={busy !== null}>{busy === 'smart' ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />} Умная печать</button>
           <button className="secondary-button" onClick={() => setNewProjectOpen(true)}><FolderPlus size={16} /> Новый проект</button>
