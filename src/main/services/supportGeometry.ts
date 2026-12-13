@@ -28,14 +28,14 @@ function trianglesOf(positions: Float32Array): Triangle[] {
   return triangles
 }
 
-function cylinder(cx: number, cy: number, z0: number, z1: number, radius: number, segments = 12): number[] {
+function cylinder(cx: number, cy: number, z0: number, z1: number, radius: number, segments = 12, topRadius = radius): number[] {
   const out: number[] = []
-  const ring = (z: number): Array<[number, number]> => Array.from({ length: segments }, (_value, index) => {
+  const ring = (z: number, r: number): Array<[number, number]> => Array.from({ length: segments }, (_value, index) => {
     const angle = (Math.PI * 2 * index) / segments
-    return [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius] as [number, number]
+    return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r] as [number, number]
   })
-  const bottom = ring(z0)
-  const top = ring(z1)
+  const bottom = ring(z0, radius)
+  const top = ring(z1, topRadius)
   for (let i = 0; i < segments; i += 1) {
     const next = (i + 1) % segments
     out.push(
@@ -57,7 +57,7 @@ export interface GeneratedSupports {
 export function generateBreakawaySupports(model: Float32Array, options: { angleDeg?: number; gapMm?: number; gridMm?: number } = {}): GeneratedSupports {
   const angle = options.angleDeg ?? 50
   const gap = options.gapMm ?? 0.3
-  const grid = options.gridMm ?? 8
+  const grid = options.gridMm ?? 6
   const triangles = trianglesOf(model)
   const threshold = -Math.cos((angle * Math.PI) / 180)
   const candidates = new Map<string, { x: number; y: number; z: number }>()
@@ -76,7 +76,7 @@ export function generateBreakawaySupports(model: Float32Array, options: { angleD
   let columns = 0
   let skipped = 0
   for (const point of candidates.values()) {
-    const radius = 1.1
+    const radius = 1.5
     const top = point.z - gap
     if (top < 2) { skipped += 1; continue }
     // Do not run a column through the model: any triangle crossing the
@@ -93,7 +93,7 @@ export function generateBreakawaySupports(model: Float32Array, options: { angleD
       return true
     })
     if (collision) { skipped += 1; continue }
-    supports.push(...cylinder(point.x, point.y, 0, top, radius))
+    supports.push(...cylinder(point.x, point.y, 0, top, radius, 12, 0.55))
     columns += 1
   }
   return { positions: new Float32Array(supports), columns, skipped }
