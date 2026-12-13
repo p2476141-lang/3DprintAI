@@ -1235,3 +1235,7 @@ h1, h2, h3, p { margin: 0; }
 .smart-optimization strong { font-size:9px; color:#315a86; }
 .smart-optimization span { font-size:9px; color:#6b8098; }
 .smart-optimization .primary-button { margin-top:4px; font-size:9px; padding:6px; }
+.smart-layer-strip { display:flex; align-items:stretch; gap:1px; height:10px; margin-top:9px; border-radius:4px; overflow:hidden; background:#eef4fb; }
+.smart-layer-strip span { flex:1 1 0; min-width:1px; background:#5bc48a; }
+.smart-layer-strip span.cold { background:#e05a5a; }
+.smart-layer-strip span.hot { background:#e8a23a; }

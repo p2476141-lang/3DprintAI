@@ -195,6 +195,13 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
                 <div><span>Холодных слоёв</span><b>{validation.smart.coldLayers}</b></div>
                 <div><span>Поддержки</span><b>{validation.smart.supportMoves}</b></div>
               </div>
+              {validation.smart.layers.length > 0 && (
+                <div className="smart-layer-strip" title="Карта риска по слоям">
+                  {validation.smart.layers.map((item) => (
+                    <span key={item.index} className={item.risk} title={`Слой ${item.index + 1} · Z ${item.z.toFixed(1)} мм · ${item.timeSeconds.toFixed(1)} с`} />
+                  ))}
+                </div>
+              )}
               {validation.smart.recommendations.length > 0 ? (
                 <div className="smart-recommendations">
                   {validation.smart.recommendations.map((text) => <p key={text}>{text}</p>)}

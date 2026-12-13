@@ -448,7 +448,7 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
     recommendations.push(`Пиковый поток ${f.maxFlowMm3S.toFixed(1)} мм³/с выше безопасного для ${material.name} (${flowLimit} мм³/с). Ограничьте максимальный объёмный поток.`)
     issues.push({ code: 'flow_limit', severity: 'warning', title: 'Поток выше предела материала', description: `Пиковый поток ${f.maxFlowMm3S.toFixed(1)} мм³/с, безопасный предел ${flowLimit} мм³/с.` })
   }
-  if (supportShare > 0.4) {
+  if (supportShare > 0.25) {
     recommendations.push(`Поддержки занимают ${Math.round(supportShare * 100)}% экструзий. Проверьте ориентацию и зоны поддержек — это лишний пластик и следы.`)
     issues.push({ code: 'support_share', severity: 'info', title: 'Много поддержек', description: `Поддержки — ${Math.round(supportShare * 100)}% всех экструзийных перемещений.` })
   }

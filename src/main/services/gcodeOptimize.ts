@@ -135,11 +135,11 @@ export async function optimizeGcode(sourcePath: string, outputPath: string, opti
   }
   layerTimes.set(layer, layerTime)
 
-  const protectedFeature = /outer wall|overhang wall|bridge|top surface|bottom surface/i
+  const protectedFeature = /bridge|top surface|bottom surface/i
   const editableFeature = /sparse infill|internal solid infill|support|support interface/i
   const byLayer = new Map<number, MoveMeta[]>()
   for (const move of moves) {
-    if (!editableFeature.test(move.feature) || protectedFeature.test(move.feature)) continue
+    if (protectedFeature.test(move.feature)) continue
     const list = byLayer.get(move.layer) ?? []
     list.push(move)
     byLayer.set(move.layer, list)
@@ -150,11 +150,14 @@ export async function optimizeGcode(sourcePath: string, outputPath: string, opti
   let changedLayers = 0
   let shortLayers = 0
   let flowClampedMoves = 0
-  for (const [layerIndex, layerMoves] of byLayer) {
+  for (const [layerIndex, layerMovesAll] of byLayer) {
     const total = layerTimes.get(layerIndex) ?? 0
     const needsSlowdown = total > 0 && total < options.minLayerTime
     if (needsSlowdown) shortLayers += 1
-    const layerFactor = needsSlowdown ? Math.min(1, Math.max(0.4, options.minLayerTime / total)) : 1
+    // For a critically short layer even perimeters are slowed down: without
+    // it the layer never gets time to cool and the top surface stays soft.
+    const layerMoves = needsSlowdown ? layerMovesAll : layerMovesAll.filter((move) => editableFeature.test(move.feature))
+    const layerFactor = needsSlowdown ? Math.min(1, Math.max(0.4, total / options.minLayerTime)) : 1
     let touched = false
     for (const move of layerMoves) {
       let factor = layerFactor
@@ -162,9 +165,12 @@ export async function optimizeGcode(sourcePath: string, outputPath: string, opti
       if (factor >= 0.999) continue
       const newFeed = Math.max(60, Math.round(move.feed * factor))
       const original = lines[move.line]
-      const replacement = /\bF[0-9.]+/i.test(original)
-        ? original.replace(/\bF[0-9.]+/i, `F${newFeed}`)
-        : `${original.trimEnd()} F${newFeed}`
+      const commentIndex = original.indexOf(';')
+      const commandPart = commentIndex >= 0 ? original.slice(0, commentIndex) : original
+      const commentPart = commentIndex >= 0 ? original.slice(commentIndex) : ''
+      const replacement = /\bF[0-9.]+/i.test(commandPart)
+        ? `${commandPart.replace(/\bF[0-9.]+/i, `F${newFeed}`)}${commentPart}`
+        : `${commandPart.trimEnd()} F${newFeed}${commentPart ? ` ${commentPart}` : ''}`
       replacements.set(move.line, replacement)
       changedMoves += 1
       touched = true
