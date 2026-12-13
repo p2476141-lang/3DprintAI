@@ -28,21 +28,42 @@ function trianglesOf(positions: Float32Array): Triangle[] {
   return triangles
 }
 
-function cylinder(cx: number, cy: number, z0: number, z1: number, radius: number, segments = 12, topRadius = radius): number[] {
+function tubeBetween(
+  ax: number, ay: number, az: number,
+  bx: number, by: number, bz: number,
+  baseRadius: number, topRadius: number,
+  segments = 12
+): number[] {
+  const dx = bx - ax, dy = by - ay, dz = bz - az
+  const length = Math.hypot(dx, dy, dz) || 1
+  const ux = dx / length, uy = dy / length, uz = dz / length
+  // Any vector not parallel to the branch axis.
+  const hx = Math.abs(uz) < 0.9 ? 0 : 1
+  const hz = Math.abs(uz) < 0.9 ? 1 : 0
+  let nx = uy * hz - uz * 0
+  let ny = uz * hx - ux * hz
+  let nz = ux * 0 - uy * hx
+  const nLength = Math.hypot(nx, ny, nz) || 1
+  nx /= nLength; ny /= nLength; nz /= nLength
+  const mx = uy * nz - uz * ny
+  const my = uz * nx - ux * nz
+  const mz = ux * ny - uy * nx
+  const ring = (cx: number, cy: number, cz: number, radius: number): Array<[number, number, number]> =>
+    Array.from({ length: segments }, (_value, index) => {
+      const angle = (Math.PI * 2 * index) / segments
+      const cos = Math.cos(angle), sin = Math.sin(angle)
+      return [cx + (nx * cos + mx * sin) * radius, cy + (ny * cos + my * sin) * radius, cz + (nz * cos + mz * sin) * radius]
+    })
+  const start = ring(ax, ay, az, baseRadius)
+  const end = ring(bx, by, bz, topRadius)
   const out: number[] = []
-  const ring = (z: number, r: number): Array<[number, number]> => Array.from({ length: segments }, (_value, index) => {
-    const angle = (Math.PI * 2 * index) / segments
-    return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r] as [number, number]
-  })
-  const bottom = ring(z0, radius)
-  const top = ring(z1, topRadius)
   for (let i = 0; i < segments; i += 1) {
     const next = (i + 1) % segments
     out.push(
-      bottom[i][0], bottom[i][1], z0, top[i][0], top[i][1], z1, top[next][0], top[next][1], z1,
-      bottom[i][0], bottom[i][1], z0, top[next][0], top[next][1], z1, bottom[next][0], bottom[next][1], z0,
-      cx, cy, z1, top[i][0], top[i][1], z1, top[next][0], top[next][1], z1,
-      cx, cy, z0, bottom[next][0], bottom[next][1], z0, bottom[i][0], bottom[i][1], z0
+      ...start[i], ...end[i], ...end[next],
+      ...start[i], ...end[next], ...start[next],
+      ...end[i], ...end[next], bx, by, bz,
+      ...start[next], ...start[i], ax, ay, az
     )
   }
   return out
@@ -75,25 +96,45 @@ export function generateBreakawaySupports(model: Float32Array, options: { angleD
   const supports: number[] = []
   let columns = 0
   let skipped = 0
+  const clear = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, radius: number, topZ: number): boolean => {
+    const steps = Math.max(6, Math.ceil(Math.hypot(bx - ax, by - ay, bz - az) / 1.5))
+    for (let step = 1; step <= steps; step += 1) {
+      const t = step / steps
+      const x = ax + (bx - ax) * t
+      const y = ay + (by - ay) * t
+      const z = az + (bz - az) * t
+      const hit = triangles.some((triangle) => {
+        const minX = Math.min(triangle.ax, triangle.bx, triangle.cx)
+        const maxX = Math.max(triangle.ax, triangle.bx, triangle.cx)
+        const minY = Math.min(triangle.ay, triangle.by, triangle.cy)
+        const maxY = Math.max(triangle.ay, triangle.by, triangle.cy)
+        const minZ = Math.min(triangle.az, triangle.bz, triangle.cz)
+        const maxZ = Math.max(triangle.az, triangle.bz, triangle.cz)
+        if (maxX < x - radius || minX > x + radius || maxY < y - radius || minY > y + radius) return false
+        if (maxZ < 0.2 || minZ > z + 0.4) return false
+        if (minZ > topZ - 0.6) return false
+        return true
+      })
+      if (hit) return false
+    }
+    return true
+  }
+
   for (const point of candidates.values()) {
-    const radius = 1.5
     const top = point.z - gap
     if (top < 2) { skipped += 1; continue }
-    // Do not run a column through the model: any triangle crossing the
-    // cylinder volume (except the overhang face itself) rejects this point.
-    const collision = triangles.some((triangle) => {
-      const minX = Math.min(triangle.ax, triangle.bx, triangle.cx)
-      const maxX = Math.max(triangle.ax, triangle.bx, triangle.cx)
-      const minY = Math.min(triangle.ay, triangle.by, triangle.cy)
-      const maxY = Math.max(triangle.ay, triangle.by, triangle.cy)
-      const minZ = Math.min(triangle.az, triangle.bz, triangle.cz)
-      const maxZ = Math.max(triangle.az, triangle.bz, triangle.cz)
-      if (maxX < point.x - radius || minX > point.x + radius || maxY < point.y - radius || minY > point.y + radius) return false
-      if (maxZ < 0.2 || minZ > top - 0.5) return false
-      return true
-    })
-    if (collision) { skipped += 1; continue }
-    supports.push(...cylinder(point.x, point.y, 0, top, radius, 12, 0.55))
+    const maxOffset = Math.max(4, Math.min(22, top * 0.7))
+    const roots: Array<{ x: number; y: number }> = [{ x: point.x, y: point.y }]
+    for (const radius of [6, 10, 14, 18]) {
+      if (radius > maxOffset) continue
+      for (let index = 0; index < 8; index += 1) {
+        const angle = (Math.PI * 2 * index) / 8
+        roots.push({ x: point.x + Math.cos(angle) * radius, y: point.y + Math.sin(angle) * radius })
+      }
+    }
+    const root = roots.find((candidate) => clear(candidate.x, candidate.y, 0, point.x, point.y, top, 1.5, top))
+    if (!root) { skipped += 1; continue }
+    supports.push(...tubeBetween(root.x, root.y, 0, point.x, point.y, top, 1.5, 0.55))
     columns += 1
   }
   return { positions: new Float32Array(supports), columns, skipped }
