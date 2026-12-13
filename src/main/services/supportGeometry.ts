@@ -112,12 +112,27 @@ export function generateBreakawaySupports(model: Float32Array, options: { angleD
         const maxZ = Math.max(triangle.az, triangle.bz, triangle.cz)
         if (maxX < x - radius || minX > x + radius || maxY < y - radius || minY > y + radius) return false
         if (maxZ < 0.2 || minZ > z + 0.4) return false
+        if (maxZ <= az + 0.05) return false
         if (minZ > topZ - 0.6) return false
         return true
       })
       if (hit) return false
     }
     return true
+  }
+
+  const surfaceZ = (x: number, y: number, topZ: number): number => {
+    let highest = 0
+    for (const triangle of triangles) {
+      const minX = Math.min(triangle.ax, triangle.bx, triangle.cx)
+      const maxX = Math.max(triangle.ax, triangle.bx, triangle.cx)
+      const minY = Math.min(triangle.ay, triangle.by, triangle.cy)
+      const maxY = Math.max(triangle.ay, triangle.by, triangle.cy)
+      if (x < minX || x > maxX || y < minY || y > maxY) continue
+      const maxZ = Math.max(triangle.az, triangle.bz, triangle.cz)
+      if (maxZ < topZ - 0.6 && maxZ > highest) highest = maxZ
+    }
+    return highest
   }
 
   for (const point of candidates.values()) {
@@ -132,9 +147,16 @@ export function generateBreakawaySupports(model: Float32Array, options: { angleD
         roots.push({ x: point.x + Math.cos(angle) * radius, y: point.y + Math.sin(angle) * radius })
       }
     }
-    const root = roots.find((candidate) => clear(candidate.x, candidate.y, 0, point.x, point.y, top, 1.5, top))
+    let root: { x: number; y: number; z: number } | null = null
+    for (const candidate of roots) {
+      const z = surfaceZ(candidate.x, candidate.y, top)
+      if (z > top - 2) continue
+      if (!clear(candidate.x, candidate.y, z, point.x, point.y, top, 1.5, top)) continue
+      root = { ...candidate, z }
+      break
+    }
     if (!root) { skipped += 1; continue }
-    supports.push(...tubeBetween(root.x, root.y, 0, point.x, point.y, top, 1.5, 0.55))
+    supports.push(...tubeBetween(root.x, root.y, root.z, point.x, point.y, top, 1.5, 0.55))
     columns += 1
   }
   return { positions: new Float32Array(supports), columns, skipped }
