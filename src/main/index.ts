@@ -411,6 +411,32 @@ function registerIpc(): void {
       return { ok: true, data: { project: result.project, summary: result.summary, versionId: result.version.id } }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
+  ipcMain.handle('models:smart-supports', async (_event, modelId?: string) => {
+    try {
+      const project = projectService.getActive()
+      const model = modelId ? project.models.find((item) => item.id === modelId) : project.models.find((item) => item.id === project.activeModelId)
+      if (!model) throw new Error('Модель не найдена.')
+      const version = model.versions.find((item) => item.id === model.activeVersionId) ?? model.versions[0]
+      const overhang = version?.analysis.overhangPercent ?? 0
+      const angle = overhang > 10 ? 50 : 55
+      const patch = overhang < 3
+        ? { supports: 'off' as const, supportAngle: angle }
+        : {
+            supports: 'tree' as const,
+            supportAngle: angle,
+            supportPlacement: 'buildplate' as const,
+            supportTopZDistance: 0.3,
+            supportBottomZDistance: 0.3,
+            supportInterfaceLayers: 3,
+            supportInterfaceSpacing: 0.25,
+            supportBasePatternSpacing: 3
+          }
+      const updated = await updateActivePrinterSettings(patch)
+      broadcastProject()
+      return { ok: true, data: { project: updated, overhang, supports: patch.supports } }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('models:repair', async (_event, modelId?: string) => {
     try {
       const result = await geometry.repair(modelId)

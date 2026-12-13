@@ -38,6 +38,18 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     setProjectNameDraft(project.name)
   }, [project.name])
 
+  async function applySmartSupports(): Promise<void> {
+    setBusy('supports')
+    const result = await window.api.applySmartSupports(project.activeModelId ?? undefined)
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data.project)
+      notify('success', result.data.supports === 'off'
+        ? `Нависания ${result.data.overhang.toFixed(1)}% — поддержки можно отключить.`
+        : `Поддержки настроены под нависания ${result.data.overhang.toFixed(1)}%: дерево от стола, зазор 0,3 мм.`)
+    } else notify('error', result.error ?? 'Не удалось настроить поддержки.')
+  }
+
   async function applySmart(): Promise<void> {
     setBusy('smart')
     const result = await window.api.applySmartSettings()
@@ -191,6 +203,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
           <p>Проекты, версии моделей и реальные операции с геометрией</p>
         </div>
         <div className="page-actions">
+          <button className="secondary-button" onClick={() => void applySmartSupports()} disabled={busy !== null}>{busy === 'supports' ? <LoaderCircle size={16} className="spin" /> : <Layers3 size={16} />} Умные поддержки</button>
           <button className="secondary-button" onClick={() => void applySmart()} disabled={busy !== null}>{busy === 'smart' ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />} Умная печать</button>
           <button className="secondary-button" onClick={() => setNewProjectOpen(true)}><FolderPlus size={16} /> Новый проект</button>
           <button className="primary-button" onClick={importModel}><Upload size={16} /> Импорт STL / 3MF</button>
