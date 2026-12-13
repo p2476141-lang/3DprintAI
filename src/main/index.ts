@@ -1286,6 +1286,16 @@ async function bootstrapServices(): Promise<void> {
       // Startup and shutdown can race with an active project transition.
     }
   })
+  // Bambu's MQTT deltas often omit mc_percent/layer_num. Without a periodic
+  // full status request the UI freezes on the values from the initial pushall.
+  let deviceRefreshBusy = false
+  const deviceRefreshTimer = setInterval(() => {
+    if (deviceRefreshBusy) return
+    deviceRefreshBusy = true
+    void devices.refreshAll().finally(() => { deviceRefreshBusy = false })
+  }, 15_000)
+  deviceRefreshTimer.unref?.()
+
   // A printer may already be online and FINISH/IDLE before the onChange
   // subscription is installed; reconcile once after startup as well.
   for (const device of devices.list()) {
