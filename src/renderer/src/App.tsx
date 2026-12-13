@@ -66,6 +66,12 @@ export default function App() {
       setData(incoming)
     })
     const removeOperation = window.api.onOperationProgress((progress) => {
+      // A completed tool run can emit its final progress after the AI run
+      // has already finished; never leave the spinner spinning forever.
+      if (progress.stage === 'done' || progress.percent >= 100) {
+        setOperation(null)
+        return
+      }
       setOperation({ stage: progress.stage, message: progress.message, percent: progress.percent })
     })
     const removeDevices = window.api.onDevicesUpdated((incoming: PrinterDevice[]) => {
