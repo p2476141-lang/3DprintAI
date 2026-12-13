@@ -1159,6 +1159,7 @@ export type RendererApi = {
   updatePrintSettings: (patch: Partial<PrintSettings>) => Promise<IpcResult<ProjectState>>
   applySmartSettings: () => Promise<IpcResult<ProjectState>>
   applySmartSupports: (modelId?: string) => Promise<IpcResult<{ project: ProjectState; overhang: number; supports: SupportMode }>>
+  generateSupports: (modelId?: string) => Promise<IpcResult<{ project: ProjectState; versionId: string; columns: number; skipped: number; summary: string }>>
   sliceCurrent: (request?: SliceRequest) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   sliceEmbedded: () => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   prepareModel: (options?: { modelId?: string; printerId?: string; deviceId?: string; materialId?: string; settings?: Partial<PrintSettings> }) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
