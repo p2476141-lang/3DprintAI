@@ -157,11 +157,12 @@ export async function optimizeGcode(sourcePath: string, outputPath: string, opti
     // For a critically short layer even perimeters are slowed down: without
     // it the layer never gets time to cool and the top surface stays soft.
     const layerMoves = needsSlowdown ? layerMovesAll : layerMovesAll.filter((move) => editableFeature.test(move.feature))
-    const layerFactor = needsSlowdown ? Math.min(1, Math.max(0.4, total / options.minLayerTime)) : 1
+    const targetLayerTime = options.minLayerTime * 1.1
+    const layerFactor = needsSlowdown ? Math.min(1, Math.max(0.4, total / targetLayerTime)) : 1
     let touched = false
     for (const move of layerMoves) {
       let factor = layerFactor
-      if (move.flow > options.flowLimit) factor = Math.min(factor, options.flowLimit / move.flow)
+      if (move.flow > options.flowLimit) factor = Math.min(factor, (options.flowLimit / move.flow) * 0.95)
       if (factor >= 0.999) continue
       const newFeed = Math.max(60, Math.round(move.feed * factor))
       const original = lines[move.line]
