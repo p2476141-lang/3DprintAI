@@ -28,45 +28,22 @@ function trianglesOf(positions: Float32Array): Triangle[] {
   return triangles
 }
 
-function tubeBetween(
-  ax: number, ay: number, az: number,
-  bx: number, by: number, bz: number,
-  baseRadius: number, topRadius: number,
-  segments = 12
-): number[] {
-  const dx = bx - ax, dy = by - ay, dz = bz - az
-  const length = Math.hypot(dx, dy, dz) || 1
-  const ux = dx / length, uy = dy / length, uz = dz / length
-  // Any vector not parallel to the branch axis.
-  const hx = Math.abs(uz) < 0.9 ? 0 : 1
-  const hz = Math.abs(uz) < 0.9 ? 1 : 0
-  let nx = uy * hz - uz * 0
-  let ny = uz * hx - ux * hz
-  let nz = ux * 0 - uy * hx
-  const nLength = Math.hypot(nx, ny, nz) || 1
-  nx /= nLength; ny /= nLength; nz /= nLength
-  const mx = uy * nz - uz * ny
-  const my = uz * nx - ux * nz
-  const mz = ux * ny - uy * nx
-  const ring = (cx: number, cy: number, cz: number, radius: number): Array<[number, number, number]> =>
-    Array.from({ length: segments }, (_value, index) => {
-      const angle = (Math.PI * 2 * index) / segments
-      const cos = Math.cos(angle), sin = Math.sin(angle)
-      return [cx + (nx * cos + mx * sin) * radius, cy + (ny * cos + my * sin) * radius, cz + (nz * cos + mz * sin) * radius]
-    })
-  const start = ring(ax, ay, az, baseRadius)
-  const end = ring(bx, by, bz, topRadius)
-  const out: number[] = []
-  for (let i = 0; i < segments; i += 1) {
-    const next = (i + 1) % segments
-    out.push(
-      ...start[i], ...end[i], ...end[next],
-      ...start[i], ...end[next], ...start[next],
-      ...end[i], ...end[next], bx, by, bz,
-      ...start[next], ...start[i], ax, ay, az
-    )
-  }
-  return out
+function boxColumn(cx: number, cy: number, z0: number, z1: number, size: number): number[] {
+  const half = size / 2
+  return [
+    cx - half, cy - half, z0, cx + half, cy - half, z0, cx + half, cy + half, z0,
+    cx - half, cy - half, z0, cx + half, cy + half, z0, cx - half, cy + half, z0,
+    cx - half, cy - half, z1, cx + half, cy + half, z1, cx + half, cy - half, z1,
+    cx - half, cy - half, z1, cx - half, cy + half, z1, cx + half, cy + half, z1,
+    cx - half, cy - half, z0, cx + half, cy - half, z0, cx + half, cy - half, z1,
+    cx - half, cy - half, z0, cx + half, cy - half, z1, cx - half, cy - half, z1,
+    cx + half, cy - half, z0, cx + half, cy + half, z0, cx + half, cy + half, z1,
+    cx + half, cy - half, z0, cx + half, cy + half, z1, cx + half, cy - half, z1,
+    cx + half, cy + half, z0, cx - half, cy + half, z0, cx - half, cy + half, z1,
+    cx + half, cy + half, z0, cx - half, cy + half, z1, cx + half, cy + half, z1,
+    cx - half, cy + half, z0, cx - half, cy - half, z0, cx - half, cy - half, z1,
+    cx - half, cy + half, z0, cx - half, cy - half, z1, cx - half, cy + half, z1
+  ]
 }
 
 export interface GeneratedSupports {
@@ -173,9 +150,16 @@ export function generateBreakawaySupports(model: Float32Array, options: { angleD
       break
     }
     if (!root) { skipped += 1; continue }
-    const baseTop = Math.min(root.z + 1.2, top - 0.5)
-    supports.push(...tubeBetween(root.x, root.y, root.z, root.x, root.y, baseTop, 2.8, 2.2))
-    supports.push(...tubeBetween(root.x, root.y, baseTop, point.x, point.y, top, 2.2, 0.5))
+    const flangeTop = Math.min(root.z + 0.8, top - 2)
+    const neckTop = Math.min(flangeTop + 0.8, top - 1.4)
+    const tipBottom = top - 0.8
+    if (neckTop >= tipBottom - 0.2) { skipped += 1; continue }
+    // Square sections print solid enough to snap without leaving a hollow
+    // tube. The narrow neck is the intentional break point near the bed.
+    supports.push(...boxColumn(root.x, root.y, root.z, flangeTop, 4))
+    supports.push(...boxColumn(root.x, root.y, flangeTop, neckTop, 1.2))
+    supports.push(...boxColumn(root.x, root.y, neckTop, tipBottom, 2.8))
+    supports.push(...boxColumn(root.x, root.y, tipBottom, top, 0.8))
     columns += 1
   }
   return { positions: new Float32Array(supports), columns, skipped }
