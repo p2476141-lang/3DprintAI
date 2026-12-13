@@ -172,10 +172,14 @@ export function MaintenanceDialog({
   }
 
   function hoursProgress(task: MaintenanceTaskStatus): { percent: number; remaining: number; total: number } | null {
-    if (!dashboard || task.nextDueHours == null || task.hoursAtLastService == null) return null
-    const total = Math.max(0.1, task.nextDueHours - task.hoursAtLastService)
-    const remaining = Math.max(0, task.nextDueHours - dashboard.hours)
-    const percent = Math.max(0, Math.min(100, ((dashboard.hours - task.hoursAtLastService) / total) * 100))
+    if (!dashboard) return null
+    const interval = task.task.interval?.hours
+    const start = task.hoursAtLastService ?? 0
+    const due = task.nextDueHours ?? (interval != null ? start + interval : null)
+    if (due == null) return null
+    const total = Math.max(0.1, due - start)
+    const remaining = Math.max(0, due - dashboard.hours)
+    const percent = Math.max(0, Math.min(100, ((dashboard.hours - start) / total) * 100))
     return { percent, remaining, total }
   }
 
