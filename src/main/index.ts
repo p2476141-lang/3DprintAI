@@ -454,6 +454,9 @@ function registerIpc(): void {
       merged.set(generated.positions, positions.length)
       const next = await projectService.addVersion(project.id, model.id, merged, 'Свои поддержки')
       await updateActivePrinterSettings({ supports: 'off' })
+      // Slicing reads the active device settings first; without this the
+      // generated breakaway columns and Orca tree supports are printed together.
+      if (project.deviceId) await devices.updateDevice(project.deviceId, { settings: { supports: 'off' } })
       broadcastProject()
       return {
         ok: true,
