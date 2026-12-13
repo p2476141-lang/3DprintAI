@@ -27,6 +27,10 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   const [newProjectOpen, setNewProjectOpen] = useState(false)
   const [smartOpen, setSmartOpen] = useState(false)
   const [lastAction, setLastAction] = useState<string | null>(null)
+  const sortedModels = useMemo(
+    () => [...project.models].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
+    [project.models]
+  )
   const [newProjectName, setNewProjectName] = useState('')
   const [projectDialog, setProjectDialog] = useState<'rename' | 'delete' | null>(null)
   const [projectNameDraft, setProjectNameDraft] = useState(project.name)
@@ -352,7 +356,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
             <div className="card-heading"><div><h3>Модели проекта</h3><p>Активная модель используется AI</p></div></div>
             {project.models.length > 0 ? (
               <div className="models-list">
-                {project.models.map((item) => {
+                {sortedModels.map((item) => {
                   const itemVersion = item.versions.find((v) => v.id === item.activeVersionId) ?? item.versions[item.versions.length - 1]
                   return (
                     <button key={item.id} className={`model-rail-row ${item.id === project.activeModelId ? 'active' : ''}`} onClick={() => void selectModel(item.id)}>
