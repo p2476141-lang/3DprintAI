@@ -150,18 +150,19 @@ export function generateBreakawaySupports(model: Float32Array, options: { angleD
       break
     }
     if (!root) { skipped += 1; continue }
-    const flangeTop = Math.min(root.z + 0.8, top - 2.6)
-    const baseNeckTop = Math.min(flangeTop + 0.6, top - 2.0)
-    const topNeckBottom = Math.max(baseNeckTop + 0.4, top - 1.8)
-    const tipBottom = top - 0.6
-    if (topNeckBottom >= tipBottom - 0.2) { skipped += 1; continue }
-    // The weak point is at the TOP, not the bed: the column must stay on the
-    // build plate when the part is lifted, leaving only a tiny tip mark.
+    const flangeTop = Math.min(root.z + 0.8, top - 3.2)
+    const baseNeckTop = Math.min(flangeTop + 0.6, top - 2.6)
+    const capBottom = top - 1.0
+    const neckBottom = capBottom - 0.8
+    if (baseNeckTop >= neckBottom - 0.2) { skipped += 1; continue }
+    // A column alone only touches the roof at a point, so the overhang sags
+    // between columns. The wide cap forms a continuous breakaway interface;
+    // the neck below it is the intentional snap point.
     supports.push(...boxColumn(root.x, root.y, root.z, flangeTop, 4))
     supports.push(...boxColumn(root.x, root.y, flangeTop, baseNeckTop, 2.2))
-    supports.push(...boxColumn(root.x, root.y, baseNeckTop, topNeckBottom, 2.8))
-    supports.push(...boxColumn(root.x, root.y, topNeckBottom, tipBottom, 0.9))
-    supports.push(...boxColumn(root.x, root.y, tipBottom, top, 0.6))
+    supports.push(...boxColumn(root.x, root.y, baseNeckTop, neckBottom, 2.8))
+    supports.push(...boxColumn(root.x, root.y, neckBottom, capBottom, 0.9))
+    supports.push(...boxColumn(root.x, root.y, capBottom, top, 10))
     columns += 1
   }
   return { positions: new Float32Array(supports), columns, skipped }
