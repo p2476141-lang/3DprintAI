@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+﻿import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, stat, writeFile, copyFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
@@ -330,7 +330,7 @@ export class SliceService {
     let settingsVerification: SettingsVerification[] = []
     if (result.gcodePath) {
       try {
-        validation = await validateGcode(result.gcodePath, printer, material, stats)
+        validation = await validateGcode(result.gcodePath, printer, material, stats, project.settings)
       } catch (error) {
         validation = {
           status: 'invalid',
@@ -516,7 +516,7 @@ export class SliceService {
       let validation: GcodeValidation | null = null
       if (result.gcodePath) {
         try {
-          validation = await validateGcode(result.gcodePath, printer, material, stats)
+          validation = await validateGcode(result.gcodePath, printer, material, stats, project.settings)
         } catch (error) {
           validation = {
             status: 'invalid',
@@ -724,7 +724,7 @@ export class SliceService {
     let validation: GcodeValidation | null = null
     if (result.gcodePath) {
       try {
-        validation = await validateGcode(result.gcodePath, printer, material, stats)
+        validation = await validateGcode(result.gcodePath, printer, material, stats, project.settings)
       } catch (error) {
         validation = {
           status: 'invalid',
@@ -866,8 +866,8 @@ export class SliceService {
     const minLayerTime = material.type === 'PETG' ? 10 : material.type === 'PLA' ? 6 : 8
     const flowLimit = material.type === 'PETG' ? 12 : material.type === 'PLA' ? 18 : 10
     const stats = await optimizeGcode(source, output, { minLayerTime, flowLimit })
-    const before = await validateGcode(source, printer, material, slice.stats)
-    const after = await validateGcode(output, printer, material, slice.stats)
+    const before = await validateGcode(source, printer, material, slice.stats, slice.settings)
+    const after = await validateGcode(output, printer, material, slice.stats, slice.settings)
     if (apply && stats.changedMoves > 0) {
       const backup = source.replace(/\.gcode$/i, '.before-optimize.gcode')
       await copyFile(source, backup)
@@ -890,7 +890,7 @@ export class SliceService {
     if (!slice?.gcodePath) throw new Error('G-code для проверки не найден.')
     const printer = getPrinter(slice.printerId)
     const material = getMaterial(slice.materialId)
-    const result = await validateGcode(this.projects.resolveProjectFile(project.id, slice.gcodePath), printer, material, slice.stats)
+    const result = await validateGcode(this.projects.resolveProjectFile(project.id, slice.gcodePath), printer, material, slice.stats, slice.settings)
     slice.validation = result
     await this.projects.saveSlice(project.id, slice)
     return result
@@ -1006,3 +1006,4 @@ function verifyFilamentSettings(settings: PrintSettings, filament: Record<string
   if (settings.maxVolumetricSpeed != null) check('maxVolumetricSpeed', settings.maxVolumetricSpeed, scalar('filament_max_volumetric_speed'))
   return entries
 }
+

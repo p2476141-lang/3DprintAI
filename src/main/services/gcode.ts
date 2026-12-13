@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import type { GcodeIssue, GcodeLayerInfo, GcodePreview, GcodeSmartAnalysis, GcodeValidation, MaterialInfo, PrinterInfo, PurgeMatrix, SliceStats } from '../../shared/types'
+import type { GcodeIssue, GcodeLayerInfo, GcodePreview, GcodeSmartAnalysis, GcodeValidation, MaterialInfo, PrinterInfo, PrintSettings, PurgeMatrix, SliceStats } from '../../shared/types'
 
 const FEATURE_COLORS: Record<string, string> = {
   perimeter: '#2f7ef7',
@@ -383,7 +383,7 @@ export function parseSliceStats(raw: unknown): SliceStats | null {
   }
 }
 
-export async function validateGcode(path: string, printer: PrinterInfo, material: MaterialInfo, stats: SliceStats | null): Promise<GcodeValidation> {
+export async function validateGcode(path: string, printer: PrinterInfo, material: MaterialInfo, stats: SliceStats | null, settings?: PrintSettings): Promise<GcodeValidation> {
   let parsed: ParsedGcode
   try {
     parsed = await parseGcode(path, 250_000)
@@ -473,6 +473,20 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
     hotLayers,
     layers: smartLayers,
     recommendations
+  }
+  if (settings && settings.supports !== 'off') {
+    if ((settings.supportTopZDistance ?? 0.2) < 0.25) {
+      issues.push({ code: 'support_gap_small', severity: 'warning', title: 'Поддержки прилипнут', description: `Верхний зазор ${settings.supportTopZDistance ?? 0.2} мм. Для PETG безопаснее 0,3 мм.` })
+    }
+    if ((settings.supportInterfaceSpacing ?? 0.2) < 0.2) {
+      issues.push({ code: 'support_interface_dense', severity: 'info', title: 'Плотный интерфейс поддержек', description: `Шаг интерфейса ${settings.supportInterfaceSpacing} мм: поверхность глаже, но отрывать труднее.` })
+    }
+    if (settings.supportPlacement === 'everywhere') {
+      issues.push({ code: 'support_from_part', severity: 'warning', title: 'Поддержки растут от детали', description: 'Режим «везде» оставляет следы на самой детали. Для PETG лучше «только от стола».' })
+    }
+    if ((settings.supportAngle ?? 40) < 45) {
+      issues.push({ code: 'support_angle_low', severity: 'info', title: 'Слишком низкий угол поддержек', description: `Угол ${settings.supportAngle}° добавляет лишние поддержки под пологие нависания.` })
+    }
   }
   const status: GcodeValidation['status'] = issues.some((i) => i.severity === 'error') ? 'invalid' : issues.some((i) => i.severity === 'warning') ? 'warning' : 'valid'
   return {
