@@ -1254,3 +1254,4 @@ h1, h2, h3, p { margin: 0; }
 .smart-prep-busy { display:flex; align-items:center; gap:7px; margin-top:11px; color:#4d7eae; font-size:11px; }
 .printer-settings-check { display:flex; align-items:center; gap:7px; margin-top:5px; font-size:10px; color:#5f7893; text-transform:none; letter-spacing:0; }
 .printer-settings-check input { width:14px; height:14px; }
+.smart-prep-option:disabled { opacity:.55; cursor:not-allowed; }

@@ -424,8 +424,8 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
               <button className="smart-prep-option" onClick={() => void applySmartSupports()} disabled={busy !== null}>
                 <Layers3 size={18} /><div><strong>Настроить поддержки</strong><span>Дерево от стола, зазор 0,3 мм, интерфейс 3 слоя.</span></div>
               </button>
-              <button className="smart-prep-option" onClick={() => void generateSupports()} disabled={busy !== null}>
-                <Boxes size={18} /><div><strong>Свои поддержки</strong><span>Эксперимент: отдельные опоры под нависаниями.</span></div>
+              <button className="smart-prep-option" disabled>
+                <Boxes size={18} /><div><strong>Свои поддержки</strong><span>Эксперимент отключён: сначала нужна чистая базовая печать с обычными поддержками.</span></div>
               </button>
               <button className="smart-prep-option" onClick={() => void applySmart()} disabled={busy !== null}>
                 <Sparkles size={18} /><div><strong>Умная печать</strong><span>Скорости профиля, поток по материалу, щадящие поддержки.</span></div>
