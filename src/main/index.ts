@@ -603,6 +603,7 @@ function registerIpc(): void {
       const project = projectService.getActive()
       const smart = await profileRepo.smartSettings(project.printerId, project.materialId, project.settings)
       const updated = await updateActivePrinterSettings(smart)
+      if (project.deviceId) await devices.updateDevice(project.deviceId, { settings: smart }).catch(() => undefined)
       broadcastProject()
       return { ok: true, data: updated }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }

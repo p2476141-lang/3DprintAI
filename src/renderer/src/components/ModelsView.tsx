@@ -89,7 +89,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     setBusy(null)
     if (result.ok && result.data) {
       onProject(result.data)
-      setLastAction('Умная печать: внешняя стенка 120, заполнение 220, поток 12 мм³/с, поддержки 0,3 мм.')
+      setLastAction('Умная печать: PETG — стенка 50, заполнение 90, поток 6 мм³/с, ретракт 1,2 мм, travel 300.')
       setSmartOpen(false)
       notify('success', 'Умные настройки применены: скорости из профиля принтера, поток по материалу, щадящие поддержки. Переслайсьте модель.')
     } else notify('error', result.error ?? 'Не удалось применить умные настройки.')

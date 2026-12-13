@@ -281,16 +281,23 @@ export class ProfileRepository {
     const speeds = await this.speedDefaults(printerId, current.nozzleDiameter ?? getPrinter(printerId).nozzleDiameter)
     const material = getMaterial(materialId)
     const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, Math.round(value)))
-    const flow = material.type === 'PETG' ? 12 : material.type === 'PLA' ? 18 : 10
+    const petg = material.type === 'PETG'
+    // PETG starts stringing and blobbing above ~6 mm³/s and fast travels.
+    // The previous "smart" preset pushed 12 mm³/s and 500 mm/s travel; the
+    // quality dropped immediately, so keep a proven quality envelope.
     return {
-      outerWallSpeed: clamp(speeds.outerWall, 35, 120),
-      innerWallSpeed: clamp(speeds.innerWall, 45, 180),
-      infillSpeed: clamp(speeds.infill, 60, 220),
-      travelSpeed: clamp(speeds.travel, 200, 500),
+      outerWallSpeed: petg ? 50 : clamp(speeds.outerWall, 35, 120),
+      innerWallSpeed: petg ? 75 : clamp(speeds.innerWall, 45, 180),
+      infillSpeed: petg ? 90 : clamp(speeds.infill, 60, 220),
+      travelSpeed: petg ? 300 : clamp(speeds.travel, 200, 500),
       initialLayerSpeed: clamp(speeds.initialLayer, 20, 60),
       bridgeSpeed: clamp(speeds.bridge, 20, 60),
-      supportSpeed: clamp(speeds.support, 30, 120),
-      maxVolumetricSpeed: flow,
+      supportSpeed: petg ? 50 : clamp(speeds.support, 30, 120),
+      maxVolumetricSpeed: petg ? 6 : material.type === 'PLA' ? 15 : 8,
+      retractionLength: petg ? 1.2 : 0.8,
+      retractionSpeed: petg ? 40 : 35,
+      zHop: petg ? 0.6 : 0.4,
+      nozzleTemp: petg ? 235 : current.nozzleTemp,
       supportAngle: 50,
       supportTopZDistance: 0.3,
       supportBottomZDistance: 0.3,
