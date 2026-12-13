@@ -5,9 +5,15 @@ export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   infillPercent: 15,
   walls: 3,
   supports: 'tree',
+  supportAngle: 50,
+  supportTopZDistance: 0.3,
+  supportBottomZDistance: 0.3,
+  supportInterfaceLayers: 3,
+  supportInterfaceSpacing: 0.25,
+  supportBasePatternSpacing: 3,
   speedMmS: 60,
   speedMode: 'auto',
-  brimWidth: 3,
+  brimWidth: 0,
   plateType: 'Textured PEI Plate'
 }
 
