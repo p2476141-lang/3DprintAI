@@ -212,6 +212,12 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
                   <option value="everywhere">Везде</option>
                 </select>
               </label>
+              <label className="field-label">Печать
+                <label className="printer-settings-check">
+                  <input type="checkbox" checked={Boolean(draft.printGcodeOnly)} onChange={(event) => set('printGcodeOnly', event.target.checked)} />
+                  Отправлять G-code напрямую, без 3MF
+                </label>
+              </label>
               <label className="field-label">Стол
                 <select value={draft.plateType} onChange={(event) => set('plateType', event.target.value as PrintSettings['plateType'])}>
                   <option>Textured PEI Plate</option>

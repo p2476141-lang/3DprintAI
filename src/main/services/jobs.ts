@@ -77,7 +77,7 @@ export class JobService {
     }
     const amsMapping = ams.mapping
     const amsSlotIndex = amsMapping?.[0] ?? null
-    const printPath = slice.threeMfPath ?? slice.gcodePath
+    const printPath = slice.settings.printGcodeOnly ? slice.gcodePath : (slice.threeMfPath ?? slice.gcodePath)
     if (!printPath) throw new JobError('slice_not_ready', 'У слайса нет файла для печати.')
     const gcodePath = this.projects.resolveProjectFile(project.id, printPath)
     const info = await stat(gcodePath)
@@ -282,7 +282,8 @@ export class JobService {
     }
     const ids = [...new Set(deviceIds)].filter(Boolean).slice(0, 16)
     if (ids.length === 0) throw new JobError('no_targets', 'Не выбрано ни одного принтера.')
-    const printPath = slice.threeMfPath ?? slice.gcodePath!
+    const printPath = slice.settings.printGcodeOnly ? slice.gcodePath : (slice.threeMfPath ?? slice.gcodePath)
+    if (!printPath) throw new JobError('slice_not_ready', 'У слайса нет файла для печати.')
     const gcodePath = this.projects.resolveProjectFile(project.id, printPath)
     const gcodeInfo = await stat(gcodePath)
     const gcodeSha = await sha256File(gcodePath)
@@ -449,7 +450,16 @@ export class JobService {
       this.lastState.set(job.id, state)
       changed = true
       if (state === 'FAILED' || state === 'CANCELLED') {
-        return { ...job, status: state === 'FAILED' ? 'failed' : 'cancelled', telemetryState: state, updatedAt: new Date().toISOString() }
+        // An uploaded file is not the failed print: the printer may still
+        // report FAILED from the previous job. Only fail jobs that were
+        // actually starting/printing or whose file is the active one.
+        if (job.status !== 'uploaded' && job.status !== 'attention') {
+          return { ...job, status: state === 'FAILED' ? 'failed' : 'cancelled', telemetryState: state, updatedAt: new Date().toISOString() }
+        }
+        if (activeName && isCurrentJob(job)) {
+          return { ...job, status: state === 'FAILED' ? 'failed' : 'cancelled', telemetryState: state, updatedAt: new Date().toISOString() }
+        }
+        return job
       }
       if (state === 'RUNNING' || state === 'PAUSE' || state === 'PREPARE') {
         if (job.status === 'printing' || job.status === 'starting') {

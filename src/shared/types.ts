@@ -376,6 +376,7 @@ export interface PrintSettings {
   supportBasePatternSpacing?: number
   bridgeSpeed?: number
   bridgeFlow?: number
+  printGcodeOnly?: boolean
   flowRatio?: number
   pressureAdvance?: number
   retractionLength?: number
