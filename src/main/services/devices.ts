@@ -77,6 +77,8 @@ export class DeviceManager {
   private ephemeralCodes = new Map<string, string>()
   private lastDiscovery: DeviceDiscoveryResult | null = null
   private listeners: Array<(devices: PrinterDevice[]) => void> = []
+  private reconnectTimers = new Map<string, NodeJS.Timeout>()
+  private reconnectAttempts = new Map<string, number>()
 
   constructor(
     userDataRoot: string,
@@ -811,9 +813,11 @@ export class DeviceManager {
         active.connection = state
         active.message = message
         if (state === 'online') {
+          this.reconnectAttempts.delete(deviceId)
           device.lastSeenAt = new Date().toISOString()
           void this.persist().catch(() => undefined)
         }
+        if (state === 'error') this.scheduleReconnect(deviceId)
         this.emitChange()
       },
       onTelemetry: (telemetry) => {
@@ -867,9 +871,35 @@ export class DeviceManager {
     }
   }
 
+  /**
+   * MQTT can drop during a long print (router reboot, Wi-Fi hiccup, sleep).
+   * Without this the app stayed in `error` forever with frozen telemetry
+   * showing "Печать идёт 37%" after the print was already finished.
+   */
+  private scheduleReconnect(deviceId: string): void {
+    if (this.reconnectTimers.has(deviceId)) return
+    const attempt = (this.reconnectAttempts.get(deviceId) ?? 0) + 1
+    this.reconnectAttempts.set(deviceId, attempt)
+    const delay = Math.min(30_000, 2_000 * attempt)
+    const timer = setTimeout(() => {
+      this.reconnectTimers.delete(deviceId)
+      const runtime = this.runtimeFor(deviceId)
+      if (runtime.connection === 'online' || runtime.connection === 'connecting') return
+      void this.connect(deviceId).catch(() => this.scheduleReconnect(deviceId))
+    }, delay)
+    timer.unref?.()
+    this.reconnectTimers.set(deviceId, timer)
+  }
+
   async disconnect(deviceId: string): Promise<PrinterDevice> {
     const stored = this.stored(deviceId)
     const runtime = this.runtimeFor(deviceId)
+    const pendingReconnect = this.reconnectTimers.get(deviceId)
+    if (pendingReconnect) {
+      clearTimeout(pendingReconnect)
+      this.reconnectTimers.delete(deviceId)
+    }
+    this.reconnectAttempts.delete(deviceId)
     if (runtime.client) {
       await runtime.client.disconnect().catch(() => undefined)
       runtime.client = null
@@ -895,6 +925,7 @@ export class DeviceManager {
       } catch (error) {
         runtime.connection = classifyDeviceError(error)
         runtime.message = error instanceof Error ? error.message : String(error)
+        if (runtime.connection === 'error') this.scheduleReconnect(device.id)
       }
     }
     await this.persist().catch(() => undefined)
@@ -947,6 +978,8 @@ export class DeviceManager {
   }
 
   async shutdown(): Promise<void> {
+    for (const timer of this.reconnectTimers.values()) clearTimeout(timer)
+    this.reconnectTimers.clear()
     for (const runtime of this.runtime.values()) {
       if (runtime.client) await runtime.client.disconnect().catch(() => undefined)
       runtime.client = null

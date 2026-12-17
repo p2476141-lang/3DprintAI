@@ -514,6 +514,20 @@ function PrintStatusBar({ device, job }: { device?: PrinterDevice; job: PrintJob
   const state = telemetry.gcodeState?.toUpperCase() ?? null
   const active = state === 'PREPARE' || state === 'RUNNING' || state === 'PAUSE' || job.status === 'starting' || job.status === 'printing'
   if (!active) return null
+  if (device.connection !== 'online') {
+    return (
+      <div className="main-print-status">
+        <div className="main-print-status-head">
+          <span className="main-print-status-dot" />
+          <strong>Нет связи с принтером</strong>
+          <span className="main-print-status-device">{device.name}</span>
+        </div>
+        <div className="main-print-status-meta">
+          <span>Последние данные: {Math.max(0, Math.min(100, telemetry.progress ?? 0))}% · слой {telemetry.layer}/{telemetry.totalLayers}</span>
+        </div>
+      </div>
+    )
+  }
   const label = state === 'PAUSE' ? 'Пауза' : state === 'PREPARE' ? 'Подготовка' : 'Печать идёт'
   const progress = Math.max(0, Math.min(100, telemetry.progress ?? 0))
   return (

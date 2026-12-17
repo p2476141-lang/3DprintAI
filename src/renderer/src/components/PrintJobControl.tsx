@@ -38,7 +38,7 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
   const validationOk = slice?.validation?.status === 'valid'
   const uploadable = ['prepared', 'failed', 'attention'].includes(job.status)
   const startable = job.status === 'uploaded' || job.status === 'completed'
-  const active = (job.status === 'starting' || job.status === 'printing') && !remotelyFinished
+  const active = online && (job.status === 'starting' || job.status === 'printing') && !remotelyFinished
   const effectivelyCompleted = job.status === 'completed' || remotelyFinished
   const offlineHint = !device
     ? 'Устройство задания не найдено'
@@ -120,6 +120,10 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
   } else if (active) {
     label = compact ? 'Печать' : job.status === 'starting' ? 'Запускается…' : 'Печать идёт'
     icon = <LoaderCircle size={16} className="spin" />
+    disabled = true
+  } else if (!online && (job.status === 'starting' || job.status === 'printing') && !remotelyFinished) {
+    label = compact ? 'Нет связи' : 'Нет связи с принтером'
+    icon = <AlertCircle size={16} />
     disabled = true
   } else if (job.status === 'completed' || effectivelyCompleted) {
     label = compact ? 'Готово' : 'Печать завершена'
