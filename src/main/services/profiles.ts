@@ -294,7 +294,7 @@ export class ProfileRepository {
       travelSpeed: clamp(speeds.travel, 200, 500),
       initialLayerSpeed: clamp(speeds.initialLayer, 20, 60),
       bridgeSpeed: petg ? 30 : clamp(speeds.bridge, 20, 60),
-      bridgeFlow: petg ? 1.15 : undefined,
+      bridgeFlow: petg ? 1.1 : undefined,
       supportSpeed: clamp(speeds.support, 30, 120),
       supportInterfaceSpeed: petg ? 40 : undefined,
       maxVolumetricSpeed: petg ? 12 : material.type === 'PLA' ? 15 : 8,
@@ -312,6 +312,9 @@ export class ProfileRepository {
       supportInterfaceSpacing: 0.2,
       supportInterfacePattern: 'concentric' as const,
       supportIroning: true,
+      // The interface stops ~1.9 mm short of the wall with XY distance 0.5;
+      // the bridge there is printed over air. Move it closer to the wall.
+      supportObjectXyDistance: 0.25,
       supportBasePatternSpacing: 3
     }
   }
@@ -385,6 +388,7 @@ export class ProfileRepository {
     if (settings.supportInterfaceSpacing != null) data.support_interface_spacing = String(settings.supportInterfaceSpacing)
     if (settings.supportInterfacePattern) data.support_interface_pattern = settings.supportInterfacePattern
     if (settings.supportIroning != null) data.support_ironing = settings.supportIroning ? '1' : '0'
+    if (settings.supportObjectXyDistance != null) data.support_object_xy_distance = String(settings.supportObjectXyDistance)
     if (settings.supportBasePatternSpacing != null) data.support_base_pattern_spacing = String(settings.supportBasePatternSpacing)
     if (settings.supportTopZDistance != null) data.support_top_z_distance = String(settings.supportTopZDistance)
     data.brim_type = settings.brimWidth > 0 ? 'outer_only' : 'no_brim'

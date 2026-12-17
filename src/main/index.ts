@@ -431,8 +431,9 @@ function registerIpc(): void {
             supportInterfaceSpacing: 0.2,
             supportInterfacePattern: 'concentric' as const,
             supportIroning: true,
+            supportObjectXyDistance: 0.25,
             bridgeSpeed: 30,
-            bridgeFlow: 1.15,
+            bridgeFlow: 1.1,
             supportBasePatternSpacing: 3
           }
       const updated = await updateActivePrinterSettings(patch)
