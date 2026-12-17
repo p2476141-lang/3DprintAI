@@ -286,6 +286,9 @@ export class ProfileRepository {
     // The previous "smart" preset pushed 12 mm³/s and 500 mm/s travel; the
     // quality dropped immediately, so keep a proven quality envelope.
     return {
+      // Manual: otherwise the adaptive planner overwrites these speeds on
+      // every slice (it forced travel 500 mm/s back after the PETG preset).
+      speedMode: 'manual',
       outerWallSpeed: petg ? 50 : clamp(speeds.outerWall, 35, 120),
       innerWallSpeed: petg ? 75 : clamp(speeds.innerWall, 45, 180),
       infillSpeed: petg ? 90 : clamp(speeds.infill, 60, 220),
@@ -293,6 +296,7 @@ export class ProfileRepository {
       initialLayerSpeed: clamp(speeds.initialLayer, 20, 60),
       bridgeSpeed: clamp(speeds.bridge, 20, 60),
       supportSpeed: petg ? 50 : clamp(speeds.support, 30, 120),
+      supportInterfaceSpeed: petg ? 40 : undefined,
       maxVolumetricSpeed: petg ? 6 : material.type === 'PLA' ? 15 : 8,
       retractionLength: petg ? 1.2 : 0.8,
       retractionSpeed: petg ? 40 : 35,

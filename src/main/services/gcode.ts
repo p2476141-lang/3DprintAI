@@ -455,6 +455,31 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
   if (f.bridgeMoves > 0 && f.maxFlowMm3S > flowLimit) {
     recommendations.push('На мостах снизьте скорость и проверьте bridge flow — иначе будет провис.')
   }
+  // PETG stringing ("волосы"): fast travel and high flow pull threads out of
+  // the nozzle. These checks catch the 12 mm³/s preset that caused it.
+  let stringingRisk = 0
+  if (settings && /PETG/i.test(material.type)) {
+    const flowSetting = settings.maxVolumetricSpeed ?? 12
+    if (flowSetting > 8) {
+      stringingRisk += 1
+      issues.push({ code: 'petg_flow_high', severity: 'warning', title: 'Поток PETG завышен', description: `Ограничение потока ${flowSetting} мм³/с. Для PETG держите 5–6 мм³/с — иначе сопло тянет нить и появляются наплывы.` })
+      recommendations.push(`Поток ${flowSetting} мм³/с для PETG завышен: снизьте до 5–6 мм³/с.`)
+    }
+    if ((settings.travelSpeed ?? 0) > 350) {
+      stringingRisk += 1
+      issues.push({ code: 'petg_travel_fast', severity: 'warning', title: 'Быстрые холостые ходы', description: `Travel ${settings.travelSpeed} мм/с. Для PETG 300 мм/с и ниже — иначе сопло рвёт нить в паутину.` })
+      recommendations.push(`Travel ${settings.travelSpeed} мм/с для PETG снизьте до 300 мм/с.`)
+    }
+    if ((settings.retractionLength ?? 0.8) < 1) {
+      stringingRisk += 1
+      issues.push({ code: 'petg_retraction_short', severity: 'warning', title: 'Короткий ретракт', description: `Ретракт ${settings.retractionLength ?? 0.8} мм. Для PETG нужно 1,2–1,5 мм, иначе остаются нити.` })
+      recommendations.push('Увеличьте ретракт для PETG до 1,2–1,5 мм.')
+    }
+    if ((settings.nozzleTemp ?? 240) > 240) {
+      stringingRisk += 1
+      issues.push({ code: 'petg_temp_high', severity: 'info', title: 'Температура выше 240 °C', description: `Сопло ${settings.nozzleTemp} °C. Для PETG 235 °C даёт меньше потёков и паутины.` })
+    }
+  }
   const smartLayers = printedLayers.map((layer) => ({
     ...layer,
     risk: layer.timeSeconds < coldLimit ? 'cold' as const : layer.timeSeconds > hotLimit ? 'hot' as const : 'ok' as const
@@ -462,7 +487,8 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
   const score = Math.max(0, Math.min(100, Math.round(100
     - Math.min(40, coldLayers * 6)
     - Math.min(30, Math.max(0, f.maxFlowMm3S - flowLimit) * 5)
-    - Math.min(20, Math.max(0, supportShare - 0.4) * 50))))
+    - Math.min(20, Math.max(0, supportShare - 0.4) * 50)
+    - Math.min(20, stringingRisk * 5))))
   const smart: GcodeSmartAnalysis = {
     score,
     minLayerTime: Number(minLayerTime.toFixed(1)),
