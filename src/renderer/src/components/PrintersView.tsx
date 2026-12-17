@@ -1174,6 +1174,17 @@ function DeviceCard(props: DeviceCardProps): JSX.Element {
   const editing = editDraft !== null
   const maintenanceOverdue = maintenance?.tasks.filter((task) => task.status === 'overdue').length ?? 0
   const maintenanceSoon = maintenance?.tasks.filter((task) => task.status === 'due_soon' || task.status === 'not_done').length ?? 0
+  const hourTask = maintenance?.tasks
+    .filter((task) => Boolean(task.task.interval?.hours))
+    .map((task) => {
+      const interval = task.task.interval?.hours ?? 0
+      const start = task.hoursAtLastService ?? 0
+      const due = task.nextDueHours ?? start + interval
+      return { task, start, due, total: Math.max(0.1, due - start) }
+    })
+    .sort((left, right) => (left.due - (maintenance?.hours ?? 0)) - (right.due - (maintenance?.hours ?? 0)))[0]
+  const hourRemaining = hourTask ? Math.max(0, hourTask.due - (maintenance?.hours ?? 0)) : 0
+  const hourPercent = hourTask ? Math.max(0, Math.min(100, (((maintenance?.hours ?? 0) - hourTask.start) / hourTask.total) * 100)) : 0
 
   return (
     <article className={`printers-device${active ? ' printers-device-active' : ''}`}>
@@ -1203,6 +1214,13 @@ function DeviceCard(props: DeviceCardProps): JSX.Element {
               ? `${maintenance.tasks.length} работ · ${maintenanceOverdue > 0 ? `${maintenanceOverdue} просрочено` : maintenanceSoon > 0 ? `${maintenanceSoon} требуют внимания` : 'по регламенту'}`
               : 'регламент не загружен'}
           </small>
+          {hourTask && (
+            <div className="printers-hours-bar">
+              <div className="printers-hours-bar-head"><span>Наработка {maintenance?.hours.toFixed(1)} ч</span><b>осталось {hourRemaining.toFixed(1)} ч</b></div>
+              <div className={`maintenance-progress-bar ${hourPercent >= 100 ? 'overdue' : ''}`}><span style={{ width: `${hourPercent}%` }} /></div>
+              <small>{hourTask.task.task.title} · {hourTask.total.toFixed(0)} ч</small>
+            </div>
+          )}
         </div>
       </div>
       {device.connectionMessage && (

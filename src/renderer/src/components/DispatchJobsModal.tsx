@@ -46,6 +46,14 @@ export function DispatchJobsModal({ initialJob = null, jobs, slices, devices, ex
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<JobDispatchResult | null>(null)
+  const busyDeviceIds = useMemo(
+    () => new Set(existingJobs.filter((job) => ['prepared', 'uploaded', 'starting', 'printing'].includes(job.status)).map((job) => job.deviceId)),
+    [existingJobs]
+  )
+  const freeDevice = useMemo(
+    () => compatible.find((device) => device.connection === 'online' && !busyDeviceIds.has(device.id)) ?? null,
+    [compatible, busyDeviceIds]
+  )
 
   useEffect(() => {
     setResult(null)
@@ -63,12 +71,12 @@ export function DispatchJobsModal({ initialJob = null, jobs, slices, devices, ex
     })
   }
 
-  async function dispatch(upload: boolean): Promise<void> {
+  async function dispatch(upload: boolean, targetIds: string[] = [...selected]): Promise<void> {
     if (busy || !slice) return
-    if (selected.size === 0) { notify('error', 'Выберите хотя бы один принтер.'); return }
+    if (targetIds.length === 0) { notify('error', 'Выберите хотя бы один принтер.'); return }
     setBusy(true)
     try {
-      const response = await window.api.dispatchJob(slice.id, [...selected], upload)
+      const response = await window.api.dispatchJob(slice.id, targetIds, upload)
       if (!response.ok || !response.data) {
         notify('error', response.error ?? 'Не удалось отправить задание.')
         return
@@ -158,11 +166,19 @@ export function DispatchJobsModal({ initialJob = null, jobs, slices, devices, ex
         )}
 
         <div className="dispatch-actions">
+          {freeDevice && (
+            <button className="secondary-button" onClick={() => void dispatch(true, [freeDevice.id])} disabled={busy || !slice}>
+              <Printer size={15} /> На свободный: {freeDevice.name}
+            </button>
+          )}
           <button className="secondary-button" onClick={() => void dispatch(false)} disabled={busy || selected.size === 0 || !slice}>Только создать задания</button>
           <button className="primary-button" onClick={() => void dispatch(true)} disabled={busy || selected.size === 0 || !slice}>
             {busy ? <LoaderCircle size={15} className="spin" /> : <Upload size={15} />} Создать и загрузить
           </button>
         </div>
+        {!freeDevice && compatible.length > 0 && (
+          <div className="dispatch-note"><AlertCircle size={14} /><div>Свободных принтеров с этим профилем сейчас нет. Можно выбрать принтер вручную или подождать, пока освободится.</div></div>
+        )}
       </div>
     </div>
   )
