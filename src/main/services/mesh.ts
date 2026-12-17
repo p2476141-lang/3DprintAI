@@ -735,19 +735,19 @@ for (const x of [0, 90, 180, 270]) {
 export interface AutoOrientResult {
   positions: Float32Array
   rotation: { x: number; y: number; z: number }
-  before: { overhangPercent: number; height: number }
-  after: { overhangPercent: number; height: number }
+  before: { overhangPercent: number; height: number; bottomArea: number }
+  after: { overhangPercent: number; height: number; bottomArea: number }
 }
 
 export function autoOrient(positions: Float32Array, overhangAngle = 45, plateCenter: { x: number; y: number } = { x: 0, y: 0 }): AutoOrientResult {
   const beforeAnalysis = analyzeMesh(positions, overhangAngle)
-  const before = { overhangPercent: beforeAnalysis.overhangPercent, height: beforeAnalysis.dimensions.z }
-  let bestRotation = { x: 0, y: 0, z: 0 }
   const normalized = transformMesh(positions, { dropToBed: true, centerXY: true, centerXYTarget: plateCenter })
-  let bestPositions = normalized
-  const baseMetrics = quickSupportMetrics(normalized, Math.cos((overhangAngle * Math.PI) / 180))
-  let bestScore = baseMetrics.overhangArea * 2.0 + baseMetrics.height * 3.0 + Math.max(0, 300 - baseMetrics.footprint) * 0.02
   const cosLimit = Math.cos((overhangAngle * Math.PI) / 180)
+  const baseMetrics = quickSupportMetrics(normalized, cosLimit)
+  const before = { overhangPercent: beforeAnalysis.overhangPercent, height: beforeAnalysis.dimensions.z, bottomArea: Math.round(baseMetrics.contactArea) }
+  let bestRotation = { x: 0, y: 0, z: 0 }
+  let bestPositions = normalized
+  let bestScore = orientationScore(baseMetrics, 0)
   for (const [rx, ry, rz] of ORIENT_CANDIDATES) {
     if (rx === 0 && ry === 0 && rz === 0) continue
     // Skip combinations that are equivalent to a pure in-plane Z rotation:
@@ -760,7 +760,7 @@ export function autoOrient(positions: Float32Array, overhangAngle = 45, plateCen
     const metrics = quickSupportMetrics(rotated, cosLimit)
     // Support area dominates; a compact, lower model is preferred when close.
     // A small rotation penalty prevents ties from changing a good orientation.
-    const score = metrics.overhangArea * 2.0 + metrics.height * 3.0 + Math.max(0, 300 - metrics.footprint) * 0.02 + 0.5
+    const score = orientationScore(metrics, 0.5)
     if (score < bestScore - 0.001) {
       bestScore = score
       bestRotation = { x: rx, y: ry, z: rz }
@@ -768,18 +768,27 @@ export function autoOrient(positions: Float32Array, overhangAngle = 45, plateCen
     }
   }
   const afterAnalysis = analyzeMesh(bestPositions, overhangAngle)
+  const afterMetrics = quickSupportMetrics(bestPositions, cosLimit)
   return {
     positions: bestPositions,
     rotation: bestRotation,
     before,
-    after: { overhangPercent: afterAnalysis.overhangPercent, height: afterAnalysis.dimensions.z }
+    after: { overhangPercent: afterAnalysis.overhangPercent, height: afterAnalysis.dimensions.z, bottomArea: Math.round(afterMetrics.contactArea) }
   }
 }
 
-function quickSupportMetrics(positions: Float32Array, cosLimit: number): { overhangArea: number; height: number; footprint: number } {
+function orientationScore(metrics: { overhangArea: number; height: number; footprint: number; contactArea: number }, bias: number): number {
+  // A part standing on a thin edge (e.g. 80 mm² out of 1080 mm²) is unstable,
+  // even when that orientation formally has fewer overhangs. Reject it.
+  const stable = metrics.contactArea >= Math.max(50, metrics.footprint * 0.2)
+  return metrics.overhangArea * 2.0 + metrics.height * 3.0 + Math.max(0, 300 - metrics.footprint) * 0.02 + (stable ? 0 : 10000) + bias
+}
+
+function quickSupportMetrics(positions: Float32Array, cosLimit: number): { overhangArea: number; height: number; footprint: number; contactArea: number } {
   const b = boundsOfPositions(positions)
   let area = 0
   let footprint = 0
+  let contactArea = 0
   for (let i = 0; i < positions.length; i += 9) {
     const ax = positions[i], ay = positions[i + 1], az = positions[i + 2]
     const bx = positions[i + 3], by = positions[i + 4], bz = positions[i + 5]
@@ -794,8 +803,9 @@ function quickSupportMetrics(positions: Float32Array, cosLimit: number): { overh
     const triArea = len / 2
     if (nz / len < -cosLimit && Math.max(az, bz, cz) > b.min.z + 0.25) area += triArea
     footprint += triArea * Math.abs(nz / len)
+    if (nz / len < -0.5 && Math.max(az, bz, cz) <= b.min.z + 0.05) contactArea += triArea
   }
-  return { overhangArea: area, height: b.size.z, footprint }
+  return { overhangArea: area, height: b.size.z, footprint, contactArea }
 }
 
 export function meshToBinarySTL(positions: Float32Array, solidName = '3dprintai'): Buffer {

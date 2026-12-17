@@ -425,10 +425,14 @@ function registerIpc(): void {
             supports: 'tree' as const,
             supportAngle: angle,
             supportPlacement: 'buildplate' as const,
-            supportTopZDistance: 0.3,
+            supportTopZDistance: 0.2,
             supportBottomZDistance: 0.3,
-            supportInterfaceLayers: 3,
-            supportInterfaceSpacing: 0.25,
+            supportInterfaceLayers: 4,
+            supportInterfaceSpacing: 0.2,
+            supportInterfacePattern: 'concentric' as const,
+            supportIroning: true,
+            bridgeSpeed: 30,
+            bridgeFlow: 1.15,
             supportBasePatternSpacing: 3
           }
       const updated = await updateActivePrinterSettings(patch)

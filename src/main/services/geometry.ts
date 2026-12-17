@@ -220,7 +220,7 @@ export class GeometryService {
         modelId: model.id,
         version,
         createdVersion: false,
-        summary: `Ориентация уже оптимальна: нависания ${version.analysis.overhangPercent.toFixed(1)}%, высота ${version.analysis.dimensions.z.toFixed(1)} мм.`,
+        summary: `Ориентация уже оптимальна: нависания ${version.analysis.overhangPercent.toFixed(1)}%, высота ${version.analysis.dimensions.z.toFixed(1)} мм, пятно контакта ${oriented.after.bottomArea} мм².`,
         details: { rotation: oriented.rotation, before: oriented.before, after: oriented.after }
       }
     }
@@ -232,7 +232,7 @@ export class GeometryService {
       version: next,
       createdVersion: true,
       summary: rotationChanged
-        ? `Ориентация изменена (${oriented.rotation.x}°/${oriented.rotation.y}°/${oriented.rotation.z}°). Нависания: ${oriented.before.overhangPercent.toFixed(1)}% → ${oriented.after.overhangPercent.toFixed(1)}%, высота ${newBounds.size.z.toFixed(1)} мм.`
+        ? `Ориентация изменена (${oriented.rotation.x}°/${oriented.rotation.y}°/${oriented.rotation.z}°). Нависания: ${oriented.before.overhangPercent.toFixed(1)}% → ${oriented.after.overhangPercent.toFixed(1)}%, высота ${newBounds.size.z.toFixed(1)} мм, пятно контакта ${oriented.before.bottomArea} → ${oriented.after.bottomArea} мм².`
         : 'Модель выровнена по столу без изменения ориентации.',
       details: { rotation: oriented.rotation, before: oriented.before, after: oriented.after }
     }

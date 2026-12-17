@@ -373,6 +373,8 @@ export interface PrintSettings {
   supportBottomZDistance?: number
   supportInterfaceLayers?: number
   supportInterfaceSpacing?: number
+  supportInterfacePattern?: 'auto' | 'rectilinear' | 'concentric' | 'rectilinear_interlaced' | 'grid' | 'spiralinset'
+  supportIroning?: boolean
   supportBasePatternSpacing?: number
   bridgeSpeed?: number
   bridgeFlow?: number

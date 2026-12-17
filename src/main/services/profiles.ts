@@ -294,7 +294,8 @@ export class ProfileRepository {
       infillSpeed: petg ? 90 : clamp(speeds.infill, 60, 220),
       travelSpeed: petg ? 300 : clamp(speeds.travel, 200, 500),
       initialLayerSpeed: clamp(speeds.initialLayer, 20, 60),
-      bridgeSpeed: clamp(speeds.bridge, 20, 60),
+      bridgeSpeed: petg ? 30 : clamp(speeds.bridge, 20, 60),
+      bridgeFlow: petg ? 1.15 : undefined,
       supportSpeed: petg ? 50 : clamp(speeds.support, 30, 120),
       supportInterfaceSpeed: petg ? 40 : undefined,
       maxVolumetricSpeed: petg ? 6 : material.type === 'PLA' ? 15 : 8,
@@ -302,11 +303,16 @@ export class ProfileRepository {
       retractionSpeed: petg ? 40 : 35,
       zHop: petg ? 0.6 : 0.4,
       nozzleTemp: petg ? 235 : current.nozzleTemp,
+      // The layer above support is sliced as a bridge. Closer gap, 4 dense
+      // concentric interface layers and support ironing make it sit on a flat
+      // surface; bridge flow 1.15 squishes those lines together.
       supportAngle: 50,
-      supportTopZDistance: 0.3,
+      supportTopZDistance: petg ? 0.2 : 0.3,
       supportBottomZDistance: 0.3,
-      supportInterfaceLayers: 3,
-      supportInterfaceSpacing: 0.25,
+      supportInterfaceLayers: 4,
+      supportInterfaceSpacing: 0.2,
+      supportInterfacePattern: 'concentric' as const,
+      supportIroning: true,
       supportBasePatternSpacing: 3
     }
   }
@@ -378,6 +384,8 @@ export class ProfileRepository {
     if (settings.supportPlacement) data.support_on_build_plate_only = settings.supportPlacement === 'everywhere' ? '0' : '1'
     if (settings.supportInterfaceLayers != null) data.support_interface_top_layers = String(settings.supportInterfaceLayers)
     if (settings.supportInterfaceSpacing != null) data.support_interface_spacing = String(settings.supportInterfaceSpacing)
+    if (settings.supportInterfacePattern) data.support_interface_pattern = settings.supportInterfacePattern
+    if (settings.supportIroning != null) data.support_ironing = settings.supportIroning ? '1' : '0'
     if (settings.supportBasePatternSpacing != null) data.support_base_pattern_spacing = String(settings.supportBasePatternSpacing)
     if (settings.supportTopZDistance != null) data.support_top_z_distance = String(settings.supportTopZDistance)
     data.brim_type = settings.brimWidth > 0 ? 'outer_only' : 'no_brim'

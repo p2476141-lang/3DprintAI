@@ -501,8 +501,8 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
     recommendations
   }
   if (settings && settings.supports !== 'off') {
-    if ((settings.supportTopZDistance ?? 0.2) < 0.25) {
-      issues.push({ code: 'support_gap_small', severity: 'warning', title: 'Поддержки прилипнут', description: `Верхний зазор ${settings.supportTopZDistance ?? 0.2} мм. Для PETG безопаснее 0,3 мм.` })
+    if ((settings.supportTopZDistance ?? 0.2) < 0.15) {
+      issues.push({ code: 'support_gap_small', severity: 'warning', title: 'Поддержки прилипнут', description: `Верхний зазор ${settings.supportTopZDistance ?? 0.2} мм. Для PETG рабочий диапазон 0,15–0,3 мм; меньше 0,15 — прилипнут.` })
     }
     if ((settings.supportInterfaceSpacing ?? 0.2) < 0.2) {
       issues.push({ code: 'support_interface_dense', severity: 'info', title: 'Плотный интерфейс поддержек', description: `Шаг интерфейса ${settings.supportInterfaceSpacing} мм: поверхность глаже, но отрывать труднее.` })

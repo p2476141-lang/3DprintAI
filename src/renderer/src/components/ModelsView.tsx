@@ -70,7 +70,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
       onProject(result.data.project)
       const summary = result.data.supports === 'off'
         ? `Нависания ${result.data.overhang.toFixed(1)}% — поддержки отключены.`
-        : `Поддержки: дерево, ${result.data.supports === 'tree' ? '55°' : '50°'}, только от стола, зазор 0,3 мм.`
+        : `Поддержки: дерево, ${result.data.supports === 'tree' ? '55°' : '50°'}, только от стола, зазор 0,2 мм, 4 слоя интерфейса concentric с проглаживанием, bridge 30 / flow 1,15.`
       setLastAction(summary)
       setSmartOpen(false)
       notify('success', summary)
@@ -143,7 +143,12 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
         const nextActive = nextModel?.activeVersionId
         if (!nextActive || nextActive === beforeVersionId) {
           // Already optimal: the same button returns the original orientation.
-          const fallback = model.versions.find((v) => v.label === 'Исходная модель' && v.id !== beforeVersionId)
+          const currentAnalysis = version?.analysis
+          const fallback = model.versions.find((v) => v.label === 'Исходная модель' && v.id !== beforeVersionId &&
+            (!currentAnalysis || Math.abs(v.analysis.overhangPercent - currentAnalysis.overhangPercent) > 0.2 ||
+              v.analysis.dimensions.x !== currentAnalysis.dimensions.x ||
+              v.analysis.dimensions.y !== currentAnalysis.dimensions.y ||
+              v.analysis.dimensions.z !== currentAnalysis.dimensions.z))
           if (fallback) {
             setOrientationToggle({ modelId: model.id, bestVersionId: beforeVersionId, previousVersionId: fallback.id })
             const switched = await window.api.activateVersion(model.id, fallback.id)
