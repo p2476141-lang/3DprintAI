@@ -27,7 +27,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   const [newProjectOpen, setNewProjectOpen] = useState(false)
   const [smartOpen, setSmartOpen] = useState(false)
   const [lastAction, setLastAction] = useState<string | null>(null)
-  const [undoVersion, setUndoVersion] = useState<{ modelId: string; versionId: string; version: number } | null>(null)
   const sortedModels = useMemo(
     () => [...project.models].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
     [project.models]
@@ -44,43 +43,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   useEffect(() => {
     setProjectNameDraft(project.name)
   }, [project.name])
-
-  function rememberOrientationUndo(projectAfter: ProjectState, modelId: string, previousVersionId: string | undefined): void {
-    if (!previousVersionId) return
-    const target = projectAfter.models.find((item) => item.id === modelId)
-    if (!target || target.activeVersionId === previousVersionId) return
-    const previous = target.versions.find((item) => item.id === previousVersionId)
-    if (previous) setUndoVersion({ modelId, versionId: previous.id, version: previous.version })
-  }
-
-  async function undoOrientation(): Promise<void> {
-    if (!undoVersion) return
-    const target = undoVersion
-    setBusy(`version-${target.versionId}`)
-    const result = await window.api.activateVersion(target.modelId, target.versionId)
-    setBusy(null)
-    if (result.ok && result.data) {
-      onProject(result.data)
-      setSelectedVersionId(target.versionId)
-      setUndoVersion(null)
-      setLastAction(`Ориентация отменена — возвращена версия v${target.version}.`)
-      notify('success', `Ориентация отменена, активна версия v${target.version}.`)
-    } else notify('error', result.error ?? 'Не удалось вернуть предыдущую версию.')
-  }
-
-  async function reorientForSupports(): Promise<void> {
-    const previousVersionId = version?.id
-    setBusy('orient')
-    const result = await window.api.autoOrientModel(project.activeModelId ?? undefined)
-    setBusy(null)
-    if (result.ok && result.data) {
-      onProject(result.data.project)
-      setLastAction(result.data.summary)
-      setSmartOpen(false)
-      rememberOrientationUndo(result.data.project, project.activeModelId ?? '', previousVersionId)
-      notify('success', `${result.data.summary} Теперь нажмите «Умные поддержки», чтобы подобрать режим под новую ориентацию.`)
-    } else notify('error', result.error ?? 'Не удалось переориентировать модель.')
-  }
 
   async function applySmartSupports(): Promise<void> {
     setBusy('supports')
@@ -138,7 +100,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
 
   async function orient(): Promise<void> {
     if (!model) return
-    const previousVersionId = version?.id
     setBusy('orient')
     const result = await window.api.autoOrientModel(model.id)
     setBusy(null)
@@ -146,7 +107,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
       onProject(result.data.project)
       setSelectedVersionId(result.data.project.models.find((m) => m.id === model.id)?.activeVersionId)
       setLastAction(result.data.summary)
-      rememberOrientationUndo(result.data.project, model.id, previousVersionId)
       notify('success', result.data.summary)
     }
     else notify('error', result.error ?? 'Не удалось подобрать ориентацию.')
@@ -267,11 +227,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
         <div className="models-action-result">
           <CheckCircle2 size={16} />
           <div><strong>Последнее действие</strong><span>{lastAction}</span></div>
-          {undoVersion && undoVersion.modelId === model?.id && (
-            <button className="secondary-button" onClick={() => void undoOrientation()} disabled={busy !== null}>
-              {busy === `version-${undoVersion.versionId}` ? <LoaderCircle size={14} className="spin" /> : <RotateCcw size={14} />} Вернуть v{undoVersion.version}
-            </button>
-          )}
           <button className="icon-button" onClick={() => setLastAction(null)}>×</button>
         </div>
       )}
@@ -443,9 +398,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
             <div className="modal-head"><div><span className="eyebrow">Подготовка</span><h2>Умная подготовка</h2></div><button className="icon-button" onClick={() => setSmartOpen(false)}>×</button></div>
             <p className="smart-prep-copy">Выберите одно действие. После выполнения здесь появится результат, а модель обновится.</p>
             <div className="smart-prep-options">
-              <button className="smart-prep-option" onClick={() => void reorientForSupports()} disabled={busy !== null}>
-                <RotateCcw size={18} /><div><strong>Переориентировать</strong><span>Меньше нависаний и поддержек. Создаёт новую версию модели.</span></div>
-              </button>
               <button className="smart-prep-option" onClick={() => void applySmartSupports()} disabled={busy !== null}>
                 <Layers3 size={18} /><div><strong>Настроить поддержки</strong><span>Дерево от стола, зазор 0,3 мм, интерфейс 3 слоя.</span></div>
               </button>
