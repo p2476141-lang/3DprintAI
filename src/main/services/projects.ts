@@ -574,6 +574,8 @@ export class ProjectService {
     checkNumber('supportBottomZDistance', 0, 5, 'Нижний Z-зазор поддержки')
     checkNumber('supportInterfaceLayers', 0, 5, 'Интерфейсные слои поддержки')
     checkNumber('supportInterfaceSpacing', 0.1, 5, 'Шаг интерфейса поддержки')
+    checkNumber('supportObjectXyDistance', 0.05, 5, 'Боковой зазор поддержки')
+    if (next.supportInterfacePattern && !['auto', 'rectilinear', 'concentric', 'rectilinear_interlaced', 'grid', 'spiralinset'].includes(next.supportInterfacePattern)) throw new Error('Неизвестный узор интерфейса поддержки.')
     checkNumber('supportBasePatternSpacing', 0.2, 10, 'Шаг базового рисунка поддержки')
     checkNumber('bridgeSpeed', 5, 200, 'Скорость мостов')
     checkNumber('bridgeFlow', 0.5, 1.5, 'Поток мостов')
