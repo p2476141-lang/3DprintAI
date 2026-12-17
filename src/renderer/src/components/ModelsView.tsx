@@ -77,7 +77,10 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     setBusy(null)
     if (result.ok && result.data) {
       onProject(result.data)
-      setLastAction('Умная печать: PETG — стенка 50, заполнение 90, поток 6 мм³/с, ретракт 1,2 мм, travel 300.')
+      const materialType = data.materials.find((m) => m.id === project.materialId)?.type ?? ''
+      setLastAction(/PETG/i.test(materialType)
+        ? 'Умная печать (PETG): стенка 50, заполнение 90, поток 6 мм³/с, ретракт 1,2 мм, travel 300, 235 °C.'
+        : `Умная печать (${materialType || 'материал'}): скорости ограничены профилем, поток ${result.data.settings.maxVolumetricSpeed} мм³/с.`)
       setSmartOpen(false)
       notify('success', 'Умные настройки применены: скорости из профиля принтера, поток по материалу, щадящие поддержки. Переслайсьте модель.')
     } else notify('error', result.error ?? 'Не удалось применить умные настройки.')
