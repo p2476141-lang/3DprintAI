@@ -44,18 +44,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     setProjectNameDraft(project.name)
   }, [project.name])
 
-  async function generateSupports(): Promise<void> {
-    setBusy('supports-gen')
-    const result = await window.api.generateSupports(project.activeModelId ?? undefined)
-    setBusy(null)
-    if (result.ok && result.data) {
-      onProject(result.data.project)
-      setLastAction(result.data.summary)
-      setSmartOpen(false)
-      notify('success', result.data.summary)
-    } else notify('error', result.error ?? 'Не удалось построить свои поддержки.')
-  }
-
   async function reorientForSupports(): Promise<void> {
     setBusy('orient')
     const result = await window.api.autoOrientModel(project.activeModelId ?? undefined)

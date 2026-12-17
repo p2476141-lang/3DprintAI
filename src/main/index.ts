@@ -8,7 +8,6 @@ import { resourcesRoot, userDataRoot } from './paths'
 import { AIService } from './services/ai'
 import { PRINTERS } from './services/catalog'
 import { GeometryService } from './services/geometry'
-import { generateBreakawaySupports } from './services/supportGeometry'
 import { ProfileRepository } from './services/profiles'
 import { MaterialRepository } from './services/materials'
 import { ProjectService } from './services/projects'
@@ -438,39 +437,6 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('models:generate-supports', async (_event, modelId?: string) => {
-    try {
-      const project = projectService.getActive()
-      const model = modelId ? project.models.find((item) => item.id === modelId) : project.models.find((item) => item.id === project.activeModelId)
-      if (!model) throw new Error('Модель не найдена.')
-      const version = model.versions.find((item) => item.id === model.activeVersionId) ?? model.versions[0]
-      if (!version) throw new Error('У модели нет версии.')
-      const mesh = await projectService.readGeometry(project.id, model.id, version.id)
-      const positions = new Float32Array(mesh.buffer.buffer, mesh.buffer.byteOffset, mesh.buffer.byteLength / 4)
-      const generated = generateBreakawaySupports(positions, { angleDeg: project.settings.supportAngle ?? 50, gapMm: project.settings.supportTopZDistance ?? 0.3 })
-      if (generated.columns === 0) throw new Error(`Свои поддержки не построены: подходящих нависаний не найдено (пропущено ${generated.skipped}).`)
-      const merged = new Float32Array(positions.length + generated.positions.length)
-      merged.set(positions, 0)
-      merged.set(generated.positions, positions.length)
-      const next = await projectService.addVersion(project.id, model.id, merged, 'Свои поддержки')
-      await updateActivePrinterSettings({ supports: 'off' })
-      // Slicing reads the active device settings first; without this the
-      // generated breakaway columns and Orca tree supports are printed together.
-      if (project.deviceId) await devices.updateDevice(project.deviceId, { settings: { supports: 'off' } })
-      broadcastProject()
-      return {
-        ok: true,
-        data: {
-          project: projectService.getActive(),
-          versionId: next.id,
-          columns: generated.columns,
-          skipped: generated.skipped,
-          summary: `Построено ${generated.columns} отдельных опор, пропущено ${generated.skipped}. Поддержки слайсера отключены.`
-        }
-      }
-    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
-  })
-
   ipcMain.handle('models:repair', async (_event, modelId?: string) => {
     try {
       const result = await geometry.repair(modelId)
@@ -603,7 +569,6 @@ function registerIpc(): void {
       const project = projectService.getActive()
       const smart = await profileRepo.smartSettings(project.printerId, project.materialId, project.settings)
       const updated = await updateActivePrinterSettings(smart)
-      if (project.deviceId) await devices.updateDevice(project.deviceId, { settings: smart }).catch(() => undefined)
       broadcastProject()
       return { ok: true, data: updated }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }

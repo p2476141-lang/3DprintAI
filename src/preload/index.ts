@@ -31,7 +31,6 @@ const api: RendererApi = {
   updatePrintSettings: (patch) => ipcRenderer.invoke('project:update-settings', patch),
   applySmartSettings: () => ipcRenderer.invoke('project:smart-settings'),
   applySmartSupports: (modelId) => ipcRenderer.invoke('models:smart-supports', modelId),
-  generateSupports: (modelId) => ipcRenderer.invoke('models:generate-supports', modelId),
   sliceCurrent: (request = {}) => ipcRenderer.invoke('slice:current', request),
   sliceEmbedded: () => ipcRenderer.invoke('slice:embedded'),
   prepareModel: (options = {}) => ipcRenderer.invoke('slice:prepare', options),
