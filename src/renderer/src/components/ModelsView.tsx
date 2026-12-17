@@ -35,6 +35,24 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   const [projectDialog, setProjectDialog] = useState<'rename' | 'delete' | null>(null)
   const [projectNameDraft, setProjectNameDraft] = useState(project.name)
   const selectedVersion = useMemo(() => model?.versions.find((v) => v.id === selectedVersionId) ?? version, [model, selectedVersionId, version])
+  // The orientation button doubles as a toggle: once the best orientation is
+  // applied, pressing it again returns the previous orientation.
+  const [orientationToggle, setOrientationToggle] = useState<{ modelId: string; bestVersionId: string; previousVersionId: string } | null>(() => {
+    try { const raw = localStorage.getItem('3dprintai.orientationToggle'); return raw ? JSON.parse(raw) : null } catch { return null }
+  })
+
+  useEffect(() => {
+    try {
+      if (orientationToggle) localStorage.setItem('3dprintai.orientationToggle', JSON.stringify(orientationToggle))
+      else localStorage.removeItem('3dprintai.orientationToggle')
+    } catch { /* storage is optional */ }
+  }, [orientationToggle])
+
+  useEffect(() => {
+    if (!orientationToggle) return
+    if (model?.id !== orientationToggle.modelId) { setOrientationToggle(null); return }
+    if (version?.id !== orientationToggle.bestVersionId && version?.id !== orientationToggle.previousVersionId) setOrientationToggle(null)
+  }, [model?.id, version?.id])
 
   useEffect(() => {
     if (version?.id) setSelectedVersionId(version.id)
@@ -101,15 +119,56 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   async function orient(): Promise<void> {
     if (!model) return
     setBusy('orient')
-    const result = await window.api.autoOrientModel(model.id)
-    setBusy(null)
-    if (result.ok && result.data) {
-      onProject(result.data.project)
-      setSelectedVersionId(result.data.project.models.find((m) => m.id === model.id)?.activeVersionId)
-      setLastAction(result.data.summary)
-      notify('success', result.data.summary)
+    try {
+      if (orientationToggle && orientationToggle.modelId === model.id) {
+        const back = model.activeVersionId === orientationToggle.bestVersionId
+        const targetId = back ? orientationToggle.previousVersionId : orientationToggle.bestVersionId
+        const switched = await window.api.activateVersion(model.id, targetId)
+        if (switched.ok && switched.data) {
+          onProject(switched.data)
+          setSelectedVersionId(targetId)
+          const target = switched.data.models.find((m) => m.id === model.id)?.versions.find((v) => v.id === targetId)
+          const summary = back
+            ? `Возвращена прежняя ориентация: нависания ${target?.analysis.overhangPercent.toFixed(1) ?? '—'}%, высота ${target?.analysis.dimensions.z.toFixed(1) ?? '—'} мм. Нажмите «Ориентация» ещё раз для лучшей.`
+            : `Снова лучшая ориентация: нависания ${target?.analysis.overhangPercent.toFixed(1) ?? '—'}%, высота ${target?.analysis.dimensions.z.toFixed(1) ?? '—'} мм.`
+          setLastAction(summary)
+          notify('success', summary)
+        } else notify('error', switched.error ?? 'Не удалось сменить ориентацию.')
+        return
+      }
+      const beforeVersionId = model.activeVersionId
+      const result = await window.api.autoOrientModel(model.id)
+      if (result.ok && result.data) {
+        const nextModel = result.data.project.models.find((m) => m.id === model.id)
+        const nextActive = nextModel?.activeVersionId
+        if (!nextActive || nextActive === beforeVersionId) {
+          // Already optimal: the same button returns the original orientation.
+          const fallback = model.versions.find((v) => v.label === 'Исходная модель' && v.id !== beforeVersionId)
+          if (fallback) {
+            setOrientationToggle({ modelId: model.id, bestVersionId: beforeVersionId, previousVersionId: fallback.id })
+            const switched = await window.api.activateVersion(model.id, fallback.id)
+            if (switched.ok && switched.data) {
+              onProject(switched.data)
+              setSelectedVersionId(fallback.id)
+              const summary = `Возвращена исходная ориентация: нависания ${fallback.analysis.overhangPercent.toFixed(1)}%, высота ${fallback.analysis.dimensions.z.toFixed(1)} мм. Нажмите «Ориентация» ещё раз для лучшей.`
+              setLastAction(summary)
+              notify('success', summary)
+              return
+            }
+          }
+          setLastAction(result.data.summary)
+          notify('info', result.data.summary)
+          return
+        }
+        onProject(result.data.project)
+        setSelectedVersionId(nextActive)
+        setOrientationToggle({ modelId: model.id, bestVersionId: nextActive, previousVersionId: beforeVersionId })
+        setLastAction(`${result.data.summary} Нажмите «Ориентация» ещё раз, чтобы вернуть прежнюю.`)
+        notify('success', result.data.summary)
+      } else notify('error', result.error ?? 'Не удалось подобрать ориентацию.')
+    } finally {
+      setBusy(null)
     }
-    else notify('error', result.error ?? 'Не удалось подобрать ориентацию.')
   }
 
   async function center(): Promise<void> {
