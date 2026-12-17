@@ -273,6 +273,23 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
               <NumberField label="Z-зазор снизу, мм" value={draft.supportBottomZDistance} min={0} max={5} step={0.01} onChange={(value) => set('supportBottomZDistance', value)} />
               <NumberField label="Слои интерфейса" value={draft.supportInterfaceLayers} min={0} max={5} step={1} onChange={(value) => set('supportInterfaceLayers', value)} />
               <NumberField label="Интервал интерфейса, мм" value={draft.supportInterfaceSpacing} min={0} max={2} step={0.01} onChange={(value) => set('supportInterfaceSpacing', value)} />
+              <label className="field-label">Узор интерфейса поддержек
+                <select value={draft.supportInterfacePattern ?? 'auto'} onChange={(event) => set('supportInterfacePattern', event.target.value as PrintSettings['supportInterfacePattern'])}>
+                  <option value="auto">По умолчанию</option>
+                  <option value="rectilinear">Rectilinear</option>
+                  <option value="concentric">Concentric</option>
+                  <option value="rectilinear_interlaced">Rectilinear interlaced</option>
+                  <option value="grid">Grid</option>
+                  <option value="spiralinset">Spiral inset</option>
+                </select>
+              </label>
+              <label className="field-label">Проглаживание интерфейса
+                <select value={draft.supportIroning ? '1' : '0'} onChange={(event) => set('supportIroning', event.target.value === '1')}>
+                  <option value="1">Вкл</option>
+                  <option value="0">Выкл</option>
+                </select>
+              </label>
+              <NumberField label="Боковой зазор поддержки, мм" value={draft.supportObjectXyDistance} min={0.05} max={5} step={0.05} onChange={(value) => set('supportObjectXyDistance', value)} />
               <NumberField label="Интервал базы, мм" value={draft.supportBasePatternSpacing} min={0} max={20} step={0.1} onChange={(value) => set('supportBasePatternSpacing', value)} />
               <NumberField label="Количество юбок" value={draft.skirtLoops} min={0} max={10} step={1} onChange={(value) => set('skirtLoops', value)} />
               <NumberField label="Слои рафта" value={draft.raftLayers} min={0} max={10} step={1} onChange={(value) => set('raftLayers', value)} />

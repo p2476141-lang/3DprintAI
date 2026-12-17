@@ -1535,6 +1535,17 @@ export class BambuLanClient {
     if (active) this.emitConnection('offline', null)
   }
 
+  /**
+   * Test hook (DSH_3DPRINT_TEST_HOOKS=1): abruptly destroy the MQTT transport
+   * to simulate a Wi-Fi/router drop instead of a graceful disconnect.
+   */
+  debugDropTransport(): boolean {
+    const stream = (this.client as unknown as { stream?: { destroy: (error?: Error) => void } } | null)?.stream
+    if (!stream || typeof stream.destroy !== 'function') return false
+    stream.destroy(new Error('simulated network drop'))
+    return true
+  }
+
   async requestStatus(timeoutMs: number = this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS): Promise<PrinterTelemetry> {
     if (!this.client || !this.mqttConnected || !this.connected) throw new BambuProtocolError('bambu_not_connected')
     const timeout = normalizeTimeout(timeoutMs, DEFAULT_REQUEST_TIMEOUT_MS, 250, 60_000)

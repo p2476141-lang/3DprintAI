@@ -911,6 +911,12 @@ export class DeviceManager {
     return this.get(stored.id)
   }
 
+  /** Test hook: simulate a sudden MQTT connection loss (not a manual disconnect). */
+  debugDropConnection(deviceId: string): boolean {
+    const runtime = this.runtimeFor(deviceId)
+    return runtime.client?.debugDropTransport() ?? false
+  }
+
   async refreshAll(): Promise<PrinterDevice[]> {
     for (const device of this.devices) {
       const runtime = this.runtimeFor(device.id)

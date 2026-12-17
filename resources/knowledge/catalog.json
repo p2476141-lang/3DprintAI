@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-17",
   "procedures": [
     {
       "id": "a1-xz-cleaning",
@@ -1839,6 +1839,35 @@
         "revision": null
       },
       "updatedAt": "2026-12-02"
+    },
+    {
+      "id": "support-surface-over-interface",
+      "title": "Поверхность над поддержками: полосы после отрыва",
+      "category": "defect",
+      "printerModels": [],
+      "tags": [
+        "поддержки",
+        "интерфейс поддержек",
+        "top z",
+        "support ironing",
+        "concentric",
+        "bridge flow",
+        "поверхность",
+        "полосы",
+        "PETG",
+        "шероховатость"
+      ],
+      "summary": "Первый слой над интерфейсом поддержки Orca печатает как Bridge. Для PETG: top Z 0.2, 4 слоя интерфейса, concentric, support ironing, bridge 30 мм/с / 1.1, XY 0.25; слой 0.16 заметно улучшает поверхность.",
+      "body": "Причина: первый слой над интерфейсом поддержки OrcaSlicer печатает как Bridge (в G-code он так и помечен). Если зазор велик и интерфейс редкий, линии моста не прижимаются к поддержке — после её отрыва остаются полосы.\n\nЧто помогает (проверено печатью на Bambu Lab A1, PETG):\n- support_top_z_distance 0.2 мм вместо 0.3;\n- support_interface_top_layers 4;\n- support_interface_pattern concentric;\n- support_ironing = on (верхний интерфейс печатается сплошным);\n- bridge_speed 30 мм/с, bridge_flow 1.1;\n- support_object_xy_distance 0.25 мм;\n- layer_height 0.16 мм — заметно более гладкая поверхность, но время печати +19% (56 → 67 мин на тестовой детали).\n\nВажно: Orca округляет зазор до высоты слоя — round(top_z / layer_height) × layer_height. При слое 0.2 значение 0.15 даст те же 0.2. При слое 0.16 и top_z 0.2 фактический зазор уже 0.16.\n\nЧего не делать: не снижать скорости и не менять ретракт из-за полос — паутина и полосы это разные причины. Скорости и ретракт влияют на паутину (температура, сушка), а не на поверхность над поддержкой.\n\nОграничение: идеальная поверхность получается только с другой нитью интерфейса (PLA ↔ PETG, нужен AMS) или при нулевом зазоре (прикипает). Для одного материала это практический предел.\n\nИсточники: OrcaSlicer Wiki — Support Advanced (interface layers, pattern, spacing, ironing); Bambu Lab Forum: темы 171130 (bridging над поддержкой), 256359 (0 gap + 100% fill + 3–4 слоя), 49711 (PETG top Z 0.17, 4 слоя), 32491 (top Z 0.22).",
+      "source": {
+        "title": "OrcaSlicer Wiki: Support Advanced",
+        "url": "https://github.com/OrcaSlicer/OrcaSlicer_WIKI/blob/main/print_settings/support/support_settings_advanced.md",
+        "publisher": "OrcaSlicer",
+        "official": false,
+        "lastChecked": "2026-12-17",
+        "revision": null
+      },
+      "updatedAt": "2026-12-17"
     }
   ],
   "tasks": [

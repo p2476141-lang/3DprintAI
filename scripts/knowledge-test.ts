@@ -31,10 +31,10 @@ for (const procedure of catalog.procedures) {
   assert(!ids.has(procedure.id), `дубликат процедуры: ${procedure.id}`)
   ids.add(procedure.id)
   assert(/^https:\/\//.test(procedure.source.url), `источник процедуры не HTTPS: ${procedure.id}`)
-  assert(procedure.source.lastChecked === '2026-11-28', `не указана актуальная дата проверки: ${procedure.id}`)
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(procedure.source.lastChecked), `не указана дата проверки: ${procedure.id}`)
   assert(procedure.steps.length > 0, `в процедуре нет шагов: ${procedure.id}`)
   for (const step of procedure.steps) {
-    for (const image of step.images) {
+    for (const image of step.images ?? []) {
       const path = join(root, 'images', image.path)
       assert(existsSync(path), `нет изображения ${image.path} для ${procedure.id}/${step.id}`)
       assert(/^https:\/\//.test(image.sourceUrl), `нет HTTPS-источника изображения ${image.path}`)

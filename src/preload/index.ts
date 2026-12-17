@@ -127,6 +127,8 @@ const api: RendererApi = {
   closeWindow: () => ipcRenderer.send('window:close'),
   getPathForFile: (file) => webUtils.getPathForFile(file)
 }
+// Test-only hook (main process checks DSH_3DPRINT_TEST_HOOKS=1): simulate MQTT drop.
+;(api as unknown as Record<string, unknown>).debugDropMqtt = (deviceId: string) => ipcRenderer.invoke('debug:drop-mqtt', deviceId)
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
   const handler = (_event: Electron.IpcRendererEvent, payload: T): void => callback(payload)

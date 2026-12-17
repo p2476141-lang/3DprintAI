@@ -795,6 +795,13 @@ function registerIpc(): void {
     try { return { ok: true, data: await devices.refreshAll() } }
     catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
+  // Test-only hook: simulate a sudden MQTT drop to verify auto-reconnect.
+  // Disabled unless the app is started with DSH_3DPRINT_TEST_HOOKS=1.
+  ipcMain.handle('debug:drop-mqtt', async (_event, deviceId: string) => {
+    if (process.env.DSH_3DPRINT_TEST_HOOKS !== '1') return { ok: false, error: 'disabled' }
+    try { return { ok: true, data: devices.debugDropConnection(deviceId) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
   ipcMain.handle('devices:update', async (_event, deviceId: string, patch: any) => {
     try {
       if (patch?.defaultMaterialId) materialRepo.require(patch.defaultMaterialId)
