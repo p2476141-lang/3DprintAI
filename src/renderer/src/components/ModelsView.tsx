@@ -47,7 +47,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   const installedFilaments = useMemo(() => {
     const device = data.devices.find((item) => item.id === project.deviceId) ?? data.devices.find((item) => item.id === project.printerId)
     const seen = new Set<string>()
-    const list: Array<{ color: string; label: string }> = []
+    const list: Array<{ color: string; label: string; short: string }> = []
     for (const slot of device?.slots ?? []) {
       if (slot.status !== 'loaded' || !slot.color) continue
       // Multicolour slicing currently builds every filament from the project material,
@@ -56,10 +56,16 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
       const color = slot.color.toUpperCase()
       if (seen.has(color)) continue
       seen.add(color)
-      list.push({ color, label: `${slot.label || `Слот ${slot.index + 1}`} · ${slot.type ?? '—'} · ${slot.colorName ?? color}` })
+      const tray = /Tray\s*\d+/i.exec(slot.label ?? '')?.[0]
+      const short = tray ?? (slot.source === 'external' ? 'Внешняя катушка' : `Слот ${slot.index + 1}`)
+      list.push({ color, short: `${short}${slot.type ? ` · ${slot.type}` : ''}`, label: `${slot.label || `Слот ${slot.index + 1}`} · ${slot.type ?? '—'} · ${slot.colorName ?? color}` })
     }
     return list
   }, [data.devices, project.deviceId, project.printerId])
+  const zoneColorsDirty = Boolean(
+    selectedVersion?.materials?.colors &&
+    zoneColors.some((color, index) => color.toUpperCase() !== (selectedVersion.materials?.colors?.[index] ?? '').toUpperCase())
+  )
   // The orientation button doubles as a toggle: once the best orientation is
   // applied, pressing it again returns the previous orientation.
   const [orientationToggle, setOrientationToggle] = useState<{ modelId: string; bestVersionId: string; previousVersionId: string } | null>(() => {
@@ -391,30 +397,52 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                   {installedFilaments.length === 0 ? (
                     <p className="settings-dialog-note">На принтере нет загруженных филаментов: подключите принтер и загрузите катушки в AMS, тогда цвета появятся в списке.</p>
                   ) : (
-                    <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
+                    <div className="zone-colors">
                       {selectedVersion.materials.colors.map((color, index) => {
                         const zoneTriangles = zoneStats.get(index + 1)
                         const value = (zoneColors[index] ?? color).toUpperCase()
                         const inPalette = installedFilaments.some((item) => item.color === value)
                         return (
-                          <label key={`${selectedVersion.id}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <select
-                              value={value}
-                              onChange={(event) => setZoneColors((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))}
-                            >
-                              {!inPalette && <option value={value}>Сейчас {value} — не из установленных</option>}
+                          <div className="zone-color-card" key={`${selectedVersion.id}-${index}`}>
+                            <div className="zone-color-head">
+                              <span className="zone-color-num">{index + 1}</span>
+                              <div className="zone-color-title">
+                                Зона {index + 1}
+                                <small>экструдер {index + 1}{zoneTriangles ? ` · ${zoneTriangles.toLocaleString('ru-RU')} треуг.` : ''}</small>
+                              </div>
+                              <code className="zone-color-hex">{value}</code>
+                            </div>
+                            <div className="zone-color-palette" role="radiogroup" aria-label={`Цвет зоны ${index + 1}`}>
                               {installedFilaments.map((item) => (
-                                <option key={item.color} value={item.color}>{item.label}</option>
+                                <button
+                                  type="button"
+                                  key={item.color}
+                                  role="radio"
+                                  aria-checked={value === item.color}
+                                  className={`zone-color-chip${value === item.color ? ' active' : ''}`}
+                                  title={item.label}
+                                  onClick={() => setZoneColors((current) => current.map((zoneColor, zoneIndex) => zoneIndex === index ? item.color : zoneColor))}
+                                >
+                                  <i className="zone-color-dot" style={{ background: item.color }} />
+                                  <span>{item.short}</span>
+                                </button>
                               ))}
-                            </select>
-                            <span><strong>Зона {index + 1}</strong> · экструдер {index + 1}{zoneTriangles ? ` · ${zoneTriangles.toLocaleString('ru-RU')} треуг.` : ''}</span>
-                            <code>{value}</code>
-                          </label>
+                              {!inPalette && (
+                                <span className="zone-color-chip current" title="Цвет не из установленных катушек — выберите один из списка">
+                                  <i className="zone-color-dot" style={{ background: value }} />
+                                  <span>{value} — не из установленных</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         )
                       })}
                     </div>
                   )}
-                  <button className="secondary-button small" onClick={() => void saveZoneColors()} disabled={busy !== null || installedFilaments.length === 0}>Сохранить цвета зон</button>
+                  <div className="zone-color-actions">
+                    <button className="primary-button small" onClick={() => void saveZoneColors()} disabled={busy !== null || installedFilaments.length === 0 || !zoneColorsDirty}>Сохранить цвета</button>
+                    {zoneColorsDirty && <span className="zone-color-dirty">Есть несохранённые изменения</span>}
+                  </div>
                 </article>
               )}
 
