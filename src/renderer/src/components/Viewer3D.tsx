@@ -15,6 +15,8 @@ interface Viewer3DProps {
   modelId?: string
   versionId?: string
   color?: string
+  /** Palette per extruder for multicolour preview (index = extruder - 1). Overrides the saved palette. */
+  palette?: string[]
   compact?: boolean
   className?: string
   onExpand?: () => void
@@ -25,7 +27,7 @@ interface Viewer3DProps {
   bedDepth?: number
 }
 
-export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = false, className = '', onExpand, emptyLabel = 'Модель ещё не загружена', plateModels, bedWidth = 256, bedDepth = 256 }: Viewer3DProps) {
+export function Viewer3D({ modelId, versionId, color = '#2f7ef7', palette, compact = false, className = '', onExpand, emptyLabel = 'Модель ещё не загружена', plateModels, bedWidth = 256, bedDepth = 256 }: Viewer3DProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
@@ -298,13 +300,13 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
       }
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(payload.positions), 3))
-      const palette = payload.extruderColors ?? []
+      const paletteColors = palette && palette.length > 0 ? palette : (payload.extruderColors ?? [])
       const extruders = payload.triangleExtruders ? new Uint8Array(payload.triangleExtruders) : null
-      const colored = Boolean(extruders && extruders.length === payload.triangleCount && palette.length > 0)
+      const colored = Boolean(extruders && extruders.length === payload.triangleCount && paletteColors.length > 0)
       if (colored && extruders) {
         const colorData = new Float32Array(payload.triangleCount * 9)
         for (let triangle = 0; triangle < payload.triangleCount; triangle += 1) {
-          const hex = palette[Math.max(0, (extruders[triangle] || 1) - 1)] ?? palette[0]
+          const hex = paletteColors[Math.max(0, (extruders[triangle] || 1) - 1)] ?? paletteColors[0]
           const tint = new THREE.Color(hex)
           for (let vertex = 0; vertex < 3; vertex += 1) {
             const at = (triangle * 3 + vertex) * 3
@@ -341,7 +343,7 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
       }
     })
     return () => { canceled = true }
-  }, [modelId, versionId, compact, JSON.stringify(plateModels ?? []), color])
+  }, [modelId, versionId, compact, JSON.stringify(plateModels ?? []), color, palette?.join(',') ?? ''])
 
   useEffect(() => {
     const group = plateGroupRef.current

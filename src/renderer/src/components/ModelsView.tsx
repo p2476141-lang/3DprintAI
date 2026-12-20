@@ -44,6 +44,19 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   useEffect(() => {
     setZoneColors(selectedVersion?.materials?.colors ? [...selectedVersion.materials.colors] : [])
   }, [selectedVersion?.id, selectedVersion?.materials?.colors?.join(',')])
+  const installedFilaments = useMemo(() => {
+    const device = data.devices.find((item) => item.id === project.deviceId) ?? data.devices.find((item) => item.id === project.printerId)
+    const seen = new Set<string>()
+    const list: Array<{ color: string; label: string }> = []
+    for (const slot of device?.slots ?? []) {
+      if (slot.status !== 'loaded' || !slot.color) continue
+      const color = slot.color.toUpperCase()
+      if (seen.has(color)) continue
+      seen.add(color)
+      list.push({ color, label: `${slot.label || `Слот ${slot.index + 1}`} · ${slot.type ?? '—'} · ${slot.colorName ?? color}` })
+    }
+    return list
+  }, [data.devices, project.deviceId, project.printerId])
   // The orientation button doubles as a toggle: once the best orientation is
   // applied, pressing it again returns the previous orientation.
   const [orientationToggle, setOrientationToggle] = useState<{ modelId: string; bestVersionId: string; previousVersionId: string } | null>(() => {
@@ -331,7 +344,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
             <>
               <article className="model-hero">
                 <div className="model-hero-viewer">
-                  <Viewer3D modelId={model.id} versionId={selectedVersion.id} color={data.materials.find((m) => m.id === project.materialId)?.color} onExpand={onOpenViewer} />
+                  <Viewer3D modelId={model.id} versionId={selectedVersion.id} color={data.materials.find((m) => m.id === project.materialId)?.color} palette={selectedVersion.triangleExtruders ? zoneColors : undefined} onExpand={onOpenViewer} />
                 </div>
                 <div className="model-hero-info">
                   <div className="model-title-row">
@@ -370,25 +383,35 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
               {selectedVersion.materials && selectedVersion.materials.maxExtruder > 1 && (
                 <article className="detail-card">
                   <div className="card-heading">
-                    <div><h3>Цвета зон модели</h3><p>Многокрасочный 3MF: {selectedVersion.materials.maxExtruder} экструдера. Смени цвет зоны и переслайсь модель.</p></div>
+                    <div><h3>Цвета зон модели</h3><p>Многокрасочный 3MF: {selectedVersion.materials.maxExtruder} экструдера. Цвет зоны выбирается из филаментов, установленных на принтере. После выбора — переслайсь модель.</p></div>
                   </div>
-                  <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
-                    {selectedVersion.materials.colors.map((color, index) => {
-                      const zoneTriangles = zoneStats.get(index + 1)
-                      return (
-                        <label key={`${selectedVersion.id}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <input
-                            type="color"
-                            value={zoneColors[index] ?? color}
-                            onChange={(event) => setZoneColors((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value.toUpperCase() : value))}
-                          />
-                          <span><strong>Зона {index + 1}</strong> · экструдер {index + 1}{zoneTriangles ? ` · ${zoneTriangles.toLocaleString('ru-RU')} треуг.` : ''}</span>
-                          <code>{zoneColors[index] ?? color}</code>
-                        </label>
-                      )
-                    })}
-                  </div>
-                  <button className="secondary-button small" onClick={() => void saveZoneColors()} disabled={busy !== null}>Сохранить цвета зон</button>
+                  {installedFilaments.length === 0 ? (
+                    <p className="settings-dialog-note">На принтере нет загруженных филаментов: подключите принтер и загрузите катушки в AMS, тогда цвета появятся в списке.</p>
+                  ) : (
+                    <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
+                      {selectedVersion.materials.colors.map((color, index) => {
+                        const zoneTriangles = zoneStats.get(index + 1)
+                        const value = (zoneColors[index] ?? color).toUpperCase()
+                        const inPalette = installedFilaments.some((item) => item.color === value)
+                        return (
+                          <label key={`${selectedVersion.id}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <select
+                              value={value}
+                              onChange={(event) => setZoneColors((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))}
+                            >
+                              {!inPalette && <option value={value}>Сейчас {value} — не из установленных</option>}
+                              {installedFilaments.map((item) => (
+                                <option key={item.color} value={item.color}>{item.label}</option>
+                              ))}
+                            </select>
+                            <span><strong>Зона {index + 1}</strong> · экструдер {index + 1}{zoneTriangles ? ` · ${zoneTriangles.toLocaleString('ru-RU')} треуг.` : ''}</span>
+                            <code>{value}</code>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <button className="secondary-button small" onClick={() => void saveZoneColors()} disabled={busy !== null || installedFilaments.length === 0}>Сохранить цвета зон</button>
                 </article>
               )}
 
