@@ -855,7 +855,7 @@ export class SliceService {
     const slice = project.slices.find((s) => s.id === sliceId)
     if (!slice?.gcodePath) throw new Error('G-code для этого слайса не найден.')
     const path = this.projects.resolveProjectFile(project.id, slice.gcodePath)
-    const parsed = await parseGcode(path)
+    const parsed = await parseGcode(path, undefined, slice.materialColors)
     parsed.preview.sliceId = sliceId
     return parsed.preview
   }

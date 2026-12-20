@@ -1,6 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, safeStorage, shell } from 'electron'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { arch as osArch, platform as osPlatform, release as osRelease } from 'node:os'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import type { AppSettings, BootstrapData, GeometryPayload, PrintSettings, ProjectState, SliceRequest } from '../shared/types'
@@ -23,6 +23,7 @@ import { MaintenanceService } from './services/maintenance'
 import { CalibrationService } from './services/calibration'
 import { CutService } from './services/cut'
 import { activeVersion } from './services/projects'
+import { parse3MFWithExtruders } from './services/threeMF'
 import { UpdaterService } from './updater'
 import { buildDiagnosticsZip } from './services/diagnostics'
 import { initLogger, logError, logInfo, readLog } from './services/logger'
@@ -376,17 +377,40 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  // Older imports predate triangleExtruders: derive them lazily from the saved source 3MF.
+  const extruderBackfillCache = new Map<string, number[]>()
   ipcMain.handle('models:geometry', async (_event, modelId: string, versionId?: string): Promise<GeometryPayload> => {
     const project = projectService.getActive()
     const { buffer, version } = await projectService.readGeometry(project.id, modelId, versionId)
     const positions = new ArrayBuffer(buffer.byteLength)
     new Uint8Array(positions).set(buffer)
+    const triangleCount = Math.floor(buffer.byteLength / 36)
+    let triangleExtruders = version.triangleExtruders && version.triangleExtruders.length === triangleCount
+      ? version.triangleExtruders
+      : undefined
+    if (!triangleExtruders && version.materials && version.materials.maxExtruder > 1 && version.sourcePath?.toLowerCase().endsWith('.3mf')) {
+      try {
+        const cached = extruderBackfillCache.get(version.id)
+        if (cached && cached.length === triangleCount) triangleExtruders = cached
+        else {
+          const source = await readFile(projectService.resolveProjectFile(project.id, version.sourcePath))
+          const parsed = parse3MFWithExtruders(source)
+          if (parsed.extruders && parsed.extruders.length === triangleCount) {
+            triangleExtruders = Array.from(parsed.extruders)
+            extruderBackfillCache.set(version.id, triangleExtruders)
+          }
+        }
+      } catch { /* keep single-colour preview */ }
+    }
+    const extruders = triangleExtruders ? Uint8Array.from(triangleExtruders).buffer : undefined
     return {
       modelId,
       versionId: version.id,
       positions,
-      triangleCount: Math.floor(buffer.byteLength / 36),
-      dimensions: version.analysis.dimensions
+      triangleCount,
+      dimensions: version.analysis.dimensions,
+      triangleExtruders: extruders,
+      extruderColors: version.materials?.colors
     }
   })
 
@@ -479,6 +503,23 @@ function registerIpc(): void {
       const project = await projectService.activateVersion(projectService.getActive().id, modelId, versionId)
       broadcastProject()
       return { ok: true, data: project }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
+  ipcMain.handle('models:set-extruder-colors', async (_event, modelId: string, versionId: string, colors: string[]) => {
+    try {
+      const project = await projectService.reloadActive()
+      const model = project.models.find((item) => item.id === modelId)
+      const version = model?.versions.find((item) => item.id === versionId)
+      if (!version?.materials) throw new Error('У этой версии нет многокрасочной палитры.')
+      if (!Array.isArray(colors) || colors.length !== version.materials.colors.length) throw new Error('Нужно указать цвет для каждой зоны модели.')
+      const normalized = colors.map((color) => String(color).trim().toUpperCase())
+      if (normalized.some((color) => !/^#[0-9A-F]{6}$/.test(color))) throw new Error('Цвет зоны должен быть в формате #RRGGBB.')
+      version.materials = { ...version.materials, colors: normalized }
+      const saved = await projectService.save(project)
+      broadcastProject()
+      void broadcastBootstrap()
+      return { ok: true, data: saved }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 

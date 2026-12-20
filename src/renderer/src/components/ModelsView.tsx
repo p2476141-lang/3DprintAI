@@ -35,6 +35,15 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   const [projectDialog, setProjectDialog] = useState<'rename' | 'delete' | null>(null)
   const [projectNameDraft, setProjectNameDraft] = useState(project.name)
   const selectedVersion = useMemo(() => model?.versions.find((v) => v.id === selectedVersionId) ?? version, [model, selectedVersionId, version])
+  const [zoneColors, setZoneColors] = useState<string[]>([])
+  const zoneStats = useMemo(() => {
+    const counts = new Map<number, number>()
+    for (const value of selectedVersion?.triangleExtruders ?? []) counts.set(value, (counts.get(value) ?? 0) + 1)
+    return counts
+  }, [selectedVersion?.id, selectedVersion?.triangleExtruders])
+  useEffect(() => {
+    setZoneColors(selectedVersion?.materials?.colors ? [...selectedVersion.materials.colors] : [])
+  }, [selectedVersion?.id, selectedVersion?.materials?.colors?.join(',')])
   // The orientation button doubles as a toggle: once the best orientation is
   // applied, pressing it again returns the previous orientation.
   const [orientationToggle, setOrientationToggle] = useState<{ modelId: string; bestVersionId: string; previousVersionId: string } | null>(() => {
@@ -101,6 +110,19 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
       onProject(result.data.project)
       notify('success', result.data.summary)
     } else notify('error', result.error ?? 'Не удалось проанализировать модель.')
+  }
+
+  async function saveZoneColors(): Promise<void> {
+    if (!model || !selectedVersion?.materials) return
+    setBusy('zone-colors')
+    const result = await window.api.setModelExtruderColors(model.id, selectedVersion.id, zoneColors)
+    setBusy(null)
+    if (!result.ok || !result.data) {
+      notify('error', result.error ?? 'Не удалось сохранить цвета зон.')
+      return
+    }
+    onProject(result.data)
+    notify('success', 'Цвета зон сохранены. Переслайсьте модель, чтобы они попали в G-code и сопоставление AMS.')
   }
 
   async function repair(): Promise<void> {
@@ -344,6 +366,31 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                   </div>
                 </div>
               </article>
+
+              {selectedVersion.materials && selectedVersion.materials.maxExtruder > 1 && (
+                <article className="detail-card">
+                  <div className="card-heading">
+                    <div><h3>Цвета зон модели</h3><p>Многокрасочный 3MF: {selectedVersion.materials.maxExtruder} экструдера. Смени цвет зоны и переслайсь модель.</p></div>
+                  </div>
+                  <div style={{ display: 'grid', gap: 6, marginBottom: 10 }}>
+                    {selectedVersion.materials.colors.map((color, index) => {
+                      const zoneTriangles = zoneStats.get(index + 1)
+                      return (
+                        <label key={`${selectedVersion.id}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <input
+                            type="color"
+                            value={zoneColors[index] ?? color}
+                            onChange={(event) => setZoneColors((current) => current.map((value, itemIndex) => itemIndex === index ? event.target.value.toUpperCase() : value))}
+                          />
+                          <span><strong>Зона {index + 1}</strong> · экструдер {index + 1}{zoneTriangles ? ` · ${zoneTriangles.toLocaleString('ru-RU')} треуг.` : ''}</span>
+                          <code>{zoneColors[index] ?? color}</code>
+                        </label>
+                      )
+                    })}
+                  </div>
+                  <button className="secondary-button small" onClick={() => void saveZoneColors()} disabled={busy !== null}>Сохранить цвета зон</button>
+                </article>
+              )}
 
               <div className="model-detail-grid">
                 <article className="detail-card">

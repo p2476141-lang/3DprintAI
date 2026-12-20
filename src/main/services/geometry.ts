@@ -184,7 +184,7 @@ export class GeometryService {
     if (sx !== 1 || sy !== 1 || sz !== 1) labelParts.push(`масштаб ${Math.round(sx * 100)}%`)
     if (rx || ry || rz) labelParts.push(`поворот ${rx}°/${ry}°/${rz}°`)
     if (tx || ty || tz) labelParts.push(`смещение ${tx}/${ty}/${tz} мм`)
-    const next = await this.projects.addVersion(project.id, model.id, nextPositions, labelParts.join(', ') || 'Преобразование')
+    const next = await this.projects.addVersion(project.id, model.id, nextPositions, labelParts.join(', ') || 'Преобразование', version)
     const beforeDims = before.size, afterDims = after.size
     return {
       project: this.projects.getActive(),
@@ -224,7 +224,7 @@ export class GeometryService {
         details: { rotation: oriented.rotation, before: oriented.before, after: oriented.after }
       }
     }
-    const next = await this.projects.addVersion(project.id, model.id, oriented.positions, 'Автоориентация')
+    const next = await this.projects.addVersion(project.id, model.id, oriented.positions, 'Автоориентация', version)
     const rotationChanged = oriented.rotation.x !== 0 || oriented.rotation.y !== 0 || oriented.rotation.z !== 0
     return {
       project: this.projects.getActive(),
@@ -261,7 +261,7 @@ export class GeometryService {
       }
     }
     const nextPositions = transformMesh(positions, { dropToBed: true, centerXY: true, centerXYTarget: target })
-    const next = await this.projects.addVersion(project.id, model.id, nextPositions, 'Центрирование на столе')
+    const next = await this.projects.addVersion(project.id, model.id, nextPositions, 'Центрирование на столе', version)
     return {
       project: this.projects.getActive(),
       modelId: model.id,

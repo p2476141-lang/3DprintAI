@@ -123,6 +123,7 @@ const api: RendererApi = {
   autoOrientModel: (modelId) => ipcRenderer.invoke('models:orient', modelId),
   centerModel: (modelId) => ipcRenderer.invoke('models:center', modelId),
   activateVersion: (modelId, versionId) => ipcRenderer.invoke('models:activate-version', modelId, versionId),
+  setModelExtruderColors: (modelId, versionId, colors) => ipcRenderer.invoke('models:set-extruder-colors', modelId, versionId, colors),
   createCalibrationCube: (sizeMm) => ipcRenderer.invoke('models:calibration-cube', sizeMm),
   minimizeWindow: () => ipcRenderer.send('window:minimize'),
   toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),

@@ -65,6 +65,8 @@ export interface ModelVersion {
   analysis: MeshAnalysis
   /** Present only for 3MF files that already contain per-object extruder assignments. */
   materials?: ModelMaterialInfo
+  /** 1-based extruder per triangle (aligned with mesh.f32) for the original multicolour 3MF. */
+  triangleExtruders?: number[]
   /** Present when the 3MF carries a complete Orca project settings block. */
   embeddedSettings?: EmbeddedModelSettings
 }
@@ -1028,6 +1030,10 @@ export interface GeometryPayload {
   positions: ArrayBuffer
   triangleCount: number
   dimensions: Vec3
+  /** Per-triangle extruder (1-based): one byte per triangle, aligned with positions. */
+  triangleExtruders?: ArrayBuffer
+  /** Palette per extruder (index = extruder - 1). */
+  extruderColors?: string[]
 }
 
 export interface GcodeLayerInfo {
@@ -1044,6 +1050,9 @@ export interface GcodePreview {
   segmentCount: number
   bounds: { min: Vec3; max: Vec3 }
   featureTotals: Record<string, { segments: number; color: string }>
+  /** Multicolour preview: filament colour per extruder and segments drawn with it. */
+  filamentColors?: string[]
+  filamentSegments?: number[]
   parserLimitations: string[]
 }
 
@@ -1269,6 +1278,7 @@ export type RendererApi = {
   autoOrientModel: (modelId?: string) => Promise<IpcResult<{ project: ProjectState; summary: string }>>
   centerModel: (modelId?: string) => Promise<IpcResult<{ project: ProjectState; summary: string }>>
   activateVersion: (modelId: string, versionId: string) => Promise<IpcResult<ProjectState>>
+  setModelExtruderColors: (modelId: string, versionId: string, colors: string[]) => Promise<IpcResult<ProjectState>>
   createCalibrationCube: (sizeMm?: number) => Promise<IpcResult<ProjectState>>
   minimizeWindow: () => void
   toggleMaximize: () => void

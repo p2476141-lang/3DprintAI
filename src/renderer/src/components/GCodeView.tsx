@@ -206,9 +206,13 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
           </div>
           {preview?.parserLimitations.length ? <div className="parser-note"><AlertCircle size={14} /> {preview.parserLimitations.join(' ')}</div> : null}
           <div className="feature-legend">
-            {preview && Object.entries(preview.featureTotals).map(([name, item]) => (
-              <span key={name}><i style={{ background: item.color }} /> {featureLabel(name)} <small>{item.segments.toLocaleString('ru-RU')}</small></span>
-            ))}
+            {preview && preview.filamentColors && preview.filamentColors.length > 1
+              ? preview.filamentColors.map((color, index) => (
+                  <span key={`filament-${index}`}><i style={{ background: color }} /> Филамент {index + 1} <small>{(preview.filamentSegments?.[index] ?? 0).toLocaleString('ru-RU')}</small></span>
+                ))
+              : preview && Object.entries(preview.featureTotals).map(([name, item]) => (
+                  <span key={name}><i style={{ background: item.color }} /> {featureLabel(name)} <small>{item.segments.toLocaleString('ru-RU')}</small></span>
+                ))}
           </div>
         </section>
 

@@ -298,10 +298,28 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
       }
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(payload.positions), 3))
+      const palette = payload.extruderColors ?? []
+      const extruders = payload.triangleExtruders ? new Uint8Array(payload.triangleExtruders) : null
+      const colored = Boolean(extruders && extruders.length === payload.triangleCount && palette.length > 0)
+      if (colored && extruders) {
+        const colorData = new Float32Array(payload.triangleCount * 9)
+        for (let triangle = 0; triangle < payload.triangleCount; triangle += 1) {
+          const hex = palette[Math.max(0, (extruders[triangle] || 1) - 1)] ?? palette[0]
+          const tint = new THREE.Color(hex)
+          for (let vertex = 0; vertex < 3; vertex += 1) {
+            const at = (triangle * 3 + vertex) * 3
+            colorData[at] = tint.r
+            colorData[at + 1] = tint.g
+            colorData[at + 2] = tint.b
+          }
+        }
+        geometry.setAttribute('color', new THREE.BufferAttribute(colorData, 3))
+      }
       geometry.computeVertexNormals()
       geometry.computeBoundingBox()
       const material = new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(color),
+        color: colored ? new THREE.Color('#ffffff') : new THREE.Color(color),
+        vertexColors: colored,
         roughness: 0.42,
         metalness: 0.04,
         clearcoat: 0.25,
@@ -341,7 +359,7 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', compact = fals
     const mesh = modelRef.current
     if (!mesh) return
     const material = mesh.material as THREE.MeshPhysicalMaterial
-    material.color = new THREE.Color(color)
+    material.color = material.vertexColors ? new THREE.Color('#ffffff') : new THREE.Color(color)
     material.wireframe = wireframe
     material.needsUpdate = true
     renderRef.current()

@@ -18,7 +18,7 @@ import type {
 import { DEFAULT_PRINT_SETTINGS, getMaterial, getPrinter, MATERIALS, PRINTERS } from './catalog'
 import { repairMojibake } from './textRepair'
 import { analyzeMesh, boundsOfPositions, cleanMesh, meshToBinarySTL, parseSTL, sha256Buffer, transformMesh, triangleCountFromPositions } from './mesh'
-import { parse3MF, parse3MFMaterialInfo, parseEmbeddedSettings } from './threeMF'
+import { parse3MF, parse3MFMaterialInfo, parse3MFWithExtruders, parseEmbeddedSettings } from './threeMF'
 
 interface ProjectFile extends ProjectState {}
 
@@ -190,8 +190,15 @@ export class ProjectService {
     if (ext !== '.stl' && ext !== '.3mf') throw new Error('3dprintAI поддерживает STL и 3MF.')
     const buffer = await readFile(sourcePath)
     let positions: Float32Array
+    let triangleExtruders: Uint8Array | null = null
     try {
-      positions = ext === '.3mf' ? parse3MF(buffer) : parseSTL(buffer)
+      if (ext === '.3mf') {
+        const parsed = parse3MFWithExtruders(buffer)
+        positions = parsed.positions
+        triangleExtruders = parsed.extruders
+      } else {
+        positions = parseSTL(buffer)
+      }
     } catch (error) {
       throw new Error(error instanceof Error ? error.message : 'Не удалось разобрать модель.')
     }
@@ -213,6 +220,10 @@ export class ProjectService {
     if (ext === '.3mf') {
       version.materials = parse3MFMaterialInfo(buffer)
       version.embeddedSettings = parseEmbeddedSettings(buffer)
+      if (triangleExtruders && version.materials && version.materials.maxExtruder > 1
+        && triangleExtruders.length === Math.floor(positions.length / 9)) {
+        version.triangleExtruders = Array.from(triangleExtruders)
+      }
     }
     const model: ModelRecord = {
       id: modelId,
@@ -233,12 +244,18 @@ export class ProjectService {
     return { project: structuredClone(project), model }
   }
 
-  async addVersion(projectId: string, modelId: string, positions: Float32Array, label: string): Promise<ModelVersion> {
+  async addVersion(projectId: string, modelId: string, positions: Float32Array, label: string, inherit?: Pick<ModelVersion, 'materials' | 'triangleExtruders'>): Promise<ModelVersion> {
     const project = await this.loadProject(projectId)
     const model = project.models.find((m) => m.id === modelId)
     if (!model) throw new Error('Модель не найдена в проекте.')
     const nextVersion = Math.max(...model.versions.map((v) => v.version), 0) + 1
     const version = await this.createVersionFiles(project, modelId, nextVersion, positions, label, 'stl')
+    // Translation / rotation / scaling keep triangle order, so multicolour
+    // extruder assignments survive those operations.
+    if (inherit?.materials) version.materials = structuredClone(inherit.materials)
+    if (inherit?.triangleExtruders && inherit.triangleExtruders.length === Math.floor(positions.length / 9)) {
+      version.triangleExtruders = [...inherit.triangleExtruders]
+    }
     model.versions.push(version)
     model.activeVersionId = version.id
     // Geometry changed, so the previous plate layout is stale.

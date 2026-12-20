@@ -110,13 +110,15 @@ export async function inspectMultiColorGcode(path: string, expectedFilaments: nu
 }
 
 /** Parse OrcaSlicer G-code into renderable line segments and validation facts. */
-export async function parseGcode(path: string, maxSegments = 1_500_000): Promise<ParsedGcode> {
+export async function parseGcode(path: string, maxSegments = 1_500_000, filamentColors?: string[]): Promise<ParsedGcode> {
   const text = await readFile(path, 'utf8')
   const lines = text.split(/\r?\n/)
   const positions: number[] = []
   const colors: number[] = []
   const layers: GcodeLayerInfo[] = []
   const featureTotals: Record<string, { segments: number; color: string }> = {}
+  const filamentSegments: number[] = []
+  let currentTool = 0
   let currentLayerVertices = 0
   let accumulatedVertices = 0
   let currentLayerZ = 0
@@ -165,7 +167,10 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
       return
     }
     const category = FEATURE_MAP[feature] ?? 'other'
-    const [r, g, b] = hexToRgb(FEATURE_COLORS[category])
+    const useFilament = Boolean(filamentColors && filamentColors.length > 1)
+    const hexColor = useFilament ? (filamentColors![currentTool] ?? filamentColors![0]) : FEATURE_COLORS[category]
+    const [r, g, b] = hexToRgb(hexColor)
+    if (useFilament) filamentSegments[currentTool] = (filamentSegments[currentTool] ?? 0) + 1
     positions.push(fromX, fromY, fromZ, toX, toY, toZ)
     colors.push(r, g, b, r, g, b)
     if (category !== 'other') {
@@ -208,6 +213,13 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
       continue
     }
     const command = line.split(';')[0].trim()
+    const toolCommand = command.match(/^T(\d+)$/i)
+    if (toolCommand) {
+      const tool = Number(toolCommand[1])
+      // T1000/T255 are Bambu service commands, not filament indices.
+      if (filamentColors && tool < filamentColors.length) currentTool = tool
+      continue
+    }
     if (command === 'M83') { relativeE = true; continue }
     if (command === 'M82') { relativeE = false; continue }
     if (command.startsWith('G92')) {
@@ -324,6 +336,8 @@ export async function parseGcode(path: string, maxSegments = 1_500_000): Promise
       segmentCount,
       bounds: printBounds,
       featureTotals,
+      filamentColors: filamentColors && filamentColors.length > 1 ? filamentColors : undefined,
+      filamentSegments: filamentColors && filamentColors.length > 1 ? filamentSegments : undefined,
       parserLimitations: skipped > 0 ? [`Показано не более ${maxSegments.toLocaleString('ru-RU')} сегментов; часть траекторий скрыта для стабильности просмотра.`] : []
     },
     facts: {

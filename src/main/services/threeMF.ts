@@ -117,6 +117,37 @@ function parseModel(path: string, data: Uint8Array): ParsedModel {
 export interface Parsed3MFObject {
   name: string
   positions: Float32Array
+  /** 1-based extruder per triangle (same order as positions / 9). */
+  extruders?: Uint8Array
+}
+
+interface ExtruderSettings {
+  objectExtruder: number | null
+  parts: Map<string, number>
+}
+
+/** Read per-object / per-part extruder assignments from Bambu Studio's model_settings.config. */
+function parseExtruderSettings(entries: Record<string, Uint8Array>): Map<string, ExtruderSettings> {
+  const result = new Map<string, ExtruderSettings>()
+  const raw = entries['Metadata/model_settings.config']
+  if (!raw) return result
+  const xml = new TextDecoder().decode(raw)
+  for (const block of xml.match(/<object\b[\s\S]*?<\/object>/g) ?? []) {
+    const id = block.match(/<object\b[^>]*\bid="([^"]*)"/)?.[1]
+    if (!id) continue
+    const objectExtruder = Number(block.match(/<metadata\s+key="extruder"\s+value="(\d+)"/)?.[1] ?? '')
+    const parts = new Map<string, number>()
+    for (const part of block.match(/<part\b[\s\S]*?<\/part>/g) ?? []) {
+      const partId = part.match(/<part\b[^>]*\bid="([^"]*)"/)?.[1]
+      const extruder = Number(part.match(/<metadata\s+key="extruder"\s+value="(\d+)"/)?.[1] ?? '')
+      if (partId) parts.set(partId, Number.isInteger(extruder) && extruder > 0 ? extruder : 1)
+    }
+    result.set(id, {
+      objectExtruder: Number.isInteger(objectExtruder) && objectExtruder > 0 ? objectExtruder : null,
+      parts
+    })
+  }
+  return result
 }
 
 export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
@@ -147,8 +178,9 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
   const scale = unitScale(main.unit)
   const parts: Parsed3MFObject[] = []
   let triangleCount = 0
+  const extruderSettings = parseExtruderSettings(entries)
 
-  const addObject = (objectId: string, modelPath: string, parentTransform: Matrix, depth: number, seen: Set<string>, target: number[]): void => {
+  const addObject = (objectId: string, modelPath: string, parentTransform: Matrix, depth: number, seen: Set<string>, target: number[], extruders: number[], inheritedExtruder: number): void => {
     if (depth > 24) throw new Error('Слишком глубокая вложенность компонентов 3MF.')
     const model = loadModel(modelPath)
     const object = model.objects.get(objectId)
@@ -156,6 +188,8 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
     const key = `${modelPath}:${objectId}:${parentTransform.join(',')}`
     if (seen.has(key)) return
     seen.add(key)
+    const settings = extruderSettings.get(objectId)
+    const extruder = depth === 0 ? (settings?.objectExtruder ?? inheritedExtruder) : inheritedExtruder
     const mesh = object.mesh
     if (mesh) {
       const vertices = asArray(mesh.vertices?.vertex).map((v: any) => [
@@ -173,6 +207,7 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
           const [x, y, z] = transformPoint(parentTransform, v[0], v[1], v[2])
           target.push(x * scale, y * scale, z * scale)
         }
+        extruders.push(extruder)
         triangleCount++
       }
     }
@@ -181,7 +216,10 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
       if (!childId) continue
       const childPath = attr(component, 'path') || modelPath
       const local = parseMatrix(attr(component, 'transform'))
-      addObject(childId, resolveModelPath(childPath), multiplyMatrix(local, parentTransform), depth + 1, seen, target)
+      // Bambu Studio stores a part's extruder in model_settings.config by part id,
+      // which equals the component objectid inside the build item's object.
+      const childExtruder = settings?.parts.get(childId) ?? extruder
+      addObject(childId, resolveModelPath(childPath), multiplyMatrix(local, parentTransform), depth + 1, seen, target, extruders, childExtruder)
     }
   }
 
@@ -193,19 +231,21 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
       if (!objectId) continue
       const itemPath = resolveModelPath(attr(item, 'path') || mainPath)
       const target: number[] = []
-      addObject(objectId, itemPath, parseMatrix(attr(item, 'transform')), 0, new Set(), target)
+      const extruders: number[] = []
+      addObject(objectId, itemPath, parseMatrix(attr(item, 'transform')), 0, new Set(), target, extruders, 1)
       if (target.length === 0) continue
       const rootObject = loadModel(itemPath).objects.get(objectId)
       const name = attr(rootObject, 'name').trim() || `Часть ${parts.length + 1}`
-      parts.push({ name, positions: new Float32Array(target) })
+      parts.push({ name, positions: new Float32Array(target), extruders: Uint8Array.from(extruders) })
     }
   } else {
     for (const objectId of main.objects.keys()) {
       const target: number[] = []
-      addObject(objectId, mainPath, IDENTITY, 0, new Set(), target)
+      const extruders: number[] = []
+      addObject(objectId, mainPath, IDENTITY, 0, new Set(), target, extruders, 1)
       if (target.length === 0) continue
       const name = attr(main.objects.get(objectId), 'name').trim() || `Часть ${parts.length + 1}`
-      parts.push({ name, positions: new Float32Array(target) })
+      parts.push({ name, positions: new Float32Array(target), extruders: Uint8Array.from(extruders) })
     }
   }
 
@@ -305,6 +345,28 @@ export function parse3MF(buffer: Buffer): Float32Array {
     offset += part.positions.length
   }
   return out
+}
+
+/**
+ * Positions plus the 1-based extruder of every triangle (aligned with the
+ * positions). Returns extruders = null when the 3MF has no multi-extruder data.
+ */
+export function parse3MFWithExtruders(buffer: Buffer): { positions: Float32Array; extruders: Uint8Array | null } {
+  const parts = parse3MFObjects(buffer)
+  const total = parts.reduce((sum, part) => sum + part.positions.length, 0)
+  const positions = new Float32Array(total)
+  const extruders = new Uint8Array(total / 9)
+  let offset = 0
+  let triangleOffset = 0
+  for (const part of parts) {
+    positions.set(part.positions, offset)
+    const count = part.positions.length / 9
+    if (part.extruders) extruders.set(part.extruders.subarray(0, count), triangleOffset)
+    else extruders.fill(1, triangleOffset, triangleOffset + count)
+    offset += part.positions.length
+    triangleOffset += count
+  }
+  return { positions, extruders: extruders.some((value) => value > 1) ? extruders : null }
 }
 
 export function is3MF(buffer: Buffer): boolean {
