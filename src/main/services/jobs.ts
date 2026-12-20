@@ -29,10 +29,26 @@ export class JobError extends Error {
   }
 }
 
-function resolveAmsMapping(device: PrinterDevice, slice: SliceRecord, fallbackColor?: string | null): { mapping: number[] | null; missing: string[] } {
+export function resolveAmsMapping(device: PrinterDevice, slice: SliceRecord, fallbackColor?: string | null): { mapping: number[] | null; missing: string[] } {
   const colors = slice.materialColors?.length ? slice.materialColors : [fallbackColor || '']
   const mapping: number[] = []
   const missing: string[] = []
+  const manual = slice.amsMappingOverride
+  if (Array.isArray(manual) && manual.length > 0) {
+    // The user explicitly matched every colour of a multicolour slice to an AMS slot.
+    for (let index = 0; index < colors.length; index += 1) {
+      const slotIndex = manual[index]
+      const slot = Number.isInteger(slotIndex)
+        ? device.slots.find((item) => item.index === slotIndex && item.source === 'ams' && item.status === 'loaded')
+        : undefined
+      if (slot) mapping.push(slot.index)
+      else {
+        mapping.push(-1)
+        missing.push(colors[index] || `цвет ${index + 1}`)
+      }
+    }
+    return { mapping: missing.length ? null : mapping, missing }
+  }
   for (const color of colors) {
     const slot = device.slots.find((item) => item.status === 'loaded' && item.materialId === slice.materialId && (!color || item.color?.toLowerCase() === color.toLowerCase()))
     if (slot) mapping.push(slot.index)
@@ -73,7 +89,7 @@ export class JobService {
     }
     const ams = resolveAmsMapping(device, slice, project.materialColor)
     if ((slice.materialColors?.length ?? 0) > 1 && !ams.mapping) {
-      throw new JobError('ams_slots_missing', `В AMS нет всех цветов многокрасочного слайса: ${ams.missing.join(', ')}. Загрузите катушки и переслайсьте модель.`)
+      throw new JobError('ams_slots_missing', `В AMS нет всех цветов многокрасочного слайса: ${ams.missing.join(', ')}. Загрузите катушки и переслайсьте модель или назначьте слоты вручную в разделе G-code.`)
     }
     const amsMapping = ams.mapping
     const amsSlotIndex = amsMapping?.[0] ?? null

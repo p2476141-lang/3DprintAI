@@ -35,6 +35,7 @@ const api: RendererApi = {
   sliceEmbedded: () => ipcRenderer.invoke('slice:embedded'),
   prepareModel: (options = {}) => ipcRenderer.invoke('slice:prepare', options),
   validateSlice: (sliceId) => ipcRenderer.invoke('slice:validate', sliceId),
+  setAmsMapping: (sliceId, mapping) => ipcRenderer.invoke('slice:set-ams-mapping', sliceId, mapping),
   optimizeSlice: (sliceId, apply) => ipcRenderer.invoke('slice:optimize', sliceId, apply),
   getGeometry: (modelId, versionId) => ipcRenderer.invoke('models:geometry', modelId, versionId),
   getGcodePreview: (sliceId) => ipcRenderer.invoke('gcode:preview', sliceId),

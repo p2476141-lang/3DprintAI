@@ -482,6 +482,8 @@ export interface SliceRecord {
   materialId: string
   materialColor?: string
   materialColors?: string[]
+  /** Manual colour→AMS slot mapping: slot index per materialColors entry. */
+  amsMappingOverride?: number[]
   settings: PrintSettings
   status: 'completed' | 'failed'
   createdAt: string
@@ -1167,6 +1169,7 @@ export type RendererApi = {
   sliceEmbedded: () => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   prepareModel: (options?: { modelId?: string; printerId?: string; deviceId?: string; materialId?: string; settings?: Partial<PrintSettings> }) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   validateSlice: (sliceId: string) => Promise<IpcResult<GcodeValidation>>
+  setAmsMapping: (sliceId: string, mapping: number[]) => Promise<IpcResult<{ project: ProjectState; slice: SliceRecord }>>
   optimizeSlice: (sliceId: string, apply?: boolean) => Promise<IpcResult<GcodeOptimizationResult>>
   getGeometry: (modelId: string, versionId?: string) => Promise<GeometryPayload>
   getGcodePreview: (sliceId: string) => Promise<GcodePreview>

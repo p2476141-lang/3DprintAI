@@ -1,4 +1,4 @@
-﻿import { spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, stat, writeFile, copyFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
@@ -123,6 +123,10 @@ export class OrcaService {
       '--export-settings', input.effectivePath,
       '--export-3mf', 'plate_1.3mf'
     ]
+    // Bambu Studio 2.9+ writes a 3MF file version newer than our OrcaSlicer CLI (2.5.2).
+    // Without this flag the CLI aborts with CLI_FILE_VERSION_NOT_SUPPORTED (-24) before slicing.
+    // The result is still checked by validateGcode / inspectMultiColorGcode afterwards.
+    if (input.modelPath.toLowerCase().endsWith('.3mf')) args.push('--allow-newer-file')
     if (input.settingsPath) args.push('--load-settings', input.settingsPath)
     const filamentList = input.filamentPaths?.length ? input.filamentPaths.join(';') : input.filamentPath
     if (filamentList) args.push('--load-filaments', filamentList)
@@ -261,6 +265,7 @@ export class SliceService {
     const prepared = multiMaterial
       ? await this.profiles.writeMultiProfiles(profileDir, printer, material, settings, version.materials!.colors)
       : await this.profiles.writeProfiles(profileDir, printer, material, settings, materialColor)
+    if (multiMaterial) prepared.notes.push('3MF создан более новой версией Bambu Studio: OrcaSlicer запущен с --allow-newer-file, чтобы открыть файл.')
     const inputPath = join(sliceDir, multiMaterial ? 'input.3mf' : 'input.stl')
     if (multiMaterial) {
       const source = this.projects.resolveProjectFile(project.id, version.sourcePath)

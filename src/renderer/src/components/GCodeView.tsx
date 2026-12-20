@@ -27,6 +27,8 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
   const [validating, setValidating] = useState(false)
   const [optimizing, setOptimizing] = useState(false)
   const [optimization, setOptimization] = useState<GcodeOptimizationResult | null>(null)
+  const [amsMapping, setAmsMapping] = useState<Array<number | null>>([])
+  const [savingAmsMapping, setSavingAmsMapping] = useState(false)
 
   useEffect(() => {
     if (!selectedId && sorted[0]) setSelectedId(sorted[0].id)
@@ -63,6 +65,19 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
   }, [playing, preview])
 
   const validation = slice?.validation
+  const device = data.devices.find((item) => item.id === (slice?.deviceId ?? project.deviceId)) ?? data.devices.find((item) => item.id === project.deviceId)
+  const loadedAmsSlots = (device?.slots ?? []).filter((slot) => slot.source === 'ams' && slot.status === 'loaded')
+  const amsOverrideKey = slice?.amsMappingOverride?.join(',') ?? ''
+
+  useEffect(() => {
+    if (!slice?.materialColors || slice.materialColors.length < 2) { setAmsMapping([]); return }
+    const auto = slice.materialColors.map((color) => {
+      const slot = (device?.slots ?? []).find((item) => item.source === 'ams' && item.status === 'loaded' && item.materialId === slice.materialId && item.color?.toLowerCase() === color.toLowerCase())
+      return slot ? slot.index : null
+    })
+    setAmsMapping(slice.amsMappingOverride?.length ? slice.amsMappingOverride.map((value) => (Number.isInteger(value) ? value : null)) : auto)
+  }, [slice?.id, amsOverrideKey])
+
   const layer = preview?.layers[layerIndex]
   const tone = validationTone(validation?.status ?? slice?.status)
 
@@ -95,6 +110,23 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
     setValidating(false)
     if (result.ok) notify('success', 'G-code проверен повторно.')
     else notify('error', result.error ?? 'Не удалось проверить G-code.')
+  }
+
+  async function applyAmsMapping(): Promise<void> {
+    if (!slice) return
+    if (amsMapping.some((value) => value === null)) {
+      notify('error', 'Выберите слот AMS для каждого цвета слайса.')
+      return
+    }
+    setSavingAmsMapping(true)
+    const result = await window.api.setAmsMapping(slice.id, amsMapping as number[])
+    setSavingAmsMapping(false)
+    if (!result.ok || !result.data) {
+      notify('error', result.error ?? 'Не удалось сохранить сопоставление цветов и слотов AMS.')
+      return
+    }
+    onProject(result.data.project)
+    notify('success', 'Сопоставление цветов со слотами AMS сохранено. Задание на печать обновлено.')
   }
 
   async function deleteCurrentSlice(id: string): Promise<void> {
@@ -276,6 +308,31 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
                   {slice.stats?.features['Prime tower'] && <div className="param-row"><span>Prime tower</span><strong>{Math.round(slice.stats.features['Prime tower'].volume).toLocaleString('ru-RU')} мм³</strong></div>}
                 </div>
               )}
+            </div>
+          )}
+          {slice.materialColors && slice.materialColors.length > 1 && (
+            <div className="stat-card">
+              <span className="stat-card-title">Цвета модели → слоты AMS</span>
+              {slice.materialColors.map((color, index) => (
+                <label className="param-row" key={`${color}-${index}`}>
+                  <span><i className="color-dot" style={{ background: color }} /> {color}</span>
+                  <select
+                    value={amsMapping[index] ?? ''}
+                    onChange={(event) => setAmsMapping((current) => current.map((value, itemIndex) => itemIndex === index ? (event.target.value === '' ? null : Number(event.target.value)) : value))}
+                  >
+                    <option value="">— слот не выбран —</option>
+                    {loadedAmsSlots.map((slot) => (
+                      <option key={slot.index} value={slot.index}>Слот {slot.index + 1} · {slot.type ?? '?'} · {slot.colorName ?? slot.color ?? ''}</option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <button className="secondary-button small" onClick={() => void applyAmsMapping()} disabled={savingAmsMapping || loadedAmsSlots.length === 0}>
+                {savingAmsMapping ? 'Сохранение…' : 'Сохранить сопоставление'}
+              </button>
+              <span className="data-source">
+                Автоподбор идёт по точному совпадению цвета. Если цвета AMS не совпали — выберите слот вручную. Меняется только задание печати, G-code не переслайсивается.
+              </span>
             </div>
           )}
           {validation?.issues.length ? (

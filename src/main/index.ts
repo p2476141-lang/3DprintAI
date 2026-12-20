@@ -638,6 +638,49 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('slice:set-ams-mapping', async (_event, sliceId: string, mapping: number[]) => {
+    try {
+      const project = projectService.getActive()
+      const slice = project.slices.find((item) => item.id === sliceId)
+      if (!slice) throw new Error('Слайс не найден.')
+      const colors = slice.materialColors ?? []
+      if (colors.length < 2) throw new Error('Ручное сопоставление доступно только для многокрасочного слайса.')
+      if (!Array.isArray(mapping) || mapping.length !== colors.length) throw new Error('Нужно указать слот AMS для каждого цвета слайса.')
+      const device = devices.get(slice.deviceId ?? project.deviceId ?? project.printerId)
+      const used = new Set<number>()
+      const normalized: number[] = []
+      for (let index = 0; index < colors.length; index += 1) {
+        const slotIndex = Number(mapping[index])
+        if (!Number.isInteger(slotIndex)) throw new Error(`Не указан слот AMS для цвета ${colors[index]}.`)
+        if (used.has(slotIndex)) throw new Error('Один слот AMS нельзя назначить двум цветам.')
+        const slot = device.slots.find((item) => item.index === slotIndex && item.source === 'ams' && item.status === 'loaded')
+        if (!slot) throw new Error(`Слот AMS ${slotIndex + 1} не загружен.`)
+        used.add(slotIndex)
+        normalized.push(slotIndex)
+      }
+      const updated = await projectService.saveSlice(project.id, { ...slice, amsMappingOverride: normalized })
+      const nextSlice = updated.slices.find((item) => item.id === sliceId) ?? { ...slice, amsMappingOverride: normalized }
+      const existingJob = updated.jobs.find((job) => job.sliceId === sliceId)
+      let nextProject = updated
+      if (existingJob) {
+        if (!['prepared', 'uploaded'].includes(existingJob.status)) {
+          throw new Error('Сопоставление нельзя менять после запуска печати — переслайсьте модель.')
+        }
+        nextProject = await projectService.saveJob(updated.id, {
+          ...existingJob,
+          amsMapping: normalized,
+          amsSlotIndex: normalized[0] ?? null,
+          updatedAt: new Date().toISOString()
+        })
+      } else {
+        nextProject = await jobs.createPrepared(updated, nextSlice)
+      }
+      broadcastProject()
+      void broadcastBootstrap()
+      return { ok: true, data: { project: nextProject, slice: nextSlice } }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('gcode:preview', async (_event, sliceId: string) => {
     try { return await slices.preview(sliceId) } catch (error) { throw new Error(error instanceof Error ? error.message : String(error)) }
   })
