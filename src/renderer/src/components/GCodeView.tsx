@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle, CheckCircle2, ChevronLeft, Clock3, FileCode2, Layers3, LoaderCircle, Pause, Play,
-  RefreshCw, Scale, ShieldCheck, Sparkles, SquareArrowOutUpRight, Trash2
+  RefreshCw, Scale, ShieldCheck, Sparkles, SquareArrowOutUpRight, Trash2, X
 } from 'lucide-react'
 import type { BootstrapData, GcodeOptimizationResult, GcodePreview, ProjectState, SliceRecord } from '../../../shared/types'
 import { formatDate, formatDuration, formatGrams, formatNumber, featureLabel, validationTone } from '../lib/format'
@@ -11,12 +11,13 @@ interface GCodeViewProps {
   data: BootstrapData
   project: ProjectState
   onProject: (project: ProjectState) => void
+  onBootstrap: (data: BootstrapData) => void
   onPrepare: () => void
   notify: (tone: 'success' | 'error' | 'info', text: string) => void
   busy: boolean
 }
 
-export function GCodeView({ data, project, onProject, onPrepare, notify, busy }: GCodeViewProps) {
+export function GCodeView({ data, project, onProject, onBootstrap, onPrepare, notify, busy }: GCodeViewProps) {
   const sorted = useMemo(() => [...project.slices].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [project.slices])
   const [selectedId, setSelectedId] = useState<string | null>(sorted[0]?.id ?? null)
   const slice = sorted.find((s) => s.id === selectedId) ?? sorted[0] ?? null
@@ -29,6 +30,10 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
   const [optimization, setOptimization] = useState<GcodeOptimizationResult | null>(null)
   const [amsMapping, setAmsMapping] = useState<Array<number | null>>([])
   const [savingAmsMapping, setSavingAmsMapping] = useState(false)
+  const [flushOpen, setFlushOpen] = useState(false)
+  const [flushRows, setFlushRows] = useState<string[][]>([])
+  const [flushMultiplier, setFlushMultiplier] = useState('1')
+  const [savingFlush, setSavingFlush] = useState(false)
 
   useEffect(() => {
     if (!selectedId && sorted[0]) setSelectedId(sorted[0].id)
@@ -127,6 +132,54 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
     }
     onProject(result.data.project)
     notify('success', 'Сопоставление цветов со слотами AMS сохранено. Задание на печать обновлено.')
+  }
+
+  function openFlushDialog(): void {
+    if (!slice?.purgeMatrix) return
+    setFlushRows(slice.purgeMatrix.volumes.map((row) => row.map((value) => String(value))))
+    setFlushMultiplier(String(slice.settings.flushMultiplier ?? device?.settings.flushMultiplier ?? 1))
+    setFlushOpen(true)
+  }
+
+  function resetFlushDialog(): void {
+    if (!slice?.purgeMatrix) return
+    setFlushRows(slice.purgeMatrix.volumes.map((row) => row.map((value) => String(value))))
+    setFlushMultiplier(String(slice.settings.flushMultiplier ?? device?.settings.flushMultiplier ?? 1))
+  }
+
+  async function saveFlush(): Promise<void> {
+    if (!slice?.purgeMatrix || !device) return
+    const size = slice.purgeMatrix.size
+    const matrix: number[] = []
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        const value = Number(flushRows[row]?.[column])
+        if (!Number.isFinite(value) || value < 0 || value > 2000) {
+          notify('error', `Объём очистки T${row + 1} → T${column + 1}: введите число от 0 до 2000 мм³.`)
+          return
+        }
+        matrix.push(Math.round(value))
+      }
+    }
+    const multiplier = Number(flushMultiplier)
+    if (!Number.isFinite(multiplier) || multiplier < 0 || multiplier > 3) {
+      notify('error', 'Множитель очистки должен быть от 0 до 3.')
+      return
+    }
+    setSavingFlush(true)
+    const result = await window.api.updateDeviceSettings(device.id, {
+      ...device.settings,
+      flushVolumesMatrix: matrix,
+      flushMultiplier: multiplier
+    })
+    setSavingFlush(false)
+    if (!result.ok || !result.data) {
+      notify('error', result.error ?? 'Не удалось сохранить объёмы очистки.')
+      return
+    }
+    onBootstrap(result.data)
+    setFlushOpen(false)
+    notify('success', 'Объёмы очистки сохранены. Переслайсьте модель, чтобы они попали в G-code.')
   }
 
   async function deleteCurrentSlice(id: string): Promise<void> {
@@ -312,6 +365,7 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
                   {slice.stats?.features['Prime tower'] && <div className="param-row"><span>Prime tower</span><strong>{Math.round(slice.stats.features['Prime tower'].volume).toLocaleString('ru-RU')} мм³</strong></div>}
                 </div>
               )}
+              <button className="secondary-button small" onClick={openFlushDialog}>Настроить объёмы очистки…</button>
             </div>
           )}
           {slice.materialColors && slice.materialColors.length > 1 && (
@@ -350,6 +404,60 @@ export function GCodeView({ data, project, onProject, onPrepare, notify, busy }:
           <button className="secondary-button wide" onClick={validateAgain} disabled={validating}>{validating ? <LoaderCircle size={16} className="spin" /> : <ShieldCheck size={16} />} Проверить заново</button>
         </aside>
       </div>
+      {flushOpen && slice.purgeMatrix && (
+        <div className="settings-dialog-overlay" role="dialog" aria-modal="true" aria-label="Объёмы очистки при смене филамента">
+          <div className="settings-dialog" style={{ maxWidth: 560 }}>
+            <header className="settings-dialog-head">
+              <div className="settings-dialog-title"><div><h2>Объёмы очистки при смене филамента</h2></div></div>
+              <button className="icon-button" onClick={() => setFlushOpen(false)} title="Закрыть"><X size={17} /></button>
+            </header>
+            <div className="settings-dialog-body">
+              <p className="settings-dialog-note">OrcaSlicer пересчитывает объёмы очистки при каждой смене филамента. Числа — мм³ для пары «из → в». Множитель умножает всю таблицу.</p>
+              <table className="purge-table">
+                <thead>
+                  <tr>
+                    <th>из \ в</th>
+                    {flushRows.map((_, index) => (
+                      <th key={index}><i className="color-dot" style={{ background: slice.materialColors?.[index] ?? '#999' }} /> T{index + 1}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {flushRows.map((row, rowIndex) => (
+                    <tr key={rowIndex}>
+                      <th>T{rowIndex + 1}</th>
+                      {row.map((value, columnIndex) => (
+                        <td key={columnIndex}>
+                          {rowIndex === columnIndex ? <span>—</span> : (
+                            <input
+                              type="number"
+                              min={0}
+                              max={2000}
+                              step={1}
+                              value={value}
+                              style={{ width: 72 }}
+                              onChange={(event) => setFlushRows((current) => current.map((line, lineIndex) => lineIndex === rowIndex ? line.map((cell, cellIndex) => cellIndex === columnIndex ? event.target.value : cell) : line))}
+                            />
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <label className="field-label">Множитель
+                <input type="number" min={0} max={3} step={0.05} value={flushMultiplier} onChange={(event) => setFlushMultiplier(event.target.value)} />
+              </label>
+              <p className="settings-dialog-note">Множитель должен находиться в диапазоне [0, 3].</p>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                <button className="secondary-button" onClick={resetFlushDialog} disabled={savingFlush}>Сбросить правки</button>
+                <button className="primary-button" onClick={() => void saveFlush()} disabled={savingFlush}>{savingFlush ? 'Сохранение…' : 'OK'}</button>
+                <button className="secondary-button" onClick={() => setFlushOpen(false)} disabled={savingFlush}>Отмена</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

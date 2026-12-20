@@ -483,6 +483,7 @@ export default function App() {
               data={data}
               project={project}
               onProject={updateProject}
+              onBootstrap={setData}
               onPrepare={() => void prepare()}
               notify={notify}
               busy={Boolean(operation) || aiBusy}

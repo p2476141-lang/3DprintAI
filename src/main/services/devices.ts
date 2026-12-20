@@ -604,6 +604,16 @@ export class DeviceManager {
     if (next.pressureAdvance != null) range('pressureAdvance', 0, 2, 'Pressure Advance')
     if (next.maxVolumetricSpeed != null) range('maxVolumetricSpeed', 1, 100, 'Максимальный объёмный поток')
     if (next.retractionLength != null) range('retractionLength', 0, 15, 'Длина ретракта')
+    if (next.flushMultiplier != null && (!Number.isFinite(next.flushMultiplier) || next.flushMultiplier < 0 || next.flushMultiplier > 3)) {
+      throw new DeviceError('settings_invalid', 'Множитель очистки должен быть от 0 до 3.')
+    }
+    if (next.flushVolumesMatrix != null) {
+      const matrix = next.flushVolumesMatrix
+      const n = Array.isArray(matrix) ? Math.round(Math.sqrt(matrix.length)) : 0
+      if (!Array.isArray(matrix) || n < 2 || n * n !== matrix.length || matrix.some((value) => typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 2000)) {
+        throw new DeviceError('settings_invalid', 'Матрица объёмов очистки должна быть квадратной таблицей чисел от 0 до 2000 мм³.')
+      }
+    }
     if (!['off', 'tree', 'normal'].includes(next.supports)) throw new DeviceError('settings_invalid', 'Неизвестный режим поддержек.')
     return next
   }

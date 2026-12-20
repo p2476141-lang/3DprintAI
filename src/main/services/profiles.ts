@@ -452,6 +452,8 @@ export class ProfileRepository {
       data.prime_tower_brim_width = data.prime_tower_brim_width ?? '3'
       data.prime_volume = data.prime_volume ?? '45'
       data.wipe_tower_extra_flow = data.wipe_tower_extra_flow ?? '100%'
+      if (settings.flushVolumesMatrix?.length) data.flush_volumes_matrix = settings.flushVolumesMatrix.map(String)
+      if (settings.flushMultiplier != null) data.flush_multiplier = [String(settings.flushMultiplier)]
       notes.push('Многокрасочный режим: включены AMS-макросы, prime tower и матрица прочистки.')
     }
     data.before_layer_change_gcode = ensureG92(data.before_layer_change_gcode)

@@ -379,6 +379,10 @@ export interface PrintSettings {
   supportIroning?: boolean
   supportObjectXyDistance?: number
   supportBasePatternSpacing?: number
+  /** Multicolour purge volumes per filament pair (mm³), flattened n×n row-major. */
+  flushVolumesMatrix?: number[]
+  /** Multicolour purge multiplier, 0..3. */
+  flushMultiplier?: number
   bridgeSpeed?: number
   bridgeFlow?: number
   printGcodeOnly?: boolean

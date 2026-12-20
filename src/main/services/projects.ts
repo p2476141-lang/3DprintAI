@@ -615,6 +615,17 @@ export class ProjectService {
     checkNumber('skirtLoops', 0, 10, 'Количество контуров skirt')
     checkNumber('raftLayers', 0, 10, 'Слои raft')
     checkNumber('brimGap', 0, 5, 'Зазор brim')
+    if (next.flushMultiplier != null) {
+      const value = next.flushMultiplier
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 3) throw new Error('Множитель очистки должен быть от 0 до 3.')
+    }
+    if (next.flushVolumesMatrix != null) {
+      const matrix = next.flushVolumesMatrix
+      const n = Array.isArray(matrix) ? Math.round(Math.sqrt(matrix.length)) : 0
+      if (!Array.isArray(matrix) || n < 2 || n * n !== matrix.length || matrix.some((value) => typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 2000)) {
+        throw new Error('Матрица объёмов очистки должна быть квадратной таблицей чисел от 0 до 2000 мм³.')
+      }
+    }
     if (next.supportPlacement && !['auto', 'buildplate', 'everywhere'].includes(next.supportPlacement)) throw new Error('Неизвестный режим размещения поддержек.')
     project.settings = next
     project.updatedAt = now()
