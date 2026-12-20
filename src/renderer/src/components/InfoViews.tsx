@@ -42,8 +42,11 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [calibrationSlotId, setCalibrationSlotId] = useState('')
   const onlineDevices = data.devices.filter((device) => device.connection === 'online')
   const calibrationDevice = data.devices.find((device) => device.id === calibrationDeviceId)
-  const calibrationSlots = (calibrationDevice?.slots ?? [])
-    .filter((slot) => slot.status === 'loaded' && Boolean(slot.materialId))
+  const loadedSlots = (calibrationDevice?.slots ?? []).filter((slot) => slot.status === 'loaded' && Boolean(slot.materialId))
+  const amsSlots = loadedSlots.filter((slot) => slot.source === 'ams')
+  // With AMS installed the A1 still reports a stale "vt_tray" external spool in
+  // telemetry; show only real AMS slots. External is a fallback for AMS-less setups.
+  const calibrationSlots = (amsSlots.length > 0 ? amsSlots : loadedSlots)
     .map((slot) => {
       const item = data.materials.find((material) => material.id === slot.materialId)
       const materialName = item?.name ?? slot.type ?? 'Материал'
