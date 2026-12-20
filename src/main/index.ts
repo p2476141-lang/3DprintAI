@@ -563,7 +563,9 @@ function registerIpc(): void {
 
   ipcMain.handle('project:select-material', async (_event, materialId: string, color?: string | null) => {
     try {
-      const project = await projectService.setMaterial(projectService.getActive().id, materialId, color)
+      let project = await projectService.setMaterial(projectService.getActive().id, materialId, color)
+      const calibrated = await calibration.applyStoredForProject().catch(() => null)
+      if (calibrated) project = calibrated
       broadcastProject()
       void broadcastBootstrap()
       return { ok: true, data: project }
@@ -624,7 +626,10 @@ function registerIpc(): void {
     try {
       let project = projectService.getActive()
       if (request.printerId) project = await projectService.setPrinter(project.id, request.printerId)
-      if (request.materialId) project = await projectService.setMaterial(project.id, request.materialId)
+      if (request.materialId) {
+        project = await projectService.setMaterial(project.id, request.materialId)
+        project = (await calibration.applyStoredForProject().catch(() => null)) ?? project
+      }
       if (request.settings) project = await updateActivePrinterSettings(request.settings)
       const outcome = await slices.slice(project.id, request, (progress) => send('operation:progress', { ...progress, operation: 'slice' }))
       broadcastProject()
@@ -652,7 +657,10 @@ function registerIpc(): void {
     try {
       let project = projectService.getActive()
       if (options.printerId) project = await projectService.setPrinter(project.id, options.printerId)
-      if (options.materialId) project = await projectService.setMaterial(project.id, options.materialId)
+      if (options.materialId) {
+        project = await projectService.setMaterial(project.id, options.materialId)
+        project = (await calibration.applyStoredForProject().catch(() => null)) ?? project
+      }
       if (options.settings) project = await updateActivePrinterSettings(options.settings)
       const outcome = await slices.slice(project.id, { modelId: options.modelId }, (progress) => send('operation:progress', { ...progress, operation: 'slice' }))
       broadcastProject()
@@ -968,6 +976,7 @@ function registerIpc(): void {
       const project = projectService.getActive()
       if (project.deviceId === deviceId) {
         await projectService.setMaterial(project.id, material.id, material.color)
+        await calibration.applyStoredForProject().catch(() => null)
         broadcastProject()
       }
       void broadcastBootstrap()
@@ -1165,57 +1174,57 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:prepare-temperature', async () => {
+  ipcMain.handle('calibration:prepare-temperature', async (_event, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.prepareTemperatureTest() }
+      return { ok: true, data: await calibration.prepareTemperatureTest(materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:prepare-retraction', async () => {
+  ipcMain.handle('calibration:prepare-retraction', async (_event, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.prepareRetractionTest() }
+      return { ok: true, data: await calibration.prepareRetractionTest(materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:prepare-volumetric', async () => {
+  ipcMain.handle('calibration:prepare-volumetric', async (_event, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.prepareVolumetricTest() }
+      return { ok: true, data: await calibration.prepareVolumetricTest(materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-volumetric', async (_event, deviceId) => {
+  ipcMain.handle('calibration:print-volumetric', async (_event, deviceId, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.printVolumetricTest(deviceId) }
+      return { ok: true, data: await calibration.printVolumetricTest(deviceId, materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-retraction', async (_event, deviceId) => {
+  ipcMain.handle('calibration:print-retraction', async (_event, deviceId, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.printRetractionTest(deviceId) }
+      return { ok: true, data: await calibration.printRetractionTest(deviceId, materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:prepare-pa', async () => {
+  ipcMain.handle('calibration:prepare-pa', async (_event, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.preparePressureAdvanceTest() }
+      return { ok: true, data: await calibration.preparePressureAdvanceTest(materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-pa', async (_event, deviceId) => {
+  ipcMain.handle('calibration:print-pa', async (_event, deviceId, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.printPressureAdvanceTest(deviceId) }
+      return { ok: true, data: await calibration.printPressureAdvanceTest(deviceId, materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-temperature', async (_event, deviceId) => {
+  ipcMain.handle('calibration:print-temperature', async (_event, deviceId, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.printTemperatureTest(deviceId) }
+      return { ok: true, data: await calibration.printTemperatureTest(deviceId, materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-flow', async (_event, deviceId) => {
+  ipcMain.handle('calibration:print-flow', async (_event, deviceId, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.printFlowTest(deviceId) }
+      return { ok: true, data: await calibration.printFlowTest(deviceId, materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
@@ -1237,15 +1246,15 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:print-object-test', async (_event, kind: 'support_top_z' | 'bridge_flow', deviceId?: string) => {
+  ipcMain.handle('calibration:print-object-test', async (_event, kind: 'support_top_z' | 'bridge_flow', deviceId?: string, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.printObjectTest(kind, deviceId) }
+      return { ok: true, data: await calibration.printObjectTest(kind, deviceId, materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
-  ipcMain.handle('calibration:prepare-flow', async () => {
+  ipcMain.handle('calibration:prepare-flow', async (_event, materialId?: string) => {
     try {
-      return { ok: true, data: await calibration.prepareFlowTest() }
+      return { ok: true, data: await calibration.prepareFlowTest(materialId) }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 

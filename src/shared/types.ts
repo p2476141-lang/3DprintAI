@@ -833,6 +833,8 @@ export interface FlowCalibrationPreparation {
 
 export interface CalibrationResultInput {
   deviceId?: string | null
+  /** Material the calibration was made for (defaults to the project material). */
+  materialId?: string | null
   kind: CalibrationKind
   value: number
   note?: string
@@ -1247,19 +1249,19 @@ export type RendererApi = {
   checkProcedurePhoto: (deviceId: string, procedureId: string, stepIndex: number, photoIds: string[]) => Promise<IpcResult<{ report: VisionReport }>>
   openOrcaSlicer: () => Promise<IpcResult>
   applyCalibrationResult: (input: CalibrationResultInput) => Promise<IpcResult<CalibrationApplyResult>>
-  prepareFlowCalibration: () => Promise<IpcResult<FlowCalibrationPreparation>>
-  printFlowCalibration: (deviceId?: string) => Promise<IpcResult<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }>>
-  printTemperatureCalibration: (deviceId?: string) => Promise<IpcResult<{ remoteName: string; temperatures: number[] }>>
-  printPressureAdvanceCalibration: (deviceId?: string) => Promise<IpcResult<{ remoteName: string; values: number[] }>>
-  preparePressureAdvanceCalibration: () => Promise<IpcResult<{ gcodePath: string; values: number[] }>>
-  printRetractionCalibration: (deviceId?: string) => Promise<IpcResult<{ remoteName: string; values: number[] }>>
-  printVolumetricCalibration: (deviceId?: string) => Promise<IpcResult<{ remoteName: string; values: number[] }>>
-  prepareVolumetricCalibration: () => Promise<IpcResult<{ gcodePath: string; values: number[] }>>
-  prepareRetractionCalibration: () => Promise<IpcResult<{ gcodePath: string; values: number[] }>>
-  prepareTemperatureCalibration: () => Promise<IpcResult<{ gcodePath: string; temperatures: number[]; notes: string[] }>>
+  prepareFlowCalibration: (materialId?: string) => Promise<IpcResult<FlowCalibrationPreparation>>
+  printFlowCalibration: (deviceId?: string, materialId?: string) => Promise<IpcResult<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }>>
+  printTemperatureCalibration: (deviceId?: string, materialId?: string) => Promise<IpcResult<{ remoteName: string; temperatures: number[] }>>
+  printPressureAdvanceCalibration: (deviceId?: string, materialId?: string) => Promise<IpcResult<{ remoteName: string; values: number[] }>>
+  preparePressureAdvanceCalibration: (materialId?: string) => Promise<IpcResult<{ gcodePath: string; values: number[] }>>
+  printRetractionCalibration: (deviceId?: string, materialId?: string) => Promise<IpcResult<{ remoteName: string; values: number[] }>>
+  printVolumetricCalibration: (deviceId?: string, materialId?: string) => Promise<IpcResult<{ remoteName: string; values: number[] }>>
+  prepareVolumetricCalibration: (materialId?: string) => Promise<IpcResult<{ gcodePath: string; values: number[] }>>
+  prepareRetractionCalibration: (materialId?: string) => Promise<IpcResult<{ gcodePath: string; values: number[] }>>
+  prepareTemperatureCalibration: (materialId?: string) => Promise<IpcResult<{ gcodePath: string; temperatures: number[]; notes: string[] }>>
   openCalibrationTest: (kind: CalibrationKind) => Promise<IpcResult<{ path: string }>>
   prepareSupportTest: (variant?: 'quick' | 'full') => Promise<IpcResult<ProjectState>>
-  printObjectTest: (kind: 'support_top_z' | 'bridge_flow', deviceId?: string) => Promise<IpcResult<{ remoteName: string; values: number[] }>>
+  printObjectTest: (kind: 'support_top_z' | 'bridge_flow', deviceId?: string, materialId?: string) => Promise<IpcResult<{ remoteName: string; values: number[] }>>
   createProject: (name: string) => Promise<IpcResult<BootstrapData>>
   switchProject: (projectId: string) => Promise<IpcResult<BootstrapData>>
   renameProject: (projectId: string, name: string) => Promise<IpcResult<BootstrapData>>

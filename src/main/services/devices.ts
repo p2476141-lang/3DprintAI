@@ -45,6 +45,8 @@ interface StoredDevice {
   slots?: PrinterSlot[]
   /** Manual corrections for AMS slots (telemetry values stay intact until reset). */
   amsSlotOverrides?: PrinterSlot[]
+  /** Per material + nozzle calibration results: key "materialId@nozzle" → settings subset. */
+  calibrations?: Record<string, Partial<PrintSettings>>
   virtual?: boolean
   amsType?: 'ams_lite' | 'ams' | null
   createdAt: string
@@ -502,6 +504,27 @@ export class DeviceManager {
     await this.persist()
     this.emitChange()
     return this.get(deviceId)
+  }
+
+  /**
+   * Calibration results are remembered per printer, material and nozzle
+   * diameter: a different spool of the same material reuses them, another
+   * material or nozzle keeps its own record.
+   */
+  async recordMaterialCalibration(deviceId: string, materialId: string, nozzleDiameter: number, patch: Partial<PrintSettings>): Promise<void> {
+    const device = this.stored(deviceId)
+    const key = calibrationKey(materialId, nozzleDiameter)
+    device.calibrations = {
+      ...(device.calibrations ?? {}),
+      [key]: { ...(device.calibrations?.[key] ?? {}), ...patch }
+    }
+    await this.persist()
+    this.emitChange()
+  }
+
+  materialCalibration(deviceId: string, materialId: string, nozzleDiameter: number): Partial<PrintSettings> | null {
+    const device = this.devices.find((item) => item.id === deviceId)
+    return device?.calibrations?.[calibrationKey(materialId, nozzleDiameter)] ?? null
   }
 
   private async load(): Promise<void> {
@@ -1057,6 +1080,11 @@ export class DeviceManager {
     }
     this.ephemeralCodes.clear()
   }
+}
+
+/** Calibration key: same material on a different nozzle is a separate record. */
+export function calibrationKey(materialId: string, nozzleDiameter: number): string {
+  return `${materialId}@${Number(nozzleDiameter).toFixed(2)}`
 }
 
 /** "AMS 1 Tray 2" → slot index 1 (0-based); unknown labels → null. */

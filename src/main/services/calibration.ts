@@ -2,12 +2,13 @@ import type {
   CalibrationApplyResult,
   CalibrationKind,
   CalibrationResultInput,
-  PrintSettings
+  PrintSettings,
+  ProjectState
 } from '../../shared/types'
 import { getMaterial, getPrinter } from './catalog'
 import type { MaintenanceService } from './maintenance'
 import type { ProjectService } from './projects'
-import type { DeviceManager } from './devices'
+import { calibrationKey, type DeviceManager } from './devices'
 import type { ProfileRepository } from './profiles'
 import type { OrcaService } from './slicer'
 import { buildNativeFlowProject } from './nativeFlow'
@@ -117,11 +118,11 @@ export class CalibrationService {
     return { path: source }
   }
 
-  async prepareFlowTest(): Promise<{ gcodePath: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number; notes: string[] }> {
+  async prepareFlowTest(materialId?: string): Promise<{ gcodePath: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number; notes: string[] }> {
     if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
-    const material = getMaterial(project.materialId)
+    const material = getMaterial(materialId ?? project.materialId)
     logInfo('calibration.prepare', { kind: 'flow', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const source = findOrcaCalibrationFile('filament_flow/flowrate-test-pass1.3mf')
     if (!source) throw new Error('Не найден тест Flow Ratio в OrcaSlicer: resources/calib/filament_flow/flowrate-test-pass1.3mf.')
@@ -130,7 +131,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, (materialId && materialId !== project.materialId ? material.color : (project.materialColor || material.color)), true)
     const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
     const filament = JSON.parse(await readFile(prepared.filamentPath, 'utf8')) as Record<string, unknown>
     const number = (value: unknown, fallback: number): number => {
@@ -219,11 +220,11 @@ export class CalibrationService {
     return remoteName
   }
 
-  async prepareTemperatureTest(): Promise<{ gcodePath: string; temperatures: number[]; notes: string[] }> {
+  async prepareTemperatureTest(materialId?: string): Promise<{ gcodePath: string; temperatures: number[]; notes: string[] }> {
     if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
-    const material = getMaterial(project.materialId)
+    const material = getMaterial(materialId ?? project.materialId)
     logInfo('calibration.prepare', { kind: 'temperature', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const source = findOrcaCalibrationFile('temperature_tower/temperature_tower.drc')
     if (!source) throw new Error('Не найден температурный тест OrcaSlicer.')
@@ -232,7 +233,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, (materialId && materialId !== project.materialId ? material.color : (project.materialColor || material.color)), true)
     const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
     const filament = JSON.parse(await readFile(prepared.filamentPath, 'utf8')) as Record<string, unknown>
     const start = Math.round(material.nozzleMax)
@@ -277,17 +278,17 @@ export class CalibrationService {
     return { gcodePath, temperatures: bands.map((band) => band.temperature), notes: prepared.notes }
   }
 
-  async printTemperatureTest(deviceId?: string): Promise<{ remoteName: string; temperatures: number[] }> {
-    const prepared = await this.prepareTemperatureTest()
+  async printTemperatureTest(deviceId?: string, materialId?: string): Promise<{ remoteName: string; temperatures: number[] }> {
+    const prepared = await this.prepareTemperatureTest(materialId)
     const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-temperature', deviceId)
     return { remoteName, temperatures: prepared.temperatures }
   }
 
-  async preparePressureAdvanceTest(): Promise<{ gcodePath: string; values: number[] }> {
+  async preparePressureAdvanceTest(materialId?: string): Promise<{ gcodePath: string; values: number[] }> {
     if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
-    const material = getMaterial(project.materialId)
+    const material = getMaterial(materialId ?? project.materialId)
     logInfo('calibration.prepare', { kind: 'pressure_advance', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const source = findOrcaCalibrationFile('pressure_advance/pa_pattern.3mf')
     if (!source) throw new Error('Не найден тест Pressure Advance в OrcaSlicer.')
@@ -296,7 +297,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, (materialId && materialId !== project.materialId ? material.color : (project.materialColor || material.color)), true)
     const result = await this.orca.slice({
       modelPath: source,
       outputDir,
@@ -332,17 +333,17 @@ export class CalibrationService {
     return { gcodePath, values }
   }
 
-  async printPressureAdvanceTest(deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
-    const prepared = await this.preparePressureAdvanceTest()
+  async printPressureAdvanceTest(deviceId?: string, materialId?: string): Promise<{ remoteName: string; values: number[] }> {
+    const prepared = await this.preparePressureAdvanceTest(materialId)
     const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-pa', deviceId)
     return { remoteName, values: prepared.values }
   }
 
-  async prepareRetractionTest(): Promise<{ gcodePath: string; values: number[] }> {
+  async prepareRetractionTest(materialId?: string): Promise<{ gcodePath: string; values: number[] }> {
     if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
-    const material = getMaterial(project.materialId)
+    const material = getMaterial(materialId ?? project.materialId)
     logInfo('calibration.prepare', { kind: 'retraction', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const source = findOrcaCalibrationFile('retraction/retraction_tower.drc')
     if (!source) throw new Error('Не найден тест Retraction в OrcaSlicer.')
@@ -351,7 +352,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, (materialId && materialId !== project.materialId ? material.color : (project.materialColor || material.color)), true)
     const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
     settings.layer_height = 0.2
     settings.initial_layer_print_height = 0.2
@@ -398,24 +399,24 @@ export class CalibrationService {
     return { gcodePath, values }
   }
 
-  async printRetractionTest(deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
-    const prepared = await this.prepareRetractionTest()
+  async printRetractionTest(deviceId?: string, materialId?: string): Promise<{ remoteName: string; values: number[] }> {
+    const prepared = await this.prepareRetractionTest(materialId)
     const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-retraction', deviceId)
     return { remoteName, values: prepared.values }
   }
 
-  async prepareVolumetricTest(): Promise<{ gcodePath: string; values: number[] }> {
+  async prepareVolumetricTest(materialId?: string): Promise<{ gcodePath: string; values: number[] }> {
     if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
-    const material = getMaterial(project.materialId)
+    const material = getMaterial(materialId ?? project.materialId)
     logInfo('calibration.prepare', { kind: 'max_volumetric', printer: printer.id, nozzle: printer.nozzleDiameter, extruder: project.settings.extruderType ?? printer.extruderType ?? 'direct', material: material.id })
     const dir = join(this.projects.projectDir(project.id), 'calibration', `volumetric-${Date.now()}`)
     const profileDir = join(dir, 'profiles')
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, (materialId && materialId !== project.materialId ? material.color : (project.materialColor || material.color)), true)
     const settings = JSON.parse(await readFile(prepared.settingsPath, 'utf8')) as Record<string, unknown>
     const filament = JSON.parse(await readFile(prepared.filamentPath, 'utf8')) as Record<string, unknown>
     const nozzle = printer.nozzleDiameter
@@ -465,23 +466,23 @@ export class CalibrationService {
     return { gcodePath, values }
   }
 
-  async printVolumetricTest(deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
-    const prepared = await this.prepareVolumetricTest()
+  async printVolumetricTest(deviceId?: string, materialId?: string): Promise<{ remoteName: string; values: number[] }> {
+    const prepared = await this.prepareVolumetricTest(materialId)
     const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-volumetric', deviceId)
     return { remoteName, values: prepared.values }
   }
 
-  async printFlowTest(deviceId?: string): Promise<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }> {
-    const prepared = await this.prepareFlowTest()
+  async printFlowTest(deviceId?: string, materialId?: string): Promise<{ remoteName: string; blocks: Array<{ name: string; modifierPercent: number }>; layerHeight: number }> {
+    const prepared = await this.prepareFlowTest(materialId)
     const remoteName = await this.sendGcode(prepared.gcodePath, '3dprintAI-flow', deviceId)
     return { remoteName, blocks: prepared.blocks, layerHeight: prepared.layerHeight }
   }
 
-  async prepareObjectTest(kind: 'support_top_z' | 'bridge_flow'): Promise<{ gcodePath: string; values: number[] }> {
+  async prepareObjectTest(kind: 'support_top_z' | 'bridge_flow', materialId?: string): Promise<{ gcodePath: string; values: number[] }> {
     if (!this.profiles || !this.orca) throw new Error('Калибровка недоступна: не подключены профили или OrcaSlicer.')
     const project = this.projects.getActive()
     const printer = getPrinter(project.printerId)
-    const material = getMaterial(project.materialId)
+    const material = getMaterial(materialId ?? project.materialId)
     const file = kind === 'support_top_z' ? 'support-top-z.3mf' : 'bridge-flow.3mf'
     const source = join(resourcesRoot(), 'samples', 'calibration', file)
     if (!existsSync(source)) throw new Error(`Не найден тест ${file}.`)
@@ -491,7 +492,7 @@ export class CalibrationService {
     const outputDir = join(dir, 'sliced')
     await mkdir(profileDir, { recursive: true })
     await mkdir(outputDir, { recursive: true })
-    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, project.materialColor || material.color, true)
+    const prepared = await this.profiles.writeProfiles(profileDir, printer, material, project.settings, (materialId && materialId !== project.materialId ? material.color : (project.materialColor || material.color)), true)
     const result = await this.orca.slice({
       modelPath: source,
       outputDir,
@@ -508,8 +509,8 @@ export class CalibrationService {
     return { gcodePath: result.gcodePath, values }
   }
 
-  async printObjectTest(kind: 'support_top_z' | 'bridge_flow', deviceId?: string): Promise<{ remoteName: string; values: number[] }> {
-    const prepared = await this.prepareObjectTest(kind)
+  async printObjectTest(kind: 'support_top_z' | 'bridge_flow', deviceId?: string, materialId?: string): Promise<{ remoteName: string; values: number[] }> {
+    const prepared = await this.prepareObjectTest(kind, materialId)
     const remoteName = await this.sendGcode(prepared.gcodePath, `3dprintAI-${kind}`, deviceId)
     return { remoteName, values: prepared.values }
   }
@@ -522,7 +523,8 @@ export class CalibrationService {
     if (!Number.isFinite(value) || value < meta.min || value > meta.max) {
       throw new Error(`${meta.label}: допустимый диапазон ${meta.min}–${meta.max}.`)
     }
-    const material = getMaterial(project.materialId)
+    const materialId = input.materialId || project.materialId
+    const material = getMaterial(materialId)
     if (input.kind === 'temperature' && (value < material.nozzleMin || value > material.nozzleMax)) {
       throw new Error(`Температура ${value} °C вне диапазона ${material.nozzleMin}–${material.nozzleMax} °C для ${material.name}.`)
     }
@@ -531,15 +533,23 @@ export class CalibrationService {
     }
     const deviceId = input.deviceId || project.deviceId
     const device = deviceId ? this.devices?.get(deviceId) : null
-    const previous = device ? device.settings[meta.setting] : project.settings[meta.setting]
+    const nozzle = Number(project.settings.nozzleDiameter ?? getPrinter(project.printerId).nozzleDiameter ?? 0.4)
+    const appliesToCurrent = materialId === project.materialId
+    const stored = deviceId ? this.devices?.materialCalibration(deviceId, materialId, nozzle) ?? null : null
+    const previous = !appliesToCurrent
+      ? stored?.[meta.setting] ?? null
+      : device ? device.settings[meta.setting] : project.settings[meta.setting]
     let updated = project
     if (device) {
-      await this.devices!.updateDevice(device.id, { settings: { [meta.setting]: value } })
-      if (device.id === project.deviceId) {
-        const nextDevice = this.devices!.get(device.id)
-        updated = await this.projects.updatePrintSettings(project.id, { ...nextDevice.settings, nozzleDiameter: nextDevice.nozzleDiameter })
+      await this.devices!.recordMaterialCalibration(device.id, materialId, nozzle, { [meta.setting]: value } as Partial<PrintSettings>)
+      if (appliesToCurrent) {
+        await this.devices!.updateDevice(device.id, { settings: { [meta.setting]: value } })
+        if (device.id === project.deviceId) {
+          const nextDevice = this.devices!.get(device.id)
+          updated = await this.projects.updatePrintSettings(project.id, { ...nextDevice.settings, nozzleDiameter: nextDevice.nozzleDiameter })
+        }
       }
-    } else {
+    } else if (appliesToCurrent) {
       updated = await this.projects.updatePrintSettings(project.id, { [meta.setting]: value })
     }
     let pending = null
@@ -563,5 +573,23 @@ export class CalibrationService {
       sourceUrl: meta.sourceUrl,
       needsReslice: true
     }
+  }
+
+  /**
+   * Apply the saved calibration of the project's current material and nozzle.
+   * Called after a material switch, so every material keeps its own values.
+   */
+  async applyStoredForProject(): Promise<ProjectState | null> {
+    if (!this.devices) return null
+    const project = this.projects.getActive()
+    const deviceId = project.deviceId
+    if (!deviceId) return null
+    const nozzle = Number(project.settings.nozzleDiameter ?? getPrinter(project.printerId).nozzleDiameter ?? 0.4)
+    const saved = this.devices.materialCalibration(deviceId, project.materialId, nozzle)
+    if (!saved || Object.keys(saved).length === 0) return null
+    const device = this.devices.get(deviceId)
+    await this.devices.updateDevice(deviceId, { settings: { ...device.settings, ...saved } })
+    const nextDevice = this.devices.get(deviceId)
+    return await this.projects.updatePrintSettings(project.id, { ...nextDevice.settings, nozzleDiameter: nextDevice.nozzleDiameter })
   }
 }

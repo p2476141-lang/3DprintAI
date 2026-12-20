@@ -39,7 +39,28 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [volumetricValues, setVolumetricValues] = useState<number[]>([])
   const [volumetricChoice, setVolumetricChoice] = useState<number | null>(null)
   const [calibrationDeviceId, setCalibrationDeviceId] = useState(project.deviceId ?? '')
+  const [calibrationMaterialId, setCalibrationMaterialId] = useState(project.materialId)
   const onlineDevices = data.devices.filter((device) => device.connection === 'online')
+  const calibrationDevice = data.devices.find((device) => device.id === calibrationDeviceId)
+  const calibrationMaterials = (() => {
+    const seen = new Set<string>()
+    const list: Array<{ id: string; label: string }> = []
+    for (const slot of calibrationDevice?.slots ?? []) {
+      if (slot.status !== 'loaded' || !slot.materialId || seen.has(slot.materialId)) continue
+      seen.add(slot.materialId)
+      const item = data.materials.find((material) => material.id === slot.materialId)
+      list.push({ id: slot.materialId, label: `${item?.name ?? slot.type ?? 'Материал'} · ${item?.type ?? slot.type ?? ''}` })
+    }
+    if (!seen.has(project.materialId)) {
+      const item = data.materials.find((material) => material.id === project.materialId)
+      list.unshift({ id: project.materialId, label: `${item?.name ?? project.materialId} · ${item?.type ?? ''}` })
+    }
+    return list
+  })()
+
+  useEffect(() => {
+    setCalibrationMaterialId(project.materialId)
+  }, [project.materialId])
 
   useEffect(() => {
     const online = data.devices.filter((device) => device.connection === 'online')
@@ -101,7 +122,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     if (!calibrationDeviceId) { notify('error', 'Выберите принтер для теста.'); return }
     setConfirmObjectTest(null)
     setObjectBusy(kind)
-    const result = await window.api.printObjectTest(kind, calibrationDeviceId)
+    const result = await window.api.printObjectTest(kind, calibrationDeviceId, calibrationMaterialId)
     setObjectBusy('')
     if (result.ok && result.data) {
       setObjectTest({ kind, values: result.data.values })
@@ -145,7 +166,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printFlow(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printFlowCalibration(calibrationDeviceId || undefined)
+      const result = await window.api.printFlowCalibration(calibrationDeviceId || undefined, calibrationMaterialId)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест на печать.'); return }
       setPrinted(true)
       notify('success', `Тест отправлен: ${result.data.blocks.length} блоков, ${result.data.layerHeight} мм слой.`)
@@ -157,7 +178,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printTemperature(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printTemperatureCalibration(calibrationDeviceId || undefined)
+      const result = await window.api.printTemperatureCalibration(calibrationDeviceId || undefined, calibrationMaterialId)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить температурный тест.'); return }
       setTemperatures(result.data.temperatures)
       setPrinted(true)
@@ -170,7 +191,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printVolumetric(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printVolumetricCalibration(calibrationDeviceId || undefined)
+      const result = await window.api.printVolumetricCalibration(calibrationDeviceId || undefined, calibrationMaterialId)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест Max Volumetric.'); return }
       setVolumetricValues(result.data.values)
       setPrinted(true)
@@ -189,7 +210,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printRetraction(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printRetractionCalibration(calibrationDeviceId || undefined)
+      const result = await window.api.printRetractionCalibration(calibrationDeviceId || undefined, calibrationMaterialId)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест Retraction.'); return }
       setRetractionValues(result.data.values)
       setPrinted(true)
@@ -208,7 +229,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   async function printPressureAdvance(): Promise<void> {
     setPrinting(true)
     try {
-      const result = await window.api.printPressureAdvanceCalibration(calibrationDeviceId || undefined)
+      const result = await window.api.printPressureAdvanceCalibration(calibrationDeviceId || undefined, calibrationMaterialId)
       if (!result.ok || !result.data) { notify('error', result.error ?? 'Не удалось отправить тест Pressure Advance.'); return }
       setPaValues(result.data.values)
       setPrinted(true)
@@ -245,7 +266,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
     }
     setApplying(true)
     try {
-      const result = await window.api.applyCalibrationResult({ kind, value: numeric, note, deviceId: project.deviceId })
+      const result = await window.api.applyCalibrationResult({ kind, value: numeric, note, deviceId: project.deviceId, materialId: calibrationMaterialId })
       if (!result.ok || !result.data) {
         notify('error', result.error ?? 'Не удалось сохранить калибровку.')
         return
@@ -386,6 +407,14 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               <span className="calibration-device-hint">
                 {onlineDevices.length > 1 ? 'Выберите, на какой принтер отправить тест.' : onlineDevices.length === 1 ? 'Тест уйдёт на этот принтер.' : 'Подключите принтер по LAN.'}
               </span>
+            </div>
+            <div className="calibration-device-row">
+              <label className="field-label">Материал / слот для теста
+                <select value={calibrationMaterialId} onChange={(event) => setCalibrationMaterialId(event.target.value)}>
+                  {calibrationMaterials.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </label>
+              <span className="calibration-device-hint">Калибровки хранятся отдельно: принтер + материал + сопло {nozzle} мм.</span>
             </div>
             <label className="field-label">Что калибровали
               <select value={kind} onChange={(event) => { if (event.target.value === 'supports') { setSupportDialog(true); return } setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setTemperatureChoice(null); setTemperatures([]); setPaChoice(null); setPaValues([]); setRetractionChoice(null); setRetractionValues([]); setVolumetricChoice(null); setVolumetricValues([]); setPrinted(false); setValue(''); setNote('') }}>
@@ -793,4 +822,3 @@ export function AboutView({ data, notify }: { data: BootstrapData; notify: (tone
     </main>
   )
 }
-
