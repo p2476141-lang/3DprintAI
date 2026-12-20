@@ -39,7 +39,7 @@ export function resolveAmsMapping(device: PrinterDevice, slice: SliceRecord, fal
     for (let index = 0; index < colors.length; index += 1) {
       const slotIndex = manual[index]
       const slot = Number.isInteger(slotIndex)
-        ? device.slots.find((item) => item.index === slotIndex && item.source === 'ams' && item.status === 'loaded')
+        ? device.slots.find((item) => item.index === slotIndex && item.source === 'ams' && item.status === 'loaded' && item.materialId === slice.materialId)
         : undefined
       if (slot) mapping.push(slot.index)
       else {

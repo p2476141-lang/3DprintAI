@@ -71,7 +71,7 @@ export function GCodeView({ data, project, onProject, onBootstrap, onPrepare, no
 
   const validation = slice?.validation
   const device = data.devices.find((item) => item.id === (slice?.deviceId ?? project.deviceId)) ?? data.devices.find((item) => item.id === project.deviceId)
-  const loadedAmsSlots = (device?.slots ?? []).filter((slot) => slot.source === 'ams' && slot.status === 'loaded')
+  const loadedAmsSlots = (device?.slots ?? []).filter((slot) => slot.source === 'ams' && slot.status === 'loaded' && (!slice || slot.materialId === slice.materialId))
   const amsOverrideKey = slice?.amsMappingOverride?.join(',') ?? ''
 
   useEffect(() => {

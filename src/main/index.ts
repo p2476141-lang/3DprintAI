@@ -696,6 +696,7 @@ function registerIpc(): void {
         if (used.has(slotIndex)) throw new Error('Один слот AMS нельзя назначить двум цветам.')
         const slot = device.slots.find((item) => item.index === slotIndex && item.source === 'ams' && item.status === 'loaded')
         if (!slot) throw new Error(`Слот AMS ${slotIndex + 1} не загружен.`)
+        if (slot.materialId !== slice.materialId) throw new Error(`Слот AMS ${slotIndex + 1} — другой материал (${slot.type ?? 'неизвестно'}). Многокрасочная печать сейчас работает только с одним материалом: выберите слот того же материала.`)
         used.add(slotIndex)
         normalized.push(slotIndex)
       }

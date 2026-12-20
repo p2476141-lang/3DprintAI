@@ -50,6 +50,9 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     const list: Array<{ color: string; label: string }> = []
     for (const slot of device?.slots ?? []) {
       if (slot.status !== 'loaded' || !slot.color) continue
+      // Multicolour slicing currently builds every filament from the project material,
+      // so only spools of that same material can be used for the zones.
+      if (slot.materialId !== project.materialId) continue
       const color = slot.color.toUpperCase()
       if (seen.has(color)) continue
       seen.add(color)
@@ -383,7 +386,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
               {selectedVersion.materials && selectedVersion.materials.maxExtruder > 1 && (
                 <article className="detail-card">
                   <div className="card-heading">
-                    <div><h3>Цвета зон модели</h3><p>Многокрасочный 3MF: {selectedVersion.materials.maxExtruder} экструдера. Цвет зоны выбирается из филаментов, установленных на принтере. После выбора — переслайсь модель.</p></div>
+                    <div><h3>Цвета зон модели</h3><p>Многокрасочный 3MF: {selectedVersion.materials.maxExtruder} экструдера. Цвет зоны выбирается из установленных на принтере катушек того же материала. После выбора — переслайсь модель.</p></div>
                   </div>
                   {installedFilaments.length === 0 ? (
                     <p className="settings-dialog-note">На принтере нет загруженных филаментов: подключите принтер и загрузите катушки в AMS, тогда цвета появятся в списке.</p>
