@@ -39,28 +39,34 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [volumetricValues, setVolumetricValues] = useState<number[]>([])
   const [volumetricChoice, setVolumetricChoice] = useState<number | null>(null)
   const [calibrationDeviceId, setCalibrationDeviceId] = useState(project.deviceId ?? '')
-  const [calibrationMaterialId, setCalibrationMaterialId] = useState(project.materialId)
+  const [calibrationSlotId, setCalibrationSlotId] = useState('project')
   const onlineDevices = data.devices.filter((device) => device.connection === 'online')
   const calibrationDevice = data.devices.find((device) => device.id === calibrationDeviceId)
-  const calibrationMaterials = (() => {
-    const seen = new Set<string>()
-    const list: Array<{ id: string; label: string }> = []
-    for (const slot of calibrationDevice?.slots ?? []) {
-      if (slot.status !== 'loaded' || !slot.materialId || seen.has(slot.materialId)) continue
-      seen.add(slot.materialId)
+  const calibrationSlots = (calibrationDevice?.slots ?? [])
+    .filter((slot) => slot.status === 'loaded' && Boolean(slot.materialId))
+    .map((slot) => {
       const item = data.materials.find((material) => material.id === slot.materialId)
-      list.push({ id: slot.materialId, label: `${item?.name ?? slot.type ?? 'Материал'} · ${item?.type ?? slot.type ?? ''}` })
-    }
-    if (!seen.has(project.materialId)) {
-      const item = data.materials.find((material) => material.id === project.materialId)
-      list.unshift({ id: project.materialId, label: `${item?.name ?? project.materialId} · ${item?.type ?? ''}` })
-    }
-    return list
-  })()
+      const materialName = item?.name ?? slot.type ?? 'Материал'
+      const type = item?.type ?? slot.type ?? ''
+      const color = slot.colorName ?? slot.color ?? ''
+      return {
+        id: slot.id,
+        materialId: slot.materialId as string,
+        label: `${slot.label || `Слот ${slot.index + 1}`} · ${materialName}${type ? ` · ${type}` : ''}${color ? ` · ${color}` : ''}`
+      }
+    })
+  const calibrationMaterialId = calibrationSlots.find((slot) => slot.id === calibrationSlotId)?.materialId ?? project.materialId
 
   useEffect(() => {
-    setCalibrationMaterialId(project.materialId)
-  }, [project.materialId])
+    if (calibrationSlotId === 'project' || calibrationSlots.some((slot) => slot.id === calibrationSlotId)) return
+    setCalibrationSlotId('project')
+  }, [calibrationSlotId, calibrationSlots.map((slot) => slot.id).join(',')])
+
+  useEffect(() => {
+    if (calibrationSlots.some((slot) => slot.id === calibrationSlotId)) return
+    const matching = calibrationSlots.find((slot) => slot.materialId === project.materialId)
+    setCalibrationSlotId(matching?.id ?? 'project')
+  }, [project.materialId, calibrationDeviceId, calibrationSlots.map((slot) => slot.id).join(',')])
 
   useEffect(() => {
     const online = data.devices.filter((device) => device.connection === 'online')
@@ -409,12 +415,13 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
               </span>
             </div>
             <div className="calibration-device-row">
-              <label className="field-label">Материал / слот для теста
-                <select value={calibrationMaterialId} onChange={(event) => setCalibrationMaterialId(event.target.value)}>
-                  {calibrationMaterials.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              <label className="field-label">Слот для теста
+                <select value={calibrationSlotId} onChange={(event) => setCalibrationSlotId(event.target.value)}>
+                  {calibrationSlots.map((slot) => <option key={slot.id} value={slot.id}>{slot.label}</option>)}
+                  <option value="project">Материал проекта (без слота)</option>
                 </select>
               </label>
-              <span className="calibration-device-hint">Калибровки хранятся отдельно: принтер + материал + сопло {nozzle} мм.</span>
+              <span className="calibration-device-hint">Калибровки хранятся отдельно: принтер + материал + сопло {nozzle} мм. Цвет катушки значения не меняет.</span>
             </div>
             <label className="field-label">Что калибровали
               <select value={kind} onChange={(event) => { if (event.target.value === 'supports') { setSupportDialog(true); return } setKind(event.target.value as CalibrationKind); setPending(null); setFlowChoice(null); setTemperatureChoice(null); setTemperatures([]); setPaChoice(null); setPaValues([]); setRetractionChoice(null); setRetractionValues([]); setVolumetricChoice(null); setVolumetricValues([]); setPrinted(false); setValue(''); setNote('') }}>
