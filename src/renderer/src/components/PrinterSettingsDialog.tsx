@@ -78,8 +78,22 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
     }
     if (device.virtual && slots.length > 0) {
       result = await window.api.updateDeviceSlots(device.id, slots)
-    } else if (slots.some((slot) => slot.source === 'external')) {
-      result = await window.api.updateExternalSlots(device.id, slots)
+    } else {
+      if (slots.some((slot) => slot.source === 'external')) {
+        result = await window.api.updateExternalSlots(device.id, slots)
+      }
+      if (result.ok && slots.some((slot) => slot.source === 'ams')) {
+        const before = new Map((device.slots ?? []).filter((slot) => slot.source === 'ams').map((slot) => [slot.index, slot]))
+        const changed = slots.filter((slot) => {
+          if (slot.source !== 'ams') return false
+          const old = before.get(slot.index)
+          if (!old) return true
+          return old.materialId !== slot.materialId
+            || (old.color ?? '').toLowerCase() !== (slot.color ?? '').toLowerCase()
+            || old.status !== slot.status
+        })
+        if (changed.length > 0) result = await window.api.updateAmsSlots(device.id, changed)
+      }
     }
     setBusy(false)
     if (!result.ok || !result.data) {
@@ -89,6 +103,37 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
     onBootstrap(result.data)
     notify('success', `Настройки принтера «${device.name}» сохранены. Применятся при следующем слайсинге на этом принтере.`)
     onClose()
+  }
+
+  async function useSlotForProject(slot: PrinterSlot): Promise<void> {
+    if (slot.status !== 'loaded' || !slot.materialId) return
+    setBusy(true)
+    setError(null)
+    const selected = await window.api.selectMaterial(slot.materialId, slot.color)
+    if (!selected.ok) {
+      setBusy(false)
+      setError(selected.error ?? 'Не удалось выбрать материал проекта.')
+      return
+    }
+    const next = await window.api.refreshBootstrap()
+    setBusy(false)
+    onBootstrap(next)
+    notify('success', `Материал проекта: ${slot.label} (${slot.colorName ?? slot.color ?? 'цвет без имени'}). Переслайсьте модель.`)
+  }
+
+  async function resetAmsSlots(): Promise<void> {
+    setBusy(true)
+    setError(null)
+    const result = await window.api.updateAmsSlots(device.id, [])
+    setBusy(false)
+    if (!result.ok || !result.data) {
+      setError(result.error ?? 'Не удалось сбросить настройки AMS.')
+      return
+    }
+    const next = result.data.devices.find((item) => item.id === device.id)
+    if (next) setSlots(next.slots ?? [])
+    onBootstrap(result.data)
+    notify('success', 'AMS: слоты снова берутся из телеметрии принтера.')
   }
 
   return (
@@ -114,7 +159,7 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
 
           <section className="printer-settings-section">
             <h3>Материал принтера</h3>
-            <p className="settings-dialog-note">Материал по умолчанию для этого принтера. Физическую катушку в AMS задаёт сама AMS; для виртуального AMS слоты настраиваются ниже.</p>
+            <p className="settings-dialog-note">Материал по умолчанию для этого принтера. Слоты AMS и внешнюю катушку можно настроить ниже.</p>
             <button className="secondary-button small" onClick={onOpenMaterials}>Каталог материалов и добавить филамент</button>
             <label className="field-label">Материал по умолчанию
               <select value={materialId} onChange={(event) => setMaterialId(event.target.value)}>
@@ -130,7 +175,10 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
               <p className="settings-dialog-note">У этого принтера AMS не обнаружен. Материал выбирается в проекте. Для проверки AMS добавьте виртуальный AMS Lite в разделе «Принтеры».</p>
             ) : (
               <>
-                <p className="settings-dialog-note">Слоты {device.virtual ? 'виртуального AMS Lite можно назначать вручную' : 'AMS пришли из телеметрии принтера и доступны только для чтения. Внешнюю катушку можно настроить вручную.'}. Пустой слот, неизвестная катушка и загруженный материал различаются.</p>
+                <p className="settings-dialog-note">Слоты {device.virtual ? 'виртуального AMS Lite можно назначать вручную' : 'AMS пришли из телеметрии принтера. Материал и цвет можно поправить вручную — правка перекроет данные принтера до сброса.'}. Пустой слот, неизвестная катушка и загруженный материал различаются.</p>
+                {!device.virtual && slots.some((slot) => slot.source === 'ams') && (
+                  <button className="secondary-button small" onClick={() => void resetAmsSlots()} disabled={busy}>Сбросить AMS к данным принтера</button>
+                )}
                 <div className="printer-slot-list">
                   {slots.map((slot, index) => (
                     <div className={`printer-slot-row ${slot.status}`} key={slot.id || index}>
@@ -142,7 +190,6 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
                         <label className="field-label">Материал
                           <select
                             value={slot.materialId ?? ''}
-                            disabled={!device.virtual && slot.source !== 'external'}
                             onChange={(event) => {
                               const value = event.target.value
                               const material = materials.find((item) => item.id === value)
@@ -165,11 +212,18 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
                           <input
                             type="color"
                             value={slot.color ?? '#cccccc'}
-                            disabled={!device.virtual && slot.source !== 'external'}
                             onChange={(event) => setSlots((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, color: event.target.value } : item))}
                           />
                         </label>
                       </div>
+                      {slot.status === 'loaded' && slot.materialId && (
+                        <button
+                          className="secondary-button small"
+                          style={{ marginTop: 6 }}
+                          onClick={() => void useSlotForProject(slot)}
+                          disabled={busy}
+                        >Выбрать материалом проекта</button>
+                      )}
                     </div>
                   ))}
                 </div>

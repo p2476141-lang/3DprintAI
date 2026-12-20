@@ -43,6 +43,8 @@ interface StoredDevice {
   nozzleDiameter: number
   settings: PrintSettings
   slots?: PrinterSlot[]
+  /** Manual corrections for AMS slots (telemetry values stay intact until reset). */
+  amsSlotOverrides?: PrinterSlot[]
   virtual?: boolean
   amsType?: 'ams_lite' | 'ams' | null
   createdAt: string
@@ -312,12 +314,11 @@ export class DeviceManager {
         rawCode: null
       }))
       for (const filament of ams) {
-        const match = /(d+)s*$/.exec(filament.slot ?? '') ?? /trays*(d+)/i.exec(filament.slot ?? '')
-        const slotIndex = match ? Math.max(0, Math.min(3, Number(match[1]) - 1)) : 0
+        const slotIndex = amsSlotIndexFromLabel(filament.slot ?? '') ?? 0
         slots[slotIndex] = toSlot(filament, slotIndex, `AMS Lite · слот ${slotIndex + 1}`)
       }
       const externalSlot = external.map((filament, index) => toSlot(filament, 4 + index, `Внешняя катушка ${index + 1}`))
-      return this.applyExternalOverrides(device, [...slots, ...externalSlot])
+      return this.applyAmsOverrides(device, this.applyExternalOverrides(device, [...slots, ...externalSlot]))
     }
     return this.applyExternalOverrides(device, external.map((filament, index) => toSlot(filament, index, `Слот ${index + 1}`)))
   }
@@ -344,6 +345,25 @@ export class DeviceManager {
       }
     }
     return result
+  }
+
+  /** Apply the user's manual AMS corrections on top of live telemetry. */
+  private applyAmsOverrides(device: StoredDevice, slots: PrinterSlot[]): PrinterSlot[] {
+    const overrides = device.amsSlotOverrides ?? []
+    if (overrides.length === 0) return slots
+    return slots.map((slot) => {
+      if (slot.source !== 'ams') return slot
+      const override = overrides.find((item) => item.index === slot.index)
+      if (!override) return slot
+      return {
+        ...slot,
+        materialId: override.materialId ?? null,
+        type: override.type ?? null,
+        color: override.color ?? slot.color,
+        colorName: override.colorName ?? null,
+        status: override.status === 'loaded' ? 'loaded' : override.status === 'empty' ? 'empty' : 'unknown'
+      }
+    })
   }
 
   async addVirtualAmsDevice(): Promise<PrinterDevice> {
@@ -444,6 +464,41 @@ export class DeviceManager {
       }))
     const preserved = (device.slots ?? []).filter((slot) => slot.source !== 'external')
     device.slots = [...preserved, ...external]
+    await this.persist()
+    this.emitChange()
+    return this.get(deviceId)
+  }
+
+  /**
+   * Save manual corrections for AMS slots (material / colour) on top of the
+   * printer telemetry. An empty array resets the overrides back to telemetry.
+   */
+  async updateAmsSlotOverrides(deviceId: string, slots: PrinterSlot[]): Promise<PrinterDevice> {
+    const device = this.stored(deviceId)
+    if (device.virtual) throw new DeviceError('virtual_ams_manual', 'Для виртуального AMS используйте updateDeviceSlots.')
+    const overrides = slots
+      .filter((slot) => slot.source === 'ams')
+      .slice(0, 4)
+      .map((slot) => ({
+        id: String(slot.id || `ams-slot-${Number(slot.index) + 1}`),
+        index: Number.isFinite(Number(slot.index)) ? Math.max(0, Math.min(3, Number(slot.index))) : 0,
+        label: String(slot.label || '').slice(0, 80),
+        materialId: slot.materialId || null,
+        type: slot.type || null,
+        color: slot.color || null,
+        colorName: slot.colorName || null,
+        remainingPercent: slot.remainingPercent ?? null,
+        status: slot.status === 'loaded' ? 'loaded' as const : slot.status === 'empty' ? 'empty' as const : 'unknown' as const,
+        source: 'ams' as const,
+        rawCode: slot.rawCode ?? null
+      }))
+    if (overrides.length === 0) delete device.amsSlotOverrides
+    else {
+      // The dialog sends only the slots the user changed — keep the earlier overrides.
+      const merged = new Map((device.amsSlotOverrides ?? []).map((item) => [item.index, item]))
+      for (const override of overrides) merged.set(override.index, override)
+      device.amsSlotOverrides = [...merged.values()].sort((left, right) => left.index - right.index)
+    }
     await this.persist()
     this.emitChange()
     return this.get(deviceId)
@@ -992,6 +1047,15 @@ export class DeviceManager {
     }
     this.ephemeralCodes.clear()
   }
+}
+
+/** "AMS 1 Tray 2" → slot index 1 (0-based); unknown labels → null. */
+export function amsSlotIndexFromLabel(slot: string): number | null {
+  const match = /(\d+)\s*$/.exec(slot) ?? /tray\s*(\d+)/i.exec(slot)
+  if (!match) return null
+  const index = Number(match[1]) - 1
+  if (!Number.isFinite(index)) return null
+  return Math.max(0, Math.min(3, index))
 }
 
 function normalizeHost(value: string): string | null {

@@ -71,6 +71,7 @@ const api: RendererApi = {
   octoPrintControl: (deviceId, action) => ipcRenderer.invoke('octoprint:control', deviceId, action),
   updateDeviceSlots: (deviceId, slots) => ipcRenderer.invoke('devices:update-slots', deviceId, slots),
   updateExternalSlots: (deviceId, slots) => ipcRenderer.invoke('devices:update-external-slots', deviceId, slots),
+  updateAmsSlots: (deviceId, slots) => ipcRenderer.invoke('devices:update-ams-slots', deviceId, slots),
   setDeviceMaterial: (deviceId, materialId) => ipcRenderer.invoke('devices:set-material', deviceId, materialId),
   getMaintenanceDashboard: (deviceId) => ipcRenderer.invoke('maintenance:get', deviceId),
   setMaintenanceHours: (deviceId, hours) => ipcRenderer.invoke('maintenance:set-hours', deviceId, hours),
