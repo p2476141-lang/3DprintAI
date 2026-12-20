@@ -39,7 +39,7 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const [volumetricValues, setVolumetricValues] = useState<number[]>([])
   const [volumetricChoice, setVolumetricChoice] = useState<number | null>(null)
   const [calibrationDeviceId, setCalibrationDeviceId] = useState(project.deviceId ?? '')
-  const [calibrationSlotId, setCalibrationSlotId] = useState('project')
+  const [calibrationSlotId, setCalibrationSlotId] = useState('')
   const onlineDevices = data.devices.filter((device) => device.connection === 'online')
   const calibrationDevice = data.devices.find((device) => device.id === calibrationDeviceId)
   const calibrationSlots = (calibrationDevice?.slots ?? [])
@@ -58,14 +58,9 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
   const calibrationMaterialId = calibrationSlots.find((slot) => slot.id === calibrationSlotId)?.materialId ?? project.materialId
 
   useEffect(() => {
-    if (calibrationSlotId === 'project' || calibrationSlots.some((slot) => slot.id === calibrationSlotId)) return
-    setCalibrationSlotId('project')
-  }, [calibrationSlotId, calibrationSlots.map((slot) => slot.id).join(',')])
-
-  useEffect(() => {
     if (calibrationSlots.some((slot) => slot.id === calibrationSlotId)) return
-    const matching = calibrationSlots.find((slot) => slot.materialId === project.materialId)
-    setCalibrationSlotId(matching?.id ?? 'project')
+    const matching = calibrationSlots.find((slot) => slot.materialId === project.materialId) ?? calibrationSlots[0]
+    setCalibrationSlotId(matching?.id ?? '')
   }, [project.materialId, calibrationDeviceId, calibrationSlots.map((slot) => slot.id).join(',')])
 
   useEffect(() => {
@@ -416,9 +411,9 @@ export function CalibrationView({ data, project, onProject, onBootstrap, notify,
             </div>
             <div className="calibration-device-row">
               <label className="field-label">Слот для теста
-                <select value={calibrationSlotId} onChange={(event) => setCalibrationSlotId(event.target.value)}>
+                <select value={calibrationSlotId} onChange={(event) => setCalibrationSlotId(event.target.value)} disabled={calibrationSlots.length === 0}>
+                  {calibrationSlots.length === 0 && <option value="">Нет загруженных слотов</option>}
                   {calibrationSlots.map((slot) => <option key={slot.id} value={slot.id}>{slot.label}</option>)}
-                  <option value="project">Материал проекта (без слота)</option>
                 </select>
               </label>
               <span className="calibration-device-hint">Калибровки хранятся отдельно: принтер + материал + сопло {nozzle} мм. Цвет катушки значения не меняет.</span>
