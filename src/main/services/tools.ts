@@ -283,6 +283,8 @@ export class ToolRegistry {
         if (slot.status === 'unknown' || !slot.materialId) throw new Error(`Слот ${slot.label}: материал не распознан. Выберите материал в настройках принтера.`)
         const material = getMaterial(slot.materialId)
         let updated = await this.projects.setMaterial(project.id, material.id, slot.color)
+        const calibrated = await this.calibration.applyStoredForProject().catch(() => null)
+        if (calibrated) updated = calibrated
         await this.devices.updateDevice(device.id, { defaultMaterialId: material.id })
         return {
           summary: `Выбран слот ${slot.label}: ${material.name}, цвет ${slot.color ?? material.color}. Это материал проекта; G-code нужно пересоздать.`,
@@ -503,6 +505,8 @@ export class ToolRegistry {
           const availability = this.profiles.materialAvailability(material.id, project.printerId)
           if (!availability.ready) throw new Error(`Материал создан, но для него нет профиля для ${getPrinter(project.printerId).name}: ${availability.note ?? ''}`)
           project = await this.projects.setMaterial(project.id, material.id, material.color)
+          const calibrated = await this.calibration.applyStoredForProject().catch(() => null)
+          if (calibrated) project = calibrated
         }
         return {
           summary: `Создан пользовательский материал ${material.name} (${material.type})${args.select_after === true ? ', выбран в проекте' : ''}`,
@@ -544,7 +548,9 @@ export class ToolRegistry {
         const availability = this.profiles.materialAvailability(id, project.printerId)
         if (!availability.ready) throw new Error(availability.note || `Профиль материала ${id} недоступен.`)
         const material = getMaterial(id)
-        const updated = await this.projects.setMaterial(project.id, id, typeof args.color === 'string' ? args.color : null)
+        let updated = await this.projects.setMaterial(project.id, id, typeof args.color === 'string' ? args.color : null)
+        const calibrated = await this.calibration.applyStoredForProject().catch(() => null)
+        if (calibrated) updated = calibrated
         return {
           summary: `Выбран материал ${material.name} (${material.type}, ${material.manufacturer ?? 'производитель не указан'})${material.colorName ? `, цвет ${material.colorName}` : ''}`,
           data: { material_id: id, project: projectSummary(updated) }
