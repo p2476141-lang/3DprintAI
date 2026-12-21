@@ -457,7 +457,7 @@ export function parseEmbeddedSettings(buffer: Buffer): EmbeddedModelSettings | u
   }
 }
 
-export function parse3MFMaterialInfo(buffer: Buffer): ModelMaterialInfo | undefined {
+export function parse3MFMaterialInfo(buffer: Buffer, paintMaxExtruder = 0): ModelMaterialInfo | undefined {
   let files: Record<string, Uint8Array>
   try {
     files = unzipSync(new Uint8Array(buffer))
@@ -470,8 +470,10 @@ export function parse3MFMaterialInfo(buffer: Buffer): ModelMaterialInfo | undefi
   const extruderValues = [...xml.matchAll(/<metadata\s+key="extruder"\s+value="(\d+)"/g)]
     .map((match) => Number(match[1]))
     .filter((value) => Number.isInteger(value) && value > 0)
-  if (extruderValues.length === 0) return undefined
-  const maxExtruder = Math.max(...extruderValues)
+  if (extruderValues.length === 0 && paintMaxExtruder < 2) return undefined
+  // paint_color can reference extruders beyond the object's own "extruder" metadata
+  // (e.g. an object painted with 4 filaments while the object says extruder 1).
+  const maxExtruder = Math.max(paintMaxExtruder, ...extruderValues)
   if (maxExtruder < 2) return undefined
 
   const objects: ModelMaterialInfo['objects'] = []

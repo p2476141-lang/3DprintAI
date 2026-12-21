@@ -222,7 +222,11 @@ export class ProjectService {
     const version = await this.createVersionFiles(project, modelId, 1, positions, 'Исходная модель', ext)
     version.sourcePath = this.rel(project.id, copyPath)
     if (ext === '.3mf') {
-      version.materials = parse3MFMaterialInfo(buffer)
+      let paintMaxExtruder = 0
+      if (triangleExtruders) {
+        for (let i = 0; i < triangleExtruders.length; i++) if (triangleExtruders[i] > paintMaxExtruder) paintMaxExtruder = triangleExtruders[i]
+      }
+      version.materials = parse3MFMaterialInfo(buffer, paintMaxExtruder)
       version.embeddedSettings = parseEmbeddedSettings(buffer)
       if (triangleExtruders && version.materials && version.materials.maxExtruder > 1
         && triangleExtruders.length === Math.floor(positions.length / 9)) {
