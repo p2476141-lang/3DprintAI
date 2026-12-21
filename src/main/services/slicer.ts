@@ -16,6 +16,8 @@ import type { JobService } from './jobs'
 import { activeVersion, latestSlice, type ProjectService } from './projects'
 import type { SettingsService } from './settings'
 import { planAdaptiveSpeeds } from './speedPlanner'
+import { adaptEmbeddedProfile } from './profileAdaptation'
+import { parseEmbeddedSettings } from './threeMF'
 
 export interface SliceOutcome {
   slice: SliceRecord
@@ -238,6 +240,30 @@ export class SliceService {
       speedPlan = { strategy: plan.strategy, notes: plan.notes, sources: plan.sources }
       onProgress?.({ stage: 'profiles', percent: 10, message: `Стратегия скоростей: ${plan.strategy} (${plan.notes[0]})` })
     }
+    // The author's 3MF profile knows the geometry (brim, supports, walls…),
+    // but its filament values (PLA 220 °C etc.) must not override our
+    // material and its calibration. Adopt the geometry part only.
+    let adaptationNotes: string[] = []
+    let embeddedProfile = version.embeddedSettings
+    if (embeddedProfile && !embeddedProfile.profile) {
+      // Versions imported before the profile was parsed only store the printer
+      // model/volume. Re-read the source 3MF to pick up the author's settings.
+      try {
+        const source = this.projects.resolveProjectFile(project.id, version.sourcePath)
+        const parsed = parseEmbeddedSettings(await readFile(source))
+        if (parsed?.profile) embeddedProfile = { ...embeddedProfile, profile: parsed.profile, filamentType: parsed.filamentType }
+      } catch { /* no author profile — slice with our settings as before */ }
+    }
+    if (!request.settings && embeddedProfile?.profile) {
+      const adapted = adaptEmbeddedProfile(settings, embeddedProfile, material)
+      if (adapted) {
+        Object.assign(settings, adapted.settings)
+        adaptationNotes = adapted.changes
+        onProgress?.({ stage: 'profiles', percent: 11, message: 'Адаптирую профиль автора 3MF под ваш пластик…' })
+        if (activeDevice) await this.devices?.updateDevice(activeDevice.id, { settings: { ...settings } })
+        await this.projects.updatePrintSettings(project.id, { ...settings })
+      }
+    }
 
     const dims = version.analysis.dimensions
     if (dims.x > printer.buildVolume.x + 0.01 || dims.y > printer.buildVolume.y + 0.01 || dims.z > printer.buildVolume.z + 0.01) {
@@ -266,6 +292,7 @@ export class SliceService {
       ? await this.profiles.writeMultiProfiles(profileDir, printer, material, settings, version.materials!.colors)
       : await this.profiles.writeProfiles(profileDir, printer, material, settings, materialColor)
     if (multiMaterial) prepared.notes.push('3MF создан более новой версией Bambu Studio: OrcaSlicer запущен с --allow-newer-file, чтобы открыть файл.')
+    if (adaptationNotes.length > 0) prepared.notes.push(...adaptationNotes)
     const inputPath = join(sliceDir, multiMaterial ? 'input.3mf' : 'input.stl')
     if (multiMaterial) {
       const source = this.projects.resolveProjectFile(project.id, version.sourcePath)
@@ -1011,4 +1038,3 @@ function verifyFilamentSettings(settings: PrintSettings, filament: Record<string
   if (settings.maxVolumetricSpeed != null) check('maxVolumetricSpeed', settings.maxVolumetricSpeed, scalar('filament_max_volumetric_speed'))
   return entries
 }
-

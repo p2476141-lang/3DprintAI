@@ -384,7 +384,8 @@ export default function App() {
       setOperation(null)
       if (result.ok && result.data) {
         updateProject(result.data.project)
-        notify('success', `G-code готов: ${result.data.slice.stats?.layerCount ?? '—'} слоёв, ${result.data.slice.stats?.weightGrams?.toFixed(1) ?? '—'} г.`)
+        const adaptation = result.data.slice.profileNotes?.find((note) => note.startsWith('Профиль автора'))
+        notify('success', `G-code готов: ${result.data.slice.stats?.layerCount ?? '—'} слоёв, ${result.data.slice.stats?.weightGrams?.toFixed(1) ?? '—'} г.${adaptation ? ` ${adaptation}` : ''}`)
       } else {
         notify('error', result.error ?? 'Не удалось подготовить G-code.')
       }

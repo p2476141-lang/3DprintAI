@@ -1,0 +1,65 @@
+import { strict as assert } from 'node:assert'
+import { adaptEmbeddedProfile } from '../src/main/services/profileAdaptation'
+import type { EmbeddedModelSettings, PrintSettings } from '../src/shared/types'
+
+// Our calibrated PETG settings: these values must survive the adaptation.
+const our: PrintSettings = {
+  layerHeight: 0.16,
+  infillPercent: 15,
+  walls: 3,
+  supports: 'tree',
+  speedMmS: 60,
+  brimWidth: 0,
+  plateType: 'Textured PEI Plate',
+  supportIroning: true,
+  nozzleTemp: 240,
+  bedTemp: 70,
+  flowRatio: 0.95,
+  pressureAdvance: 0.02,
+  retractionLength: 1.2,
+  maxVolumetricSpeed: 12
+}
+
+const embedded = {
+  printerModel: 'Bambu Lab A1 0.4 nozzle',
+  buildVolume: { x: 256, y: 256, z: 256 },
+  nozzleDiameter: 0.4,
+  filamentType: 'PLA',
+  profile: {
+    layerHeight: 0.16,
+    walls: 3,
+    topLayers: 6,
+    bottomLayers: 4,
+    infillPercent: 15,
+    supports: 'off',
+    brimWidth: 5,
+    brimGap: 0.1,
+    supportIroning: false,
+    supportInterfaceLayers: 2,
+    supportInterfaceSpacing: 0.5,
+    nozzleTemp: 220,
+    bedTemp: 65,
+    flowRatio: 0.98,
+    retractionLength: 0.8,
+    maxVolumetricSpeed: 21
+  }
+} as unknown as EmbeddedModelSettings
+
+const adapted = adaptEmbeddedProfile(our, embedded, { name: 'Bambu PETG Basic', type: 'PETG' })
+assert.ok(adapted, 'adaptation must produce a result when geometry settings differ')
+assert.equal(adapted!.settings.brimWidth, 5, 'author brim must be adopted')
+assert.equal(adapted!.settings.supports, 'off', 'author support choice must be adopted')
+assert.equal(adapted!.settings.supportIroning, false, 'author support ironing must be adopted')
+assert.equal(adapted!.settings.topLayers, 6, 'author top shell layers must be adopted')
+assert.equal(adapted!.settings.supportInterfaceLayers, 2, 'author support interface layers must be adopted')
+assert.equal(adapted!.settings.nozzleTemp, 240, 'our PETG temperature must win over the author PLA 220')
+assert.equal(adapted!.settings.bedTemp, 70, 'our bed temperature must win')
+assert.equal(adapted!.settings.flowRatio, 0.95, 'our flow calibration must win')
+assert.equal(adapted!.settings.retractionLength, 1.2, 'our retraction must win')
+assert.equal(adapted!.settings.maxVolumetricSpeed, 12, 'our max volumetric speed must win')
+assert.ok(adapted!.changes.some((c) => c.includes('кайма')), 'changes must mention brim')
+assert.ok(adapted!.changes[0].includes('(PLA)'), 'changes must mention the author filament type')
+
+const again = adaptEmbeddedProfile(adapted!.settings, embedded, { name: 'Bambu PETG Basic', type: 'PETG' })
+assert.equal(again, null, 'a second slice with the same settings must not change anything')
+console.log('profile-adaptation=ok')

@@ -48,6 +48,10 @@ export interface EmbeddedModelSettings {
   printerModel: string
   buildVolume: Vec3
   nozzleDiameter: number
+  /** Author's geometry-related print settings from project_settings.config. */
+  profile?: Partial<PrintSettings>
+  /** Filament type the embedded profile was designed for (PLA, PETG, …). */
+  filamentType?: string
 }
 
 export interface ModelVersion {

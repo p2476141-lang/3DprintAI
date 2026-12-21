@@ -1,6 +1,6 @@
 import { unzipSync, zipSync } from 'fflate'
 import { XMLParser } from 'fast-xml-parser'
-import type { EmbeddedModelSettings, ModelMaterialInfo } from '../../shared/types'
+import type { EmbeddedModelSettings, ModelMaterialInfo, PrintSettings } from '../../shared/types'
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -425,6 +425,61 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
   return parts
 }
 
+function configNumber(value: unknown): number | undefined {
+  const raw = Array.isArray(value) ? value[0] : value
+  if (raw === undefined || raw === null || raw === '') return undefined
+  const parsed = Number(String(raw).replace('%', '').trim())
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function configText(value: unknown): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value
+  return raw === undefined || raw === null || raw === '' ? undefined : String(raw)
+}
+
+/** Map the author's project_settings.config onto our PrintSettings (geometry-related only). */
+function embeddedPrintProfile(payload: Record<string, unknown>): Partial<PrintSettings> {
+  const profile: Partial<PrintSettings> = {}
+  const number = (key: keyof PrintSettings, raw: unknown): void => {
+    const value = configNumber(raw)
+    if (value !== undefined) (profile as Record<string, unknown>)[key] = value
+  }
+  const text = (key: keyof PrintSettings, raw: unknown): void => {
+    const value = configText(raw)
+    if (value !== undefined) (profile as Record<string, unknown>)[key] = value
+  }
+  number('layerHeight', payload.layer_height)
+  number('initialLayerHeight', payload.initial_layer_print_height)
+  number('walls', payload.wall_loops)
+  number('topLayers', payload.top_shell_layers)
+  number('bottomLayers', payload.bottom_shell_layers)
+  number('infillPercent', payload.sparse_infill_density)
+  text('infillPattern', payload.sparse_infill_pattern)
+  number('lineWidth', payload.line_width)
+  const enableSupport = configText(payload.enable_support)
+  if (enableSupport !== undefined) {
+    profile.supports = enableSupport === '1'
+      ? (String(configText(payload.support_type) ?? '').includes('tree') ? 'tree' : 'normal')
+      : 'off'
+  }
+  const buildPlateOnly = configText(payload.support_on_build_plate_only)
+  if (buildPlateOnly !== undefined) profile.supportPlacement = buildPlateOnly === '0' ? 'everywhere' : 'buildplate'
+  number('supportAngle', payload.support_threshold_angle)
+  number('supportTopZDistance', payload.support_top_z_distance)
+  number('supportBottomZDistance', payload.support_bottom_z_distance)
+  number('supportInterfaceLayers', payload.support_interface_top_layers)
+  number('supportInterfaceSpacing', payload.support_interface_spacing)
+  text('supportInterfacePattern', payload.support_interface_pattern)
+  number('supportObjectXyDistance', payload.support_object_xy_distance)
+  number('supportBasePatternSpacing', payload.support_base_pattern_spacing)
+  const supportIroning = configText(payload.support_ironing)
+  if (supportIroning !== undefined) profile.supportIroning = supportIroning === '1'
+  number('brimWidth', payload.brim_width)
+  number('brimGap', payload.brim_object_gap)
+  number('bridgeFlow', payload.bridge_flow)
+  return profile
+}
+
 export function parseEmbeddedSettings(buffer: Buffer): EmbeddedModelSettings | undefined {
   let files: Record<string, Uint8Array>
   try {
@@ -453,7 +508,9 @@ export function parseEmbeddedSettings(buffer: Buffer): EmbeddedModelSettings | u
   return {
     printerModel: String(payload.printer_model ?? '3MF project profile'),
     buildVolume: { x: maxX, y: maxY, z: height },
-    nozzleDiameter: nozzle
+    nozzleDiameter: nozzle,
+    profile: embeddedPrintProfile(payload),
+    filamentType: configText(payload.filament_type)
   }
 }
 
