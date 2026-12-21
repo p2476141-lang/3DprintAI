@@ -17,7 +17,11 @@ const our: PrintSettings = {
   flowRatio: 0.95,
   pressureAdvance: 0.02,
   retractionLength: 1.2,
-  maxVolumetricSpeed: 12
+  maxVolumetricSpeed: 12,
+  outerWallSpeed: 120,
+  innerWallSpeed: 180,
+  acceleration: 6000,
+  speedMode: 'auto'
 }
 
 const embedded = {
@@ -41,7 +45,10 @@ const embedded = {
     bedTemp: 65,
     flowRatio: 0.98,
     retractionLength: 0.8,
-    maxVolumetricSpeed: 21
+    maxVolumetricSpeed: 21,
+    outerWallSpeed: 60,
+    innerWallSpeed: 150,
+    acceleration: 4000
   }
 } as unknown as EmbeddedModelSettings
 
@@ -57,6 +64,10 @@ assert.equal(adapted!.settings.bedTemp, 70, 'our bed temperature must win')
 assert.equal(adapted!.settings.flowRatio, 0.95, 'our flow calibration must win')
 assert.equal(adapted!.settings.retractionLength, 1.2, 'our retraction must win')
 assert.equal(adapted!.settings.maxVolumetricSpeed, 12, 'our max volumetric speed must win')
+assert.equal(adapted!.settings.outerWallSpeed, 60, "author's outer wall speed must be adopted")
+assert.equal(adapted!.settings.innerWallSpeed, 150, "author's inner wall speed must be adopted")
+assert.equal(adapted!.settings.acceleration, 4000, "author's acceleration must be adopted")
+assert.equal(adapted!.settings.speedMode, 'manual', 'adopted speeds must switch the speed mode to manual')
 assert.ok(adapted!.changes.some((c) => c.includes('кайма')), 'changes must mention brim')
 assert.ok(adapted!.changes[0].includes('(PLA)'), 'changes must mention the author filament type')
 

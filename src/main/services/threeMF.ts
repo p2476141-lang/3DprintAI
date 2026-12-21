@@ -474,9 +474,23 @@ function embeddedPrintProfile(payload: Record<string, unknown>): Partial<PrintSe
   number('supportBasePatternSpacing', payload.support_base_pattern_spacing)
   const supportIroning = configText(payload.support_ironing)
   if (supportIroning !== undefined) profile.supportIroning = supportIroning === '1'
-  number('brimWidth', payload.brim_width)
+  const brimType = configText(payload.brim_type)
+  if (brimType === 'no_brim') profile.brimWidth = 0
+  else number('brimWidth', payload.brim_width)
   number('brimGap', payload.brim_object_gap)
   number('bridgeFlow', payload.bridge_flow)
+  number('bridgeSpeed', payload.bridge_speed)
+  number('outerWallSpeed', payload.outer_wall_speed)
+  number('innerWallSpeed', payload.inner_wall_speed)
+  number('infillSpeed', payload.sparse_infill_speed)
+  number('supportSpeed', payload.support_speed)
+  number('supportInterfaceSpeed', payload.support_interface_speed)
+  number('travelSpeed', payload.travel_speed)
+  number('initialLayerSpeed', payload.initial_layer_speed)
+  number('acceleration', payload.default_acceleration)
+  number('jerk', payload.default_jerk)
+  number('skirtLoops', payload.skirt_loops)
+  number('raftLayers', payload.raft_layers)
   return profile
 }
 

@@ -33,8 +33,26 @@ const LABELS: Partial<Record<keyof PrintSettings, string>> = {
   supportIroning: 'проглаживание интерфейса',
   brimWidth: 'кайма, мм',
   brimGap: 'зазор каймы, мм',
-  bridgeFlow: 'поток моста'
+  bridgeFlow: 'поток моста',
+  bridgeSpeed: 'скорость мостов',
+  outerWallSpeed: 'скорость внешней стенки',
+  innerWallSpeed: 'скорость внутренней стенки',
+  infillSpeed: 'скорость заполнения',
+  supportSpeed: 'скорость поддержек',
+  supportInterfaceSpeed: 'скорость интерфейса поддержек',
+  travelSpeed: 'скорость перемещений',
+  initialLayerSpeed: 'скорость первого слоя',
+  acceleration: 'ускорение',
+  jerk: 'jerk',
+  skirtLoops: 'контуров skirt',
+  raftLayers: 'слоёв raft'
 }
+
+/** Speeds/acceleration also come from the author's profile. */
+const SPEED_KEYS = new Set<keyof PrintSettings>([
+  'outerWallSpeed', 'innerWallSpeed', 'infillSpeed', 'supportSpeed', 'supportInterfaceSpeed',
+  'travelSpeed', 'initialLayerSpeed', 'bridgeSpeed', 'acceleration'
+])
 
 /** Ranges accepted by ProjectService.updatePrintSettings. */
 const RANGES: Partial<Record<keyof PrintSettings, [number, number]>> = {
@@ -54,7 +72,19 @@ const RANGES: Partial<Record<keyof PrintSettings, [number, number]>> = {
   supportBasePatternSpacing: [0.2, 10],
   bridgeFlow: [0.5, 1.5],
   brimWidth: [0, 20],
-  brimGap: [0, 5]
+  brimGap: [0, 5],
+  bridgeSpeed: [5, 200],
+  outerWallSpeed: [5, 500],
+  innerWallSpeed: [5, 500],
+  infillSpeed: [5, 500],
+  supportSpeed: [5, 500],
+  supportInterfaceSpeed: [5, 500],
+  travelSpeed: [5, 500],
+  initialLayerSpeed: [5, 500],
+  acceleration: [100, 20000],
+  jerk: [1, 50],
+  skirtLoops: [0, 10],
+  raftLayers: [0, 10]
 }
 
 function describe(value: unknown): string {
@@ -87,6 +117,7 @@ export function adaptEmbeddedProfile(
   if (!profile) return null
   const settings: PrintSettings = { ...current }
   const changes: string[] = []
+  const applied: Array<keyof PrintSettings> = []
   for (const key of Object.keys(profile) as Array<keyof PrintSettings>) {
     if (MATERIAL_KEYS.has(key)) continue
     const value = profile[key]
@@ -95,9 +126,11 @@ export function adaptEmbeddedProfile(
     if (range && (typeof value !== 'number' || value < range[0] || value > range[1])) continue
     if (current[key] === value) continue
     ;(settings as unknown as Record<string, unknown>)[key] = value
+    applied.push(key)
     changes.push(`${LABELS[key] ?? key}: ${describe(current[key])} → ${describe(value)}`)
   }
-  if (changes.length === 0) return null
+  if (applied.length === 0) return null
+  if (applied.some((key) => SPEED_KEYS.has(key))) settings.speedMode = 'manual'
   const authorType = embedded?.filamentType ? ` (${embedded.filamentType})` : ''
   const values = [
     settings.nozzleTemp != null ? `${settings.nozzleTemp} °C` : null,
