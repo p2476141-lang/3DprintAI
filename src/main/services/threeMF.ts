@@ -1,4 +1,4 @@
-import { unzipSync } from 'fflate'
+import { unzipSync, zipSync } from 'fflate'
 import { XMLParser } from 'fast-xml-parser'
 import type { EmbeddedModelSettings, ModelMaterialInfo } from '../../shared/types'
 
@@ -371,4 +371,31 @@ export function parse3MFWithExtruders(buffer: Buffer): { positions: Float32Array
 
 export function is3MF(buffer: Buffer): boolean {
   return buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4b
+}
+
+/**
+ * Compose a world-space affine transform into every <build><item> of a 3MF.
+ * A multicolour model keeps its per-part extruders only in the original 3MF,
+ * so rotate/scale/move is applied through the build matrix instead of
+ * re-slicing from an STL (which would lose the extruder assignments).
+ */
+export function applyAffineTo3MF(buffer: Buffer, affine: Matrix): Buffer {
+  const entries = unzipSync(new Uint8Array(buffer))
+  const mainPath = findMainModel(entries)
+  const text = new TextDecoder().decode(entries[mainPath])
+  const build = /<build\b[^>]*>[\s\S]*?<\/build>/i.exec(text)?.[0]
+  if (!build) throw new Error('В 3MF не найден раздел <build>.')
+  let count = 0
+  const nextBuild = build.replace(/<item\b[^>]*>/g, (tag) => {
+    const match = /\btransform="([^"]*)"/.exec(tag)
+    const composed = multiplyMatrix(parseMatrix(match?.[1]), affine)
+    const value = composed.map((n) => Number(n.toFixed(6))).join(' ')
+    count += 1
+    return match
+      ? tag.replace(/\btransform="[^"]*"/, `transform="${value}"`)
+      : tag.replace(/\/?>$/, (end) => ` transform="${value}"${end}`)
+  })
+  if (count === 0) throw new Error('В 3MF нет элементов <item> для применения трансформации.')
+  entries[mainPath] = new TextEncoder().encode(text.replace(build, () => nextBuild))
+  return Buffer.from(zipSync(entries, { level: 6 }))
 }

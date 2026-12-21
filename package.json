@@ -67,7 +67,8 @@
     "test:octoprint:e2e": "node scripts/octoprint-e2e.mjs",
     "test:moonraker": "tsx scripts/moonraker-test.ts",
     "test:acceptance": "node scripts/acceptance.mjs",
-    "test:calibration-key": "tsx scripts/calibration-key-test.ts"
+    "test:calibration-key": "tsx scripts/calibration-key-test.ts",
+    "test:flip-3mf": "tsx scripts/flip-3mf-test.ts"
   },
   "dependencies": {
     "basic-ftp": "^6.2.6",

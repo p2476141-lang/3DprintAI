@@ -1,8 +1,57 @@
-import { readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import type { ModelVersion, ProjectState } from '../../shared/types'
 import { getPrinter } from './catalog'
 import { analyzeMesh, autoOrient, boundsOfPositions, repairMesh, sha256Buffer, transformMesh } from './mesh'
 import { activeModel, activeVersion, type ProjectService } from './projects'
+import { applyAffineTo3MF } from './threeMF'
+
+/**
+ * Fit a row-vector 3x4 affine matrix mapping `from` triangle positions to `to`.
+ * Returns null when the point sets do not describe a clean affine transform.
+ */
+function fitAffine(from: Float32Array, to: Float32Array): number[] | null {
+  if (from.length !== to.length || from.length < 12) return null
+  const count = from.length / 3
+  const step = Math.max(1, Math.floor(count / 5000))
+  const ata = Array.from({ length: 4 }, () => new Array<number>(4).fill(0))
+  const atb = Array.from({ length: 4 }, () => new Array<number>(3).fill(0))
+  for (let i = 0; i < count; i += step) {
+    const row = [from[i * 3], from[i * 3 + 1], from[i * 3 + 2], 1]
+    for (let a = 0; a < 4; a++) {
+      for (let b = 0; b < 4; b++) ata[a][b] += row[a] * row[b]
+      for (let c = 0; c < 3; c++) atb[a][c] += row[a] * to[i * 3 + c]
+    }
+  }
+  const aug = ata.map((row, index) => [...row, ...atb[index]])
+  for (let col = 0; col < 4; col++) {
+    let pivot = col
+    for (let r = col + 1; r < 4; r++) if (Math.abs(aug[r][col]) > Math.abs(aug[pivot][col])) pivot = r
+    if (Math.abs(aug[pivot][col]) < 1e-12) return null
+    if (pivot !== col) [aug[pivot], aug[col]] = [aug[col], aug[pivot]]
+    const div = aug[col][col]
+    for (let c = col; c < 7; c++) aug[col][c] /= div
+    for (let r = 0; r < 4; r++) {
+      if (r === col) continue
+      const factor = aug[r][col]
+      if (factor === 0) continue
+      for (let c = col; c < 7; c++) aug[r][c] -= factor * aug[col][c]
+    }
+  }
+  const matrix = new Array<number>(12).fill(0)
+  for (let a = 0; a < 4; a++) for (let c = 0; c < 3; c++) matrix[a * 3 + c] = aug[a][4 + c]
+  let maxError = 0
+  const verifyStep = Math.max(1, Math.floor(count / 500))
+  for (let i = 0; i < count; i += verifyStep) {
+    const x = from[i * 3], y = from[i * 3 + 1], z = from[i * 3 + 2]
+    const px = x * matrix[0] + y * matrix[3] + z * matrix[6] + matrix[9]
+    const py = x * matrix[1] + y * matrix[4] + z * matrix[7] + matrix[10]
+    const pz = x * matrix[2] + y * matrix[5] + z * matrix[8] + matrix[11]
+    maxError = Math.max(maxError, Math.abs(px - to[i * 3]), Math.abs(py - to[i * 3 + 1]), Math.abs(pz - to[i * 3 + 2]))
+  }
+  return maxError < 0.05 ? matrix : null
+}
 
 export interface GeometryOperationResult {
   project: ProjectState
@@ -185,6 +234,7 @@ export class GeometryService {
     if (rx || ry || rz) labelParts.push(`поворот ${rx}°/${ry}°/${rz}°`)
     if (tx || ty || tz) labelParts.push(`смещение ${tx}/${ty}/${tz} мм`)
     const next = await this.projects.addVersion(project.id, model.id, nextPositions, labelParts.join(', ') || 'Преобразование', version)
+    await this.attachTransformedSource(project.id, model.id, version, next, positions, nextPositions)
     const beforeDims = before.size, afterDims = after.size
     return {
       project: this.projects.getActive(),
@@ -225,6 +275,7 @@ export class GeometryService {
       }
     }
     const next = await this.projects.addVersion(project.id, model.id, oriented.positions, 'Автоориентация', version)
+    await this.attachTransformedSource(project.id, model.id, version, next, positions, oriented.positions)
     const rotationChanged = oriented.rotation.x !== 0 || oriented.rotation.y !== 0 || oriented.rotation.z !== 0
     return {
       project: this.projects.getActive(),
@@ -262,6 +313,7 @@ export class GeometryService {
     }
     const nextPositions = transformMesh(positions, { dropToBed: true, centerXY: true, centerXYTarget: target })
     const next = await this.projects.addVersion(project.id, model.id, nextPositions, 'Центрирование на столе', version)
+    await this.attachTransformedSource(project.id, model.id, version, next, positions, nextPositions)
     return {
       project: this.projects.getActive(),
       modelId: model.id,
@@ -269,6 +321,37 @@ export class GeometryService {
       createdVersion: true,
       summary: 'Модель опущена на стол и отцентрирована по X/Y.',
       details: {}
+    }
+  }
+
+  /**
+   * Multicolour versions are sliced from the original 3MF (per-part extruders).
+   * After a geometry change, bake the same affine transform into that 3MF's
+   * build matrix and point the new version's sourcePath to it.
+   */
+  private async attachTransformedSource(
+    projectId: string,
+    modelId: string,
+    from: ModelVersion,
+    next: ModelVersion,
+    fromPositions: Float32Array,
+    toPositions: Float32Array
+  ): Promise<void> {
+    if (!from.materials || from.materials.maxExtruder <= 1) return
+    if (!from.sourcePath || !/\.3mf$/i.test(from.sourcePath)) return
+    const source = this.projects.resolveProjectFile(projectId, from.sourcePath)
+    if (!existsSync(source)) return
+    const affine = fitAffine(fromPositions, toPositions)
+    if (!affine) return
+    try {
+      const transformed = applyAffineTo3MF(await readFile(source), affine)
+      const rel = `models/${modelId}/v${next.version}/source.3mf`
+      const target = join(this.projects.projectDir(projectId), rel)
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, transformed)
+      await this.projects.setVersionSourcePath(projectId, modelId, next.id, rel)
+    } catch (error) {
+      throw new Error(`Не удалось подготовить многокрасочный 3MF после преобразования: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
 }

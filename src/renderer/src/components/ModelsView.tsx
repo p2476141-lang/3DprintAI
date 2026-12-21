@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  AlertCircle, ArrowUpRight, Box, Boxes, CheckCircle2, ChevronRight, Download, FileBox, FileCode2, FolderPlus,
+  AlertCircle, ArrowUpRight, Box, Boxes, CheckCircle2, ChevronRight, Download, FileBox, FileCode2, FlipVertical2, FolderPlus,
   History, Info, Layers3, LoaderCircle, Pencil, RotateCcw, Sparkles, Trash2, Upload, WandSparkles
 } from 'lucide-react'
 import type { BootstrapData, ModelRecord, ModelVersion, ProjectState } from '../../../shared/types'
@@ -246,6 +246,22 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     }
   }
 
+  async function flip(): Promise<void> {
+    if (!model) return
+    setBusy('flip')
+    try {
+      const result = await window.api.transformModel(model.id, { rotateDeg: { x: 180, y: 0, z: 0 } })
+      if (result.ok && result.data) {
+        onProject(result.data.project)
+        setSelectedVersionId(result.data.project.models.find((m) => m.id === model.id)?.activeVersionId)
+        setLastAction(`Модель перевёрнута. ${result.data.summary}`)
+        notify('success', `Модель перевёрнута: ${result.data.summary}`)
+      } else notify('error', result.error ?? 'Не удалось перевернуть модель.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   async function exportModel(): Promise<void> {
     if (!model) return
     const result = await window.api.exportModel(model.id)
@@ -376,6 +392,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                     <button className="secondary-button" onClick={analyze} disabled={busy !== null}>{busy === 'analyze' ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />} Анализ</button>
                     <button className="secondary-button" onClick={repair} disabled={busy !== null}>{busy === 'repair' ? <LoaderCircle size={16} className="spin" /> : <WandSparkles size={16} />} Исправить</button>
                     <button className="secondary-button" onClick={orient} disabled={busy !== null}>{busy === 'orient' ? <LoaderCircle size={16} className="spin" /> : <RotateCcw size={16} />} Ориентация</button>
+                    <button className="secondary-button" onClick={() => void flip()} disabled={busy !== null} title="Повернуть модель на 180° вокруг оси X — рисунок окажется на первом слое">{busy === 'flip' ? <LoaderCircle size={16} className="spin" /> : <FlipVertical2 size={16} />} Перевернуть</button>
                     <button className="secondary-button" onClick={() => setTransformOpen(true)} disabled={busy !== null}><ArrowUpRight size={16} /> Размер</button>
                     <button className="secondary-button icon-only" title="Центрировать на столе" onClick={center} disabled={busy !== null}>{busy === 'center' ? <LoaderCircle size={16} className="spin" /> : <Box size={16} />}</button>
                     {selectedVersion.embeddedSettings && (

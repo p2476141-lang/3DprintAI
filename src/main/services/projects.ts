@@ -267,6 +267,18 @@ export class ProjectService {
     return version
   }
 
+  /** Point a version to another source file (e.g. transformed multicolour 3MF). */
+  async setVersionSourcePath(projectId: string, modelId: string, versionId: string, sourcePath: string): Promise<void> {
+    const project = await this.loadProject(projectId)
+    const model = project.models.find((m) => m.id === modelId)
+    const version = model?.versions.find((v) => v.id === versionId)
+    if (!model || !version) throw new Error('Версия модели не найдена.')
+    version.sourcePath = sourcePath
+    project.updatedAt = now()
+    await this.writeProject(project)
+    if (this.activeId === project.id) this.active = structuredClone(project)
+  }
+
   private async createVersionFiles(project: ProjectFile, modelId: string, versionNumber: number, positions: Float32Array, label: string, sourceFormat: string): Promise<ModelVersion> {
     const dir = join(this.projectDir(project.id), 'models', modelId, `v${versionNumber}`)
     await mkdir(dir, { recursive: true })
