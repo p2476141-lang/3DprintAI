@@ -309,9 +309,14 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   }
 
   async function importModel(): Promise<void> {
-    const result = await window.api.pickAndImportModels()
-    if (!result.ok) notify('error', result.error ?? 'Не удалось импортировать модель.')
-    else if (result.data) { onProject(result.data); notify('success', 'Модель импортирована и проанализирована.') }
+    setBusy('import')
+    try {
+      const result = await window.api.pickAndImportModels()
+      if (!result.ok) notify('error', result.error ?? 'Не удалось импортировать модель.')
+      else if (result.data) { onProject(result.data); notify('success', 'Модель импортирована и проанализирована.') }
+    } finally {
+      setBusy(null)
+    }
   }
 
   async function selectModel(modelId: string): Promise<void> {
@@ -345,9 +350,15 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
         <div className="page-actions">
           <button className="secondary-button" onClick={() => setSmartOpen(true)} disabled={busy !== null}><WandSparkles size={16} /> Умная подготовка</button>
           <button className="secondary-button" onClick={() => setNewProjectOpen(true)}><FolderPlus size={16} /> Новый проект</button>
-          <button className="primary-button" onClick={importModel}><Upload size={16} /> Импорт STL / 3MF</button>
+          <button className="primary-button" onClick={importModel} disabled={busy !== null}><Upload size={16} /> Импорт STL / 3MF</button>
         </div>
       </header>
+      {busy === 'import' && (
+        <div className="models-action-result import-busy">
+          <LoaderCircle size={16} className="spin" />
+          <div><strong>Импортирую модель</strong><span>Большая модель обрабатывается — это может занять до минуты.</span></div>
+        </div>
+      )}
       {lastAction && (
         <div className="models-action-result">
           <CheckCircle2 size={16} />

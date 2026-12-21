@@ -185,7 +185,11 @@ export class ProjectService {
     const project = await this.loadProject(projectId)
     const statInfo = await stat(sourcePath)
     if (!statInfo.isFile()) throw new Error('Выбранный путь не является файлом.')
-    if (statInfo.size > 250 * 1024 * 1024) throw new Error('Файл больше 250 МБ. Уменьшите модель перед импортом.')
+    const maxImportBytes = 500 * 1024 * 1024
+    if (statInfo.size > maxImportBytes) {
+      const fileMb = Math.round(statInfo.size / 1024 / 1024)
+      throw new Error(`Файл ${fileMb} МБ больше допустимых 500 МБ. Уменьшите модель перед импортом — например, упростите сетку в OrcaSlicer или Bambu Studio.`)
+    }
     const ext = extname(sourcePath).toLowerCase()
     if (ext !== '.stl' && ext !== '.3mf') throw new Error('3dprintAI поддерживает STL и 3MF.')
     const buffer = await readFile(sourcePath)
