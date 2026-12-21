@@ -226,7 +226,15 @@ export class ProjectService {
       version.embeddedSettings = parseEmbeddedSettings(buffer)
       if (triangleExtruders && version.materials && version.materials.maxExtruder > 1
         && triangleExtruders.length === Math.floor(positions.length / 9)) {
-        version.triangleExtruders = Array.from(triangleExtruders)
+        // A mesh that uses only one extruder is an ordinary single-colour model:
+        // storing millions of identical extruder numbers would bloat project.json
+        // (and every IPC update) for no benefit.
+        let uniform = true
+        for (let i = 1; i < triangleExtruders.length; i++) {
+          if (triangleExtruders[i] !== triangleExtruders[0]) { uniform = false; break }
+        }
+        if (uniform) version.materials = undefined
+        else version.triangleExtruders = Array.from(triangleExtruders)
       }
     }
     const model: ModelRecord = {

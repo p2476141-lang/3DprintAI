@@ -102,6 +102,7 @@ function findMainModel(entries: Record<string, Uint8Array>): string {
 }
 
 function parseModel(path: string, data: Uint8Array): ParsedModel {
+  if (data.length > BIG_MODEL_BYTES) return parseBigModel(path, data)
   const xml = new TextDecoder().decode(data)
   const root = parser.parse(xml)
   const model = root?.model
@@ -112,6 +113,102 @@ function parseModel(path: string, data: Uint8Array): ParsedModel {
     if (id) objects.set(id, object)
   }
   return { path, unit: attr(model, 'unit') || 'millimeter', objects }
+}
+
+const BIG_MODEL_BYTES = 32 * 1024 * 1024
+
+function tagAttrs(tag: string): Record<string, string> {
+  const attrs: Record<string, string> = {}
+  const re = /([\w:.-]+)\s*=\s*"([^"]*)"/g
+  let match: RegExpExecArray | null
+  while ((match = re.exec(tag))) attrs[match[1]] = match[2]
+  return attrs
+}
+
+/**
+ * Large Bambu/Orca 3MF models keep one <object>.model file with hundreds of
+ * megabytes of <vertex>/<triangle> XML. A single JS string for that would hit
+ * V8's string limit ("Cannot create a string longer than 0x1fffffe8 characters")
+ * and a fast-xml-parser object tree would exhaust memory. This scanner walks
+ * the XML in chunks and fills typed arrays directly.
+ */
+function parseBigModel(path: string, data: Uint8Array): ParsedModel {
+  const decoder = new TextDecoder()
+  const objects = new Map<string, any>()
+  const chunkSize = 8 * 1024 * 1024
+  let unit = 'millimeter'
+  let unitChecked = false
+  let carry = ''
+  let current: { id: string; name: string; vertices: number[]; triangles: number[]; components: any[] } | null = null
+
+  const processText = (text: string): void => {
+    const re = /<(object|component|vertex|triangle)\b[^>]*>|<\/object>/g
+    let match: RegExpExecArray | null
+    while ((match = re.exec(text))) {
+      const tag = match[0]
+      if (tag.startsWith('</')) {
+        if (!current) continue
+        const object: any = { id: current.id, name: current.name }
+        if (current.vertices.length > 0) {
+          object.mesh = {
+            __big: {
+              vertices: new Float32Array(current.vertices),
+              triangles: new Uint32Array(current.triangles)
+            }
+          }
+        }
+        if (current.components.length > 0) object.components = { component: current.components }
+        if (object.mesh || object.components) objects.set(current.id, object)
+        current = null
+        continue
+      }
+      const name = match[1]
+      if (name === 'object') {
+        const attrs = tagAttrs(tag)
+        current = { id: attrs.id ?? '', name: attrs.name ?? '', vertices: [], triangles: [], components: [] }
+      } else if (!current) {
+        continue
+      } else if (name === 'component') {
+        const attrs = tagAttrs(tag)
+        current.components.push({ '@_objectid': attrs.objectid, '@_path': attrs.path, '@_transform': attrs.transform })
+      } else if (name === 'vertex') {
+        const fast = /\bx="([^"]+)"\s+y="([^"]+)"\s+z="([^"]+)"/.exec(tag)
+        if (fast) {
+          current.vertices.push(Number(fast[1]), Number(fast[2]), Number(fast[3]))
+        } else {
+          const attrs = tagAttrs(tag)
+          current.vertices.push(Number(attrs.x ?? 0), Number(attrs.y ?? 0), Number(attrs.z ?? 0))
+        }
+      } else if (name === 'triangle') {
+        const fast = /\bv1="(\d+)"\s+v2="(\d+)"\s+v3="(\d+)"/.exec(tag)
+        if (fast) current.triangles.push(Number(fast[1]), Number(fast[2]), Number(fast[3]))
+        else {
+          const attrs = tagAttrs(tag)
+          current.triangles.push(Number(attrs.v1 ?? 0), Number(attrs.v2 ?? 0), Number(attrs.v3 ?? 0))
+        }
+      }
+    }
+  }
+
+  for (let offset = 0; offset < data.length; offset += chunkSize) {
+    const text = carry + decoder.decode(data.subarray(offset, offset + chunkSize), { stream: true })
+    if (!unitChecked) {
+      const modelTag = /<model\b[^>]*\bunit="([^"]+)"/.exec(text)
+      if (modelTag) unit = modelTag[1]
+      unitChecked = true
+    }
+    const cut = text.lastIndexOf('<')
+    if (cut < 0) {
+      carry = text
+      continue
+    }
+    carry = text.slice(cut)
+    processText(text.slice(0, cut))
+  }
+  carry += decoder.decode()
+  if (carry) processText(carry)
+
+  return { path, unit, objects }
 }
 
 export interface Parsed3MFObject {
@@ -139,8 +236,9 @@ function parseExtruderSettings(entries: Record<string, Uint8Array>): Map<string,
     const parts = new Map<string, number>()
     for (const part of block.match(/<part\b[\s\S]*?<\/part>/g) ?? []) {
       const partId = part.match(/<part\b[^>]*\bid="([^"]*)"/)?.[1]
-      const extruder = Number(part.match(/<metadata\s+key="extruder"\s+value="(\d+)"/)?.[1] ?? '')
-      if (partId) parts.set(partId, Number.isInteger(extruder) && extruder > 0 ? extruder : 1)
+      const rawExtruder = part.match(/<metadata\s+key="extruder"\s+value="(\d+)"/)?.[1]
+      // A part without its own extruder inherits the object's extruder (Bambu Studio).
+      if (partId && rawExtruder) parts.set(partId, Math.max(1, Number(rawExtruder)))
     }
     result.set(id, {
       objectExtruder: Number.isInteger(objectExtruder) && objectExtruder > 0 ? objectExtruder : null,
@@ -191,7 +289,27 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
     const settings = extruderSettings.get(objectId)
     const extruder = depth === 0 ? (settings?.objectExtruder ?? inheritedExtruder) : inheritedExtruder
     const mesh = object.mesh
-    if (mesh) {
+    if (mesh?.__big) {
+      const verts = mesh.__big.vertices as Float32Array
+      const tris = mesh.__big.triangles as Uint32Array
+      const vertexCount = verts.length / 3
+      const m = parentTransform
+      for (let t = 0; t < tris.length; t += 3) {
+        const a = tris[t], b = tris[t + 1], c = tris[t + 2]
+        if (a >= vertexCount || b >= vertexCount || c >= vertexCount) continue
+        for (let k = 0; k < 3; k++) {
+          const vi = tris[t + k] * 3
+          const x = verts[vi], y = verts[vi + 1], z = verts[vi + 2]
+          target.push(
+            (x * m[0] + y * m[3] + z * m[6] + m[9]) * scale,
+            (x * m[1] + y * m[4] + z * m[7] + m[10]) * scale,
+            (x * m[2] + y * m[5] + z * m[8] + m[11]) * scale
+          )
+        }
+        extruders.push(extruder)
+        triangleCount++
+      }
+    } else if (mesh) {
       const vertices = asArray(mesh.vertices?.vertex).map((v: any) => [
         Number(attr(v, 'x') || 0),
         Number(attr(v, 'y') || 0),
@@ -252,8 +370,8 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
   if (parts.length === 0 || triangleCount === 0) {
     throw new Error('В 3MF не найдено ни одного объекта с треугольниками. Проверьте, что файл содержит сетку, а не только настройки.')
   }
-  if (triangleCount > 5_000_000) {
-    throw new Error('3MF содержит более 5 млн треугольников и не может быть открыт в этой версии.')
+  if (triangleCount > 10_000_000) {
+    throw new Error('3MF содержит более 10 млн треугольников и не может быть открыт в этой версии.')
   }
   return parts
 }
