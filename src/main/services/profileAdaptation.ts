@@ -54,6 +54,11 @@ const SPEED_KEYS = new Set<keyof PrintSettings>([
   'travelSpeed', 'initialLayerSpeed', 'bridgeSpeed', 'acceleration'
 ])
 
+const EXTRUSION_SPEED_KEYS: Array<keyof PrintSettings> = [
+  'outerWallSpeed', 'innerWallSpeed', 'infillSpeed', 'supportSpeed',
+  'supportInterfaceSpeed', 'initialLayerSpeed', 'bridgeSpeed'
+]
+
 /** Ranges accepted by ProjectService.updatePrintSettings. */
 const RANGES: Partial<Record<keyof PrintSettings, [number, number]>> = {
   layerHeight: [0.04, 0.6],
@@ -130,7 +135,26 @@ export function adaptEmbeddedProfile(
     changes.push(`${LABELS[key] ?? key}: ${describe(current[key])} → ${describe(value)}`)
   }
   if (applied.length === 0) return null
-  if (applied.some((key) => SPEED_KEYS.has(key))) settings.speedMode = 'manual'
+  if (applied.some((key) => SPEED_KEYS.has(key))) {
+    settings.speedMode = 'manual'
+    // The author may have tuned speeds for a higher volumetric limit. Cap them
+    // to our calibrated max volumetric speed so the print does not under-extrude.
+    const maxFlow = settings.maxVolumetricSpeed
+    const lineWidth = settings.lineWidth ?? 0.42
+    const layerHeight = settings.layerHeight
+    if (maxFlow && lineWidth > 0 && layerHeight > 0) {
+      // 0.9 safety margin: inner walls are a bit wider (0.45), so a speed that
+      // fits 0.42 mm lines would otherwise peak slightly above the limit.
+      const limit = Math.floor((maxFlow * 0.9) / (lineWidth * layerHeight))
+      for (const key of EXTRUSION_SPEED_KEYS) {
+        const value = settings[key]
+        if (typeof value === 'number' && value > limit) {
+          ;(settings as unknown as Record<string, unknown>)[key] = limit
+          changes.push(`${LABELS[key] ?? key}: ${value} → ${limit} (лимит потока ${maxFlow} мм³/с)`)
+        }
+      }
+    }
+  }
   const authorType = embedded?.filamentType ? ` (${embedded.filamentType})` : ''
   const values = [
     settings.nozzleTemp != null ? `${settings.nozzleTemp} °C` : null,

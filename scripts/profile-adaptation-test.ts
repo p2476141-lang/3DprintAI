@@ -73,4 +73,7 @@ assert.ok(adapted!.changes[0].includes('(PLA)'), 'changes must mention the autho
 
 const again = adaptEmbeddedProfile(adapted!.settings, embedded, { name: 'Bambu PETG Basic', type: 'PETG' })
 assert.equal(again, null, 'a second slice with the same settings must not change anything')
+
+const fast = adaptEmbeddedProfile(our, { ...embedded, profile: { ...embedded.profile, outerWallSpeed: 300 } }, { name: 'Bambu PETG Basic', type: 'PETG' })
+assert.equal(fast!.settings.outerWallSpeed, 160, 'author speed must be capped to our max volumetric flow with a safety margin (12*0.9 / (0.42*0.16) = 160)')
 console.log('profile-adaptation=ok')
