@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { resolveAmsMapping } from '../src/main/services/jobs'
+import { printJobFilePath, resolveAmsMapping } from '../src/main/services/jobs'
 import type { PrinterDevice, SliceRecord } from '../src/shared/types'
 
 // Two-colour slice made from a Bambu Studio 3MF. Its colours (#FEFEFE, #175223)
@@ -36,4 +36,13 @@ assert.equal(external.mapping, null, 'the external spool is not an AMS slot for 
 
 const single = { materialId: 'petg' } as unknown as SliceRecord
 assert.deepEqual(resolveAmsMapping(device, single, '#FFFFFF').mapping, [0], 'single-colour auto-match must still work')
+
+// The A1 rejects a bare multicolour .gcode with HMS 0500-4003 — multicolour
+// slices must be uploaded as the sliced 3MF project, regardless of the option.
+const colorSlice = { materialColors: ['#FFFFFF', '#000000'], settings: { printGcodeOnly: true }, gcodePath: 'g.gcode', threeMfPath: 'p.3mf' } as unknown as SliceRecord
+assert.equal(printJobFilePath(colorSlice), 'p.3mf', 'multicolour must use the 3MF project even with printGcodeOnly')
+const monoSlice = { materialColors: ['#FFFFFF'], settings: { printGcodeOnly: true }, gcodePath: 'g.gcode', threeMfPath: 'p.3mf' } as unknown as SliceRecord
+assert.equal(printJobFilePath(monoSlice), 'g.gcode', 'single colour still honours printGcodeOnly')
+const mono3mf = { ...monoSlice, settings: { printGcodeOnly: false } } as unknown as SliceRecord
+assert.equal(printJobFilePath(mono3mf), 'p.3mf')
 console.log('ams-mapping=ok')

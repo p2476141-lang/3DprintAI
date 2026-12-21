@@ -29,6 +29,20 @@ export class JobError extends Error {
   }
 }
 
+/**
+ * Multicolour jobs must be sent as the sliced 3MF project: the A1 firmware
+ * rejects a bare multicolour .gcode with HMS 0500-4003 ("unable to parse the
+ * file"). Single-colour prints may still honour "send G-code directly".
+ */
+export function printJobFilePath(
+  slice: Pick<SliceRecord, 'settings' | 'gcodePath' | 'threeMfPath' | 'materialColors'>
+): string | undefined {
+  const multicolor = (slice.materialColors?.length ?? 0) > 1
+  return multicolor || !slice.settings.printGcodeOnly
+    ? (slice.threeMfPath ?? slice.gcodePath)
+    : slice.gcodePath
+}
+
 export function resolveAmsMapping(device: PrinterDevice, slice: SliceRecord, fallbackColor?: string | null): { mapping: number[] | null; missing: string[] } {
   const colors = slice.materialColors?.length ? slice.materialColors : [fallbackColor || '']
   const mapping: number[] = []
@@ -93,7 +107,7 @@ export class JobService {
     }
     const amsMapping = ams.mapping
     const amsSlotIndex = amsMapping?.[0] ?? null
-    const printPath = slice.settings.printGcodeOnly ? slice.gcodePath : (slice.threeMfPath ?? slice.gcodePath)
+    const printPath = printJobFilePath(slice)
     if (!printPath) throw new JobError('slice_not_ready', 'У слайса нет файла для печати.')
     const gcodePath = this.projects.resolveProjectFile(project.id, printPath)
     const info = await stat(gcodePath)
@@ -298,7 +312,7 @@ export class JobService {
     }
     const ids = [...new Set(deviceIds)].filter(Boolean).slice(0, 16)
     if (ids.length === 0) throw new JobError('no_targets', 'Не выбрано ни одного принтера.')
-    const printPath = slice.settings.printGcodeOnly ? slice.gcodePath : (slice.threeMfPath ?? slice.gcodePath)
+    const printPath = printJobFilePath(slice)
     if (!printPath) throw new JobError('slice_not_ready', 'У слайса нет файла для печати.')
     const gcodePath = this.projects.resolveProjectFile(project.id, printPath)
     const gcodeInfo = await stat(gcodePath)

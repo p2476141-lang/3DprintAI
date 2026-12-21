@@ -1022,10 +1022,13 @@ export function buildBambuProjectFilePayload(
       flow_cali: false,
       extrude_cali_flag: 0,
       vibration_cali: false,
-      layer_inspect: false,
-      use_ams: options.useAms === true,
-      ams_mapping: mapping,
-      bed_type: normalizeBedType(options.bedType)
+        layer_inspect: false,
+        use_ams: options.useAms === true,
+        // Bambu Studio passes the AMS mapping as a JSON string in PrintParams
+        // (task_ams_mapping). The A1 firmware fails to parse a multicolour
+        // project_file when ams_mapping arrives as a raw JSON array.
+        ams_mapping: JSON.stringify(mapping),
+        bed_type: normalizeBedType(options.bedType)
     }
   }
 }
