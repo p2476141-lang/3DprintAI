@@ -785,7 +785,9 @@ export class ProjectService {
     await mkdir(dir, { recursive: true })
     const target = join(dir, 'project.json')
     const temporary = join(dir, `.project-${Date.now()}.tmp`)
-    await writeFile(temporary, JSON.stringify(project, null, 2), 'utf8')
+    // Compact JSON: a 6.7M-entry triangleExtruders array is ~13 MB compact vs
+    // ~100 MB pretty-printed (and loading/parsing 100 MB froze the app).
+    await writeFile(temporary, JSON.stringify(project), 'utf8')
     let lastError: unknown = null
     for (let attempt = 0; attempt < 6; attempt += 1) {
       try {

@@ -139,7 +139,7 @@ function parseBigModel(path: string, data: Uint8Array): ParsedModel {
   let unit = 'millimeter'
   let unitChecked = false
   let carry = ''
-  let current: { id: string; name: string; vertices: number[]; triangles: number[]; components: any[] } | null = null
+  let current: { id: string; name: string; vertices: number[]; triangles: number[]; paintStates: number[]; components: any[] } | null = null
 
   const processText = (text: string): void => {
     const re = /<(object|component|vertex|triangle)\b[^>]*>|<\/object>/g
@@ -153,7 +153,8 @@ function parseBigModel(path: string, data: Uint8Array): ParsedModel {
           object.mesh = {
             __big: {
               vertices: new Float32Array(current.vertices),
-              triangles: new Uint32Array(current.triangles)
+              triangles: new Uint32Array(current.triangles),
+              paintStates: new Uint8Array(current.paintStates)
             }
           }
         }
@@ -165,7 +166,7 @@ function parseBigModel(path: string, data: Uint8Array): ParsedModel {
       const name = match[1]
       if (name === 'object') {
         const attrs = tagAttrs(tag)
-        current = { id: attrs.id ?? '', name: attrs.name ?? '', vertices: [], triangles: [], components: [] }
+        current = { id: attrs.id ?? '', name: attrs.name ?? '', vertices: [], triangles: [], paintStates: [], components: [] }
       } else if (!current) {
         continue
       } else if (name === 'component') {
@@ -186,6 +187,8 @@ function parseBigModel(path: string, data: Uint8Array): ParsedModel {
           const attrs = tagAttrs(tag)
           current.triangles.push(Number(attrs.v1 ?? 0), Number(attrs.v2 ?? 0), Number(attrs.v3 ?? 0))
         }
+        const paint = /\bpaint_color="([^"]*)"/.exec(tag)
+        current.paintStates.push(paint ? decodePaintColor(paint[1], 0) : 0)
       }
     }
   }
@@ -248,6 +251,49 @@ function parseExtruderSettings(entries: Record<string, Uint8Array>): Map<string,
   return result
 }
 
+/**
+ * Bambu/Orca "paint_color" is a hex nibble bitstream describing the
+ * TriangleSelector split tree of one triangle. Leaf states are 1-based
+ * extruder numbers (1 = Extruder1 ...); 0 means "not painted" → object extruder.
+ * The app keeps one extruder per triangle, so take the dominant leaf state.
+ */
+function decodePaintColor(raw: string, fallback: number): number {
+  if (!raw) return fallback
+  if (raw.length === 1) {
+    const code = parseInt(raw, 16)
+    if ((code & 3) === 0 && (code >> 2) > 0 && (code >> 2) < 3) return code >> 2
+  }
+  let index = 0
+  let pending = 1
+  const counts = new Map<number, number>()
+  const next = (): number => (index < raw.length ? parseInt(raw[raw.length - 1 - index++], 16) : NaN)
+  while (pending > 0) {
+    const code = next()
+    if (!Number.isFinite(code)) break
+    pending -= 1
+    const sides = code & 3
+    if (sides !== 0) { pending += sides + 1; continue }
+    let state = code >> 2
+    if (state === 3) {
+      const nibble = next()
+      if (!Number.isFinite(nibble)) break
+      state = nibble + 3
+      if (nibble === 15) {
+        const extra = next()
+        if (!Number.isFinite(extra)) break
+        state = extra + 18
+      }
+    }
+    counts.set(state, (counts.get(state) ?? 0) + 1)
+  }
+  let best = 0
+  let bestCount = 0
+  for (const [state, count] of counts) {
+    if (state > 0 && count > bestCount) { best = state; bestCount = count }
+  }
+  return best > 0 ? best : fallback
+}
+
 export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
   let entries: Record<string, Uint8Array>
   try {
@@ -292,6 +338,7 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
     if (mesh?.__big) {
       const verts = mesh.__big.vertices as Float32Array
       const tris = mesh.__big.triangles as Uint32Array
+      const paintStates = mesh.__big.paintStates as Uint8Array | undefined
       const vertexCount = verts.length / 3
       const m = parentTransform
       for (let t = 0; t < tris.length; t += 3) {
@@ -306,7 +353,8 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
             (x * m[2] + y * m[5] + z * m[8] + m[11]) * scale
           )
         }
-        extruders.push(extruder)
+        const paintState = paintStates ? paintStates[t / 3] : 0
+        extruders.push(paintState > 0 ? paintState : extruder)
         triangleCount++
       }
     } else if (mesh) {
@@ -325,7 +373,8 @@ export function parse3MFObjects(buffer: Buffer): Parsed3MFObject[] {
           const [x, y, z] = transformPoint(parentTransform, v[0], v[1], v[2])
           target.push(x * scale, y * scale, z * scale)
         }
-        extruders.push(extruder)
+        const paint = attr(tri, 'paint_color')
+        extruders.push(paint ? decodePaintColor(paint, extruder) : extruder)
         triangleCount++
       }
     }
