@@ -205,8 +205,9 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
               return
             }
           }
-          setLastAction(result.data.summary)
-          notify('info', result.data.summary)
+          const optimalHint = `${result.data.summary} Нужна другая сторона? Нажмите «Перевернуть».`
+          setLastAction(optimalHint)
+          notify('info', optimalHint)
           return
         }
         onProject(result.data.project)
