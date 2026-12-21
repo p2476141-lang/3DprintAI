@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, CheckCircle2, FileCode2, LoaderCircle, Play, Printer, ShieldCheck, Upload, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, FileCode2, LoaderCircle, Play, Printer, RefreshCw, ShieldCheck, Upload, X } from 'lucide-react'
 import type { BootstrapData, JobStartPreview, PrintJob, PrinterDevice, SliceRecord } from '../../../shared/types'
 import { beginJobUpload, useJobUploading } from '../lib/jobUploads'
 
@@ -22,11 +22,17 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
   const [busy, setBusy] = useState<'prepare' | null>(null)
   const [preview, setPreview] = useState<JobStartPreview | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [resliceNeeded, setResliceNeeded] = useState<{ message: string; resume: 'upload' | 'start' } | null>(null)
+  const [reslicing, setReslicing] = useState(false)
   const uploading = useJobUploading(job?.id)
 
   useEffect(() => {
     if (!uploading) void refresh()
   }, [uploading])
+
+  useEffect(() => {
+    setResliceNeeded(null)
+  }, [job?.id])
 
   if (!job) {
     return <button className={className} disabled title="После подготовки G-code задание создаётся автоматически"><FileCode2 size={16} /> Нет задания на печать</button>
@@ -57,7 +63,9 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
     try {
       const result = await beginJobUpload(job.id)
       if (!result.ok) {
-        notify('error', result.error ?? 'Не удалось загрузить G-code на принтер.')
+        const message = result.error ?? 'Не удалось загрузить G-code на принтер.'
+        if (/переслайс/i.test(message)) { setResliceNeeded({ message, resume: 'upload' }); return }
+        notify('error', message)
         return
       }
       await refresh()
@@ -73,7 +81,9 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
     try {
       const result = await window.api.prepareJobStart(job.id)
       if (!result.ok || !result.data) {
-        notify('error', result.error ?? 'Запуск невозможен: проверьте подключение и проверку G-code.')
+        const message = result.error ?? 'Запуск невозможен: проверьте подключение и проверку G-code.'
+        if (/переслайс/i.test(message)) { setResliceNeeded({ message, resume: 'start' }); return }
+        notify('error', message)
         return
       }
       setPreview(result.data)
@@ -103,6 +113,42 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
       notify('error', error instanceof Error ? error.message : String(error))
     } finally {
       setConfirming(false)
+    }
+  }
+
+  async function reslice(): Promise<void> {
+    if (reslicing) return
+    setReslicing(true)
+    try {
+      const result = await window.api.prepareModel({})
+      if (!result.ok || !result.data) {
+        notify('error', result.error ?? 'Не удалось переслайсить модель.')
+        return
+      }
+      const prepared = result.data
+      onBootstrap(await window.api.refreshBootstrap())
+      const freshJob = prepared.project.jobs.find((item) => item.sliceId === prepared.slice.id)
+      setResliceNeeded(null)
+      if (!freshJob) {
+        notify('success', 'G-code пересчитан. Теперь можно загрузить его на принтер.')
+        return
+      }
+      if (resliceNeeded?.resume === 'start') {
+        notify('success', 'G-code пересчитан. Проверьте параметры и подтвердите запуск печати.')
+        return
+      }
+      // Continue the action the user started: upload the fresh G-code.
+      const uploaded = await beginJobUpload(freshJob.id)
+      if (!uploaded.ok) {
+        notify('error', uploaded.error ?? 'G-code пересчитан, но загрузить его не удалось.')
+        return
+      }
+      onBootstrap(await window.api.refreshBootstrap())
+      notify('success', 'G-code пересчитан и загружен на принтер. Теперь можно запустить печать.')
+    } catch (error) {
+      notify('error', error instanceof Error ? error.message : String(error))
+    } finally {
+      setReslicing(false)
     }
   }
 
@@ -139,6 +185,21 @@ export function PrintJobControl({ job, device, slice, onBootstrap, notify, class
         {busyUpload ? <LoaderCircle size={16} className="spin" /> : icon} {busyUpload ? 'Загружаю…' : busy === 'prepare' ? 'Готовлю подтверждение…' : label}
       </button>
       {!compact && title && <div className="main-print-hint">{title}</div>}
+      {resliceNeeded && (
+        <div className="main-print-stale" role="alert">
+          <div className="main-print-stale-copy">
+            <AlertCircle size={16} />
+            <div>
+              <strong>Нужно переслайсить</strong>
+              <span>{resliceNeeded.message}</span>
+            </div>
+          </div>
+          <button className="primary-button small" onClick={() => void reslice()} disabled={reslicing}>
+            {reslicing ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}
+            {reslicing ? 'Пересчитываю G-code…' : resliceNeeded.resume === 'upload' ? 'Переслайсить и загрузить' : 'Переслайсить'}
+          </button>
+        </div>
+      )}
       {preview && (
         <div className="main-print-modal-backdrop" role="dialog" aria-modal="true">
           <div className="main-print-modal">
