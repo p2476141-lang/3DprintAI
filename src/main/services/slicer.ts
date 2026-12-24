@@ -269,6 +269,33 @@ export class SliceService {
     if (!materialAvailability.ready) {
       throw new Error(`Материал ${material.name} не имеет проверенного профиля для ${printer.name}. ${materialAvailability.note ?? ''} Слайсинг остановлен, чтобы не подставить другие настройки.`)
     }
+    // «Умная подготовка» встроена в нарезку — отдельная кнопка не нужна.
+    // Берём материальный пресет, затем сохранённую калибровку и (ниже) профиль
+    // автора из 3MF, если он есть.
+    if (!request.settings) {
+      Object.assign(settings, await this.profiles.smartSettings(printer.id, material.id, settings))
+      const calibrated = project.deviceId
+        ? this.devices?.materialCalibration(project.deviceId, material.id, settings.nozzleDiameter ?? printer.nozzleDiameter)
+        : null
+      if (calibrated) Object.assign(settings, calibrated)
+      if (!version.embeddedSettings) {
+        // Без авторского профиля решение о поддержках принимаем по нависаниям.
+        const overhang = version.analysis.overhangPercent ?? 0
+        const angle = overhang > 10 ? 50 : 55
+        if (overhang < 3) {
+          Object.assign(settings, { supports: 'off' as const, supportAngle: angle })
+        } else {
+          Object.assign(settings, {
+            supports: 'tree' as const, supportAngle: angle, supportPlacement: 'buildplate' as const,
+            supportTopZDistance: 0.2, supportBottomZDistance: 0.3, supportInterfaceLayers: 4,
+            supportInterfaceSpacing: 0.2, supportInterfacePattern: 'concentric' as const, supportIroning: true,
+            supportObjectXyDistance: 0.25, bridgeSpeed: 30, bridgeFlow: 1.1, supportBasePatternSpacing: 3
+          })
+        }
+      }
+      if (activeDevice) await this.devices?.updateDevice(activeDevice.id, { settings: { ...settings } })
+      await this.projects.updatePrintSettings(project.id, { ...settings })
+    }
     let speedPlan: SliceRecord['speedPlan']
     if ((settings.speedMode ?? 'auto') === 'auto') {
       const profileSpeeds = await this.profiles.speedDefaults(printer.id, settings.nozzleDiameter ?? printer.nozzleDiameter)

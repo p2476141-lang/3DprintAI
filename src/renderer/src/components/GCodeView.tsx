@@ -100,14 +100,6 @@ export function GCodeView({ data, project, onProject, onBootstrap, onPrepare, no
     } else notify('error', result.error ?? 'Не удалось оптимизировать G-code.')
   }
 
-  async function applySmartSettings(): Promise<void> {
-    const result = await window.api.applySmartSettings()
-    if (result.ok && result.data) {
-      onProject(result.data)
-      notify('success', 'Умные настройки применены. Переслайсьте G-code, чтобы увидеть новый прогноз.')
-    } else notify('error', result.error ?? 'Не удалось применить умные настройки.')
-  }
-
   async function validateAgain(): Promise<void> {
     if (!slice) return
     setValidating(true)
@@ -296,7 +288,6 @@ export function GCodeView({ data, project, onProject, onBootstrap, onPrepare, no
                   {validation.smart.recommendations.map((text) => <p key={text}>{text}</p>)}
                 </div>
               ) : <p className="smart-ok">Критичных проблем не найдено.</p>}
-              <button className="secondary-button smart-apply" onClick={() => void applySmartSettings()}><Sparkles size={14} /> Применить умные настройки</button>
               <button className="secondary-button smart-apply" onClick={() => void optimize(false)} disabled={optimizing}>{optimizing ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />} Оптимизировать G-code</button>
               {optimization && (
                 <div className="smart-optimization">

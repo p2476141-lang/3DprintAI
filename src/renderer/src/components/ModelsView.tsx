@@ -25,7 +25,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   const [busy, setBusy] = useState<string | null>(null)
   const [transformOpen, setTransformOpen] = useState(false)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
-  const [smartOpen, setSmartOpen] = useState(false)
   const [lastAction, setLastAction] = useState<string | null>(null)
   const sortedModels = useMemo(
     () => [...project.models].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
@@ -92,36 +91,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   useEffect(() => {
     setProjectNameDraft(project.name)
   }, [project.name])
-
-  async function applySmartSupports(): Promise<void> {
-    setBusy('supports')
-    const result = await window.api.applySmartSupports(project.activeModelId ?? undefined)
-    setBusy(null)
-    if (result.ok && result.data) {
-      onProject(result.data.project)
-      const summary = result.data.supports === 'off'
-        ? `Нависания ${result.data.overhang.toFixed(1)}% — поддержки отключены.`
-        : `Поддержки: дерево, ${result.data.supports === 'tree' ? '55°' : '50°'}, только от стола, зазор 0,2 мм, 4 слоя интерфейса concentric с проглаживанием, bridge 30 / flow 1,15.`
-      setLastAction(summary)
-      setSmartOpen(false)
-      notify('success', summary)
-    } else notify('error', result.error ?? 'Не удалось настроить поддержки.')
-  }
-
-  async function applySmart(): Promise<void> {
-    setBusy('smart')
-    const result = await window.api.applySmartSettings()
-    setBusy(null)
-    if (result.ok && result.data) {
-      onProject(result.data)
-      const materialType = data.materials.find((m) => m.id === project.materialId)?.type ?? ''
-      setLastAction(/PETG/i.test(materialType)
-        ? 'Умная печать (PETG): стенка 50, заполнение 90, поток 6 мм³/с, ретракт 1,2 мм, travel 300, 235 °C.'
-        : `Умная печать (${materialType || 'материал'}): скорости ограничены профилем, поток ${result.data.settings.maxVolumetricSpeed} мм³/с.`)
-      setSmartOpen(false)
-      notify('success', 'Умные настройки применены: скорости из профиля принтера, поток по материалу, щадящие поддержки. Переслайсьте модель.')
-    } else notify('error', result.error ?? 'Не удалось применить умные настройки.')
-  }
 
   async function analyze(): Promise<void> {
     if (!model) return
@@ -348,7 +317,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
           <p>Проекты, версии моделей и реальные операции с геометрией</p>
         </div>
         <div className="page-actions">
-          <button className="secondary-button" onClick={() => setSmartOpen(true)} disabled={busy !== null}><WandSparkles size={16} /> Умная подготовка</button>
           <button className="secondary-button" onClick={() => setNewProjectOpen(true)}><FolderPlus size={16} /> Новый проект</button>
           <button className="primary-button" onClick={importModel} disabled={busy !== null}><Upload size={16} /> Импорт STL / 3MF</button>
         </div>
@@ -584,24 +552,6 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
           busy={busy === 'transform'}
           title={`Размеры: ${formatDimensions(selectedVersion.analysis.dimensions)} мм`}
         />
-      )}
-
-      {smartOpen && (
-        <div className="modal-backdrop" onClick={() => setSmartOpen(false)}>
-          <div className="modal smart-prep-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="modal-head"><div><span className="eyebrow">Подготовка</span><h2>Умная подготовка</h2></div><button className="icon-button" onClick={() => setSmartOpen(false)}>×</button></div>
-            <p className="smart-prep-copy">Выберите одно действие. После выполнения здесь появится результат, а модель обновится.</p>
-            <div className="smart-prep-options">
-              <button className="smart-prep-option" onClick={() => void applySmartSupports()} disabled={busy !== null}>
-                <Layers3 size={18} /><div><strong>Настроить поддержки</strong><span>Дерево от стола, зазор 0,3 мм, интерфейс 3 слоя.</span></div>
-              </button>
-              <button className="smart-prep-option" onClick={() => void applySmart()} disabled={busy !== null}>
-                <Sparkles size={18} /><div><strong>Умная печать</strong><span>Скорости профиля, поток по материалу, щадящие поддержки.</span></div>
-              </button>
-            </div>
-            {busy && <div className="smart-prep-busy"><LoaderCircle size={16} className="spin" /> Выполняю…</div>}
-          </div>
-        </div>
       )}
 
       {newProjectOpen && (
