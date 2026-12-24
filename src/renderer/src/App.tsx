@@ -385,7 +385,8 @@ export default function App() {
       if (result.ok && result.data) {
         updateProject(result.data.project)
         const adaptation = result.data.slice.profileNotes?.find((note) => note.startsWith('Профиль автора'))
-        notify('success', `G-code готов: ${result.data.slice.stats?.layerCount ?? '—'} слоёв, ${result.data.slice.stats?.weightGrams?.toFixed(1) ?? '—'} г.${adaptation ? ` ${adaptation}` : ''}`)
+        const slowdown = result.data.slice.profileNotes?.find((note) => note.startsWith('Мелкие слои'))
+        notify('success', `G-code готов: ${result.data.slice.stats?.layerCount ?? '—'} слоёв, ${result.data.slice.stats?.weightGrams?.toFixed(1) ?? '—'} г.${adaptation ? ` ${adaptation}` : ''}${slowdown ? ` ${slowdown}` : ''}`)
       } else {
         notify('error', result.error ?? 'Не удалось подготовить G-code.')
       }

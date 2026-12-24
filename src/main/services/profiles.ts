@@ -562,6 +562,17 @@ export class ProfileRepository {
       }
       data.filament_max_volumetric_speed = [String(settings.maxVolumetricSpeed)]
     }
+    // Slow down small layers enough to cool: the validator requires PETG >= 10 s
+    // per layer (PLA 6 s, others 8 s). Orca stops slowing at slow_down_min_speed
+    // (vendor profiles use 10 mm/s), which left tiny layers at 2.8 s. Allow it to
+    // slow down further and guarantee the target layer time is at least the limit.
+    const minLayerSeconds = material.type === 'PETG' ? 10 : material.type === 'PLA' ? 6 : 8
+    const currentLayerTime = Number(Array.isArray(data.slow_down_layer_time) ? data.slow_down_layer_time[0] : data.slow_down_layer_time) || 0
+    const layerSeconds = Math.max(currentLayerTime, minLayerSeconds)
+    data.slow_down_layer_time = [String(layerSeconds)]
+    data.slow_down_min_speed = ['1']
+    data.slow_down_for_layer_cooling = ['1']
+    notes.push(`Мелкие слои замедляются автоматически: минимальное время слоя ${layerSeconds} с, скорость при замедлении — до 1 мм/с.`)
     data.filament_colour = [normalizeColor(materialColor || material.color)]
     delete data.inherits
     delete data.compatible_printers
