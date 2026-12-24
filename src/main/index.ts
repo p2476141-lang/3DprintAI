@@ -616,7 +616,10 @@ function registerIpc(): void {
     try {
       const project = projectService.getActive()
       const smart = await profileRepo.smartSettings(project.printerId, project.materialId, project.settings)
-      const updated = await updateActivePrinterSettings(smart)
+      let updated = await updateActivePrinterSettings(smart)
+      // The generic PETG preset sets 235 °C — but a stored calibration result
+      // (e.g. a temperature tower → 240 °C) must win over the preset.
+      updated = (await calibration.applyStoredForProject().catch(() => null)) ?? updated
       broadcastProject()
       return { ok: true, data: updated }
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }

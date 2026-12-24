@@ -21,6 +21,8 @@ const our: PrintSettings = {
   outerWallSpeed: 120,
   innerWallSpeed: 180,
   acceleration: 6000,
+  bridgeSpeed: 30,
+  bridgeFlow: 1.1,
   speedMode: 'auto'
 }
 
@@ -48,7 +50,9 @@ const embedded = {
     maxVolumetricSpeed: 21,
     outerWallSpeed: 60,
     innerWallSpeed: 150,
-    acceleration: 4000
+    acceleration: 4000,
+    bridgeSpeed: 50,
+    bridgeFlow: 1
   }
 } as unknown as EmbeddedModelSettings
 
@@ -67,6 +71,8 @@ assert.equal(adapted!.settings.maxVolumetricSpeed, 12, 'our max volumetric speed
 assert.equal(adapted!.settings.outerWallSpeed, 60, "author's outer wall speed must be adopted")
 assert.equal(adapted!.settings.innerWallSpeed, 150, "author's inner wall speed must be adopted")
 assert.equal(adapted!.settings.acceleration, 4000, "author's acceleration must be adopted")
+assert.equal(adapted!.settings.bridgeSpeed, 30, 'our PETG bridge speed must not be replaced by the author PLA one')
+assert.equal(adapted!.settings.bridgeFlow, 1.1, 'our PETG bridge flow must not be replaced by the author PLA one')
 assert.equal(adapted!.settings.speedMode, 'manual', 'adopted speeds must switch the speed mode to manual')
 assert.ok(adapted!.changes.some((c) => c.includes('кайма')), 'changes must mention brim')
 assert.ok(adapted!.changes[0].includes('(PLA)'), 'changes must mention the author filament type')

@@ -8,7 +8,10 @@ import type { EmbeddedModelSettings, PrintSettings } from '../../shared/types'
 const MATERIAL_KEYS = new Set<keyof PrintSettings>([
   'nozzleTemp', 'bedTemp', 'flowRatio', 'pressureAdvance', 'retractionLength', 'retractionSpeed',
   'zHop', 'maxVolumetricSpeed', 'fanMin', 'fanMax', 'firstLayerFan', 'nozzleDiameter',
-  'extruderType', 'plateType', 'flushVolumesMatrix', 'flushMultiplier'
+  'extruderType', 'plateType', 'flushVolumesMatrix', 'flushMultiplier',
+  // Bridges depend on filament rheology: our PETG values (30 mm/s, flow 1.1)
+  // must not be replaced by the author's PLA values (50 mm/s, flow 1).
+  'bridgeSpeed', 'bridgeFlow'
 ])
 
 const LABELS: Partial<Record<keyof PrintSettings, string>> = {
