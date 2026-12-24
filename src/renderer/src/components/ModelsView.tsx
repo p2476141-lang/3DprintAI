@@ -116,6 +116,17 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     notify('success', 'Цвета зон сохранены. Переслайсьте модель, чтобы они попали в G-code и сопоставление AMS.')
   }
 
+  async function choosePrintColor(color: string): Promise<void> {
+    if (busy !== null) return
+    setBusy('print-color')
+    const result = await window.api.selectMaterial(project.materialId, color)
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data)
+      notify('success', `Цвет для печати: ${color}. Переслайсьте модель.`)
+    } else notify('error', result.error ?? 'Не удалось выбрать цвет.')
+  }
+
   async function repair(): Promise<void> {
     if (!model) return
     setBusy('repair')
@@ -440,6 +451,44 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                     <button className="primary-button small" onClick={() => void saveZoneColors()} disabled={busy !== null || installedFilaments.length === 0 || !zoneColorsDirty}>Сохранить цвета</button>
                     {zoneColorsDirty && <span className="zone-color-dirty">Есть несохранённые изменения</span>}
                   </div>
+                </article>
+              )}
+
+              {(!selectedVersion.materials || selectedVersion.materials.maxExtruder <= 1) && (
+                <article className="detail-card">
+                  <div className="card-heading">
+                    <div><h3>Цвет для печати (AMS)</h3><p>Одноцветная печать: выберите цвет установленной в AMS катушки — слайс и печать будут использовать её.</p></div>
+                  </div>
+                  {installedFilaments.length === 0 ? (
+                    <p className="settings-dialog-note">На принтере нет загруженных катушек того же материала.</p>
+                  ) : (
+                    <div className="zone-color-palette" role="radiogroup" aria-label="Цвет для печати из AMS">
+                      {installedFilaments.map((item) => {
+                        const active = (project.materialColor ?? '').toUpperCase() === item.color
+                        return (
+                          <button
+                            type="button"
+                            key={item.color}
+                            role="radio"
+                            aria-checked={active}
+                            className={`zone-color-chip${active ? ' active' : ''}`}
+                            title={item.label}
+                            onClick={() => void choosePrintColor(item.color)}
+                            disabled={busy !== null}
+                          >
+                            <i className="zone-color-dot" style={{ background: item.color }} />
+                            <span>{item.short}</span>
+                          </button>
+                        )
+                      })}
+                      {!installedFilaments.some((item) => item.color === (project.materialColor ?? '').toUpperCase()) && (
+                        <span className="zone-color-chip current" title="Сейчас выбран цвет не из установленных катушек">
+                          <i className="zone-color-dot" style={{ background: project.materialColor || '#999' }} />
+                          <span>{project.materialColor ?? '—'} — не из установленных</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </article>
               )}
 
