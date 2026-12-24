@@ -414,6 +414,18 @@ function collectFilaments(print: JsonRecord): DeviceFilament[] {
   return result
 }
 
+/** Bambu packs many print options into `print.cfg` as a hex bitfield (bit 18 = auto switch filament). */
+function flagBit(value: unknown, index: number): boolean | null {
+  const raw = text(value)
+  if (!raw) return null
+  try {
+    const parsed = BigInt('0x' + raw.replace(/^0x/i, '').trim())
+    return ((parsed >> BigInt(index)) & 1n) === 1n
+  } catch {
+    return null
+  }
+}
+
 export function parseBambuReport(report: unknown): {
   telemetry: Omit<PrinterTelemetry, 'receivedAt' | 'freshness'>
   filaments: DeviceFilament[]
@@ -442,7 +454,8 @@ export function parseBambuReport(report: unknown): {
       jobFile: text(print.gcode_file),
       wifiSignal: wifi,
       errors: collectErrors(print, root),
-      hmsCodes: collectHms(print, root)
+      hmsCodes: collectHms(print, root),
+      autoSwitchFilament: flagBit(print.cfg, 18)
     },
     filaments: collectFilaments(print)
   }
@@ -1652,6 +1665,16 @@ export class BambuLanClient {
 
   async stop(): Promise<void> {
     await this.publishPrintCommand('stop')
+  }
+
+  /** AMS filament backup: continue on another spool with the same filament when one runs out. */
+  async setAutoSwitchFilament(enabled: boolean): Promise<void> {
+    this.assertOperational()
+    await this.publishJson(
+      BAMBU_REQUEST_TOPIC(this.serial),
+      { print: { sequence_id: this.nextSequenceId(), command: 'print_option', auto_switch_filament: enabled } },
+      DEFAULT_PUBLISH_TIMEOUT_MS
+    )
   }
 
   private assertOperational(): void {

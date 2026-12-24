@@ -295,6 +295,8 @@ export interface PrinterTelemetry {
   wifiSignal: string | null
   errors: string[]
   hmsCodes: string[]
+  /** AMS filament backup: auto-switch to another spool with the same filament. */
+  autoSwitchFilament?: boolean | null
 }
 
 export interface DeviceCapabilities {
@@ -1235,6 +1237,7 @@ export type RendererApi = {
   prepareJobStart: (jobId: string) => Promise<IpcResult<JobStartPreview>>
   confirmJobStart: (token: string, confirmationText: string) => Promise<IpcResult<PrintJob>>
   controlJob: (jobId: string, action: 'pause' | 'resume' | 'cancel', confirmationText?: string) => Promise<IpcResult<PrintJob>>
+  setAutoSwitchFilament: (deviceId: string, enabled: boolean) => Promise<IpcResult>
   getMaintenanceDashboard: (deviceId?: string) => Promise<IpcResult<MaintenanceDashboard>>
   setMaintenanceHours: (deviceId: string, hours: number) => Promise<IpcResult<MaintenanceDashboard>>
   listMaintenanceProcedures: (printerId?: string) => Promise<IpcResult<Array<{ id: string; title: string; printerModels: string[]; category: KnowledgeCategory; summary: string; source: KnowledgeSource }>>>

@@ -106,6 +106,7 @@ const api: RendererApi = {
   prepareJobStart: (jobId) => ipcRenderer.invoke('jobs:prepare-start', jobId),
   confirmJobStart: (token, confirmationText) => ipcRenderer.invoke('jobs:confirm-start', token, confirmationText),
   controlJob: (jobId, action, confirmationText) => ipcRenderer.invoke('jobs:control', jobId, action, confirmationText),
+  setAutoSwitchFilament: (deviceId, enabled) => ipcRenderer.invoke('devices:set-auto-switch-filament', deviceId, enabled),
   createProject: (name) => ipcRenderer.invoke('project:create', name),
   switchProject: (projectId) => ipcRenderer.invoke('project:switch', projectId),
   renameProject: (projectId, name) => ipcRenderer.invoke('project:rename', projectId, name),

@@ -905,6 +905,14 @@ function registerIpc(): void {
     } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
+  ipcMain.handle('devices:set-auto-switch-filament', async (_event, deviceId: string, enabled: boolean) => {
+    try {
+      await devices.setAutoSwitchFilament(deviceId, Boolean(enabled))
+      void broadcastBootstrap()
+      return { ok: true }
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+
   ipcMain.handle('devices:add-virtual-ams', async () => {
     try {
       await devices.addVirtualAmsDevice()

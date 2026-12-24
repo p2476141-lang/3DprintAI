@@ -1091,6 +1091,12 @@ export class DeviceManager {
     else await client.stop()
   }
 
+  async setAutoSwitchFilament(deviceId: string, enabled: boolean): Promise<void> {
+    const client = this.client(deviceId)
+    if (!client) throw new DeviceError('device_not_connected', 'Принтер не подключён.')
+    await client.setAutoSwitchFilament(enabled)
+  }
+
   async shutdown(): Promise<void> {
     for (const timer of this.reconnectTimers.values()) clearTimeout(timer)
     this.reconnectTimers.clear()

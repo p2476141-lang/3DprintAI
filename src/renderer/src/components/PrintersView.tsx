@@ -1448,12 +1448,50 @@ function TelemetryPanel({ device }: { device: PrinterDevice }): JSX.Element {
 }
 
 function FilamentsPanel({ device }: { device: PrinterDevice }): JSX.Element {
+  const [backupBusy, setBackupBusy] = useState(false)
+  const [backupError, setBackupError] = useState<string | null>(null)
+  const [backupLocal, setBackupLocal] = useState<boolean | null>(() => {
+    try {
+      const raw = localStorage.getItem(`3dprintai.autoSwitchFilament.${device.id}`)
+      return raw === null ? null : raw === '1'
+    } catch { return null }
+  })
+  const autoBackup = device.telemetry?.autoSwitchFilament ?? backupLocal
+
+  async function toggleAutoSwitch(enabled: boolean): Promise<void> {
+    setBackupBusy(true)
+    setBackupError(null)
+    const result = await window.api.setAutoSwitchFilament(device.id, enabled)
+    setBackupBusy(false)
+    if (result.ok) {
+      setBackupLocal(enabled)
+      try { localStorage.setItem(`3dprintai.autoSwitchFilament.${device.id}`, enabled ? '1' : '0') } catch { /* optional */ }
+    }
+    else setBackupError(result.error ?? 'Не удалось переключить AMS filament backup.')
+  }
+
   return (
     <div className="printers-filaments">
       <div className="printers-subhead">
         <span>Филаменты и AMS</span>
         <span>{device.filaments.length > 0 ? `${device.filaments.length} ${plural(device.filaments.length, 'слот', 'слота', 'слотов')}` : 'нет данных'}</span>
       </div>
+      <label
+        className="printers-ams-backup"
+        title="AMS автоматически продолжит печать с другой катушки с тем же типом и цветом филамента, когда текущая закончится"
+      >
+        <input
+          type="checkbox"
+          checked={autoBackup === true}
+          disabled={backupBusy || device.connection !== 'online'}
+          onChange={(event) => void toggleAutoSwitch(event.target.checked)}
+        />
+        <span>
+          <strong>AMS filament backup</strong>
+          <small>Автопереключение на другую катушку с тем же филаментом, когда текущая заканчивается{autoBackup === null ? ' · состояние неизвестно' : ''}</small>
+        </span>
+      </label>
+      {backupError && <div className="printers-note"><AlertTriangle size={12} /><span>{backupError}</span></div>}
       {device.filaments.length === 0 ? (
         <div className="printers-empty-note">
           {device.connection === 'online'
