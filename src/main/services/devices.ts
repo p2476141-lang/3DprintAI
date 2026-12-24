@@ -538,12 +538,32 @@ export class DeviceManager {
     }
   }
 
-  private async persist(): Promise<void> {
+  private persistQueue: Promise<void> = Promise.resolve()
+
+  private persist(): Promise<void> {
+    // Serialise writes: concurrent updateDevice() calls used to race on
+    // devices.json → Windows rename() failed with EPERM.
+    const run = this.persistQueue.then(() => this.writeStore())
+    this.persistQueue = run.catch(() => undefined)
+    return run
+  }
+
+  private async writeStore(): Promise<void> {
     const store: DeviceStore = { schemaVersion: 2, devices: this.devices }
     await mkdir(dirname(this.storePath), { recursive: true })
     const temp = `${this.storePath}.${Date.now()}.tmp`
     await writeFile(temp, JSON.stringify(store, null, 2), 'utf8')
-    await rename(temp, this.storePath)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await rename(temp, this.storePath)
+        return
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        // Windows: antivirus/indexer can briefly lock the destination file.
+        if (attempt >= 5 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw error
+        await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)))
+      }
+    }
   }
 
   private async setAccessCode(device: StoredDevice, code: string): Promise<void> {
