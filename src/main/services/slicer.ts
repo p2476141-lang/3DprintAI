@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, stat, writeFile, copyFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import type { GcodeOptimizationResult, GcodePreview, GcodeValidation, MaterialInfo, OrcaStatus, PlateSliceSummary, PrinterInfo, PurgeMatrix, SettingsVerification, SlicePlatesOutcome, SliceRecord, SliceRequest, SliceStats } from '../../shared/types'
+import type { EmbeddedModelSettings, GcodeOptimizationResult, GcodePreview, GcodeValidation, MaterialInfo, OrcaStatus, PlateSliceSummary, PrinterInfo, PurgeMatrix, SettingsVerification, SlicePlatesOutcome, SliceRecord, SliceRequest, SliceStats } from '../../shared/types'
 import type { PrintSettings } from '../../shared/types'
 import { getMaterial, getPrinter } from './catalog'
 import { inspectMultiColorGcode, parseGcode, parsePurgeMatrix, parseSliceStats, validateGcode } from './gcode'
@@ -208,6 +208,43 @@ export class SliceService {
     private readonly devices?: DeviceManager
   ) {}
 
+  /** Author's 3MF profile, re-read for versions imported before it was stored. */
+  private async embeddedProfileFor(
+    projectId: string,
+    version: { sourcePath: string; embeddedSettings?: EmbeddedModelSettings }
+  ): Promise<EmbeddedModelSettings | undefined> {
+    const embedded = version.embeddedSettings
+    if (!embedded || embedded.profile) return embedded
+    try {
+      const source = this.projects.resolveProjectFile(projectId, version.sourcePath)
+      const parsed = parseEmbeddedSettings(await readFile(source))
+      if (parsed?.profile) return { ...embedded, profile: parsed.profile, filamentType: parsed.filamentType }
+    } catch { /* no author profile — slice with our settings as before */ }
+    return embedded
+  }
+
+  /**
+   * Adopt the author's geometry/speeds while keeping our filament calibration.
+   * Persists the settings so the slice matches the device settings.
+   */
+  private async applyEmbeddedAdaptation(
+    projectId: string,
+    settings: PrintSettings,
+    embedded: EmbeddedModelSettings | undefined,
+    material: { name: string; type: string },
+    activeDevice: { id: string } | undefined,
+    onProgress?: (progress: SliceProgress) => void
+  ): Promise<string[]> {
+    if (!embedded?.profile) return []
+    const adapted = adaptEmbeddedProfile(settings, embedded, material)
+    if (!adapted) return []
+    Object.assign(settings, adapted.settings)
+    onProgress?.({ stage: 'profiles', percent: 11, message: 'Адаптирую профиль автора 3MF под ваш пластик…' })
+    if (activeDevice) await this.devices?.updateDevice(activeDevice.id, { settings: { ...settings } })
+    await this.projects.updatePrintSettings(projectId, { ...settings })
+    return adapted.changes
+  }
+
   async sliceActive(request: SliceRequest = {}, onProgress?: (progress: SliceProgress) => void): Promise<SliceOutcome> {
     return this.slice(this.projects.getActive().id, request, onProgress)
   }
@@ -243,27 +280,11 @@ export class SliceService {
     // The author's 3MF profile knows the geometry (brim, supports, walls…),
     // but its filament values (PLA 220 °C etc.) must not override our
     // material and its calibration. Adopt the geometry part only.
-    let adaptationNotes: string[] = []
-    let embeddedProfile = version.embeddedSettings
-    if (embeddedProfile && !embeddedProfile.profile) {
-      // Versions imported before the profile was parsed only store the printer
-      // model/volume. Re-read the source 3MF to pick up the author's settings.
-      try {
-        const source = this.projects.resolveProjectFile(project.id, version.sourcePath)
-        const parsed = parseEmbeddedSettings(await readFile(source))
-        if (parsed?.profile) embeddedProfile = { ...embeddedProfile, profile: parsed.profile, filamentType: parsed.filamentType }
-      } catch { /* no author profile — slice with our settings as before */ }
-    }
-    if (!request.settings && embeddedProfile?.profile) {
-      const adapted = adaptEmbeddedProfile(settings, embeddedProfile, material)
-      if (adapted) {
-        Object.assign(settings, adapted.settings)
-        adaptationNotes = adapted.changes
-        onProgress?.({ stage: 'profiles', percent: 11, message: 'Адаптирую профиль автора 3MF под ваш пластик…' })
-        if (activeDevice) await this.devices?.updateDevice(activeDevice.id, { settings: { ...settings } })
-        await this.projects.updatePrintSettings(project.id, { ...settings })
-      }
-    }
+    const adaptationNotes = request.settings
+      ? []
+      : await this.applyEmbeddedAdaptation(
+          project.id, settings, await this.embeddedProfileFor(project.id, version), material, activeDevice, onProgress
+        )
 
     const dims = version.analysis.dimensions
     if (dims.x > printer.buildVolume.x + 0.01 || dims.y > printer.buildVolume.y + 0.01 || dims.z > printer.buildVolume.z + 0.01) {
@@ -362,7 +383,7 @@ export class SliceService {
     let settingsVerification: SettingsVerification[] = []
     if (result.gcodePath) {
       try {
-        validation = await validateGcode(result.gcodePath, printer, material, stats, project.settings)
+        validation = await validateGcode(result.gcodePath, printer, material, stats, settings)
       } catch (error) {
         validation = {
           status: 'invalid',
@@ -509,6 +530,19 @@ export class SliceService {
       })
     }
 
+    let adaptationNotes: string[] = []
+    if (!request.settings) {
+      const profileItem = items.find((item) => {
+        const model = project.models.find((candidate) => candidate.id === item.id)
+        return model ? Boolean(activeVersion(project, model.id)?.embeddedSettings) : false
+      })
+      if (profileItem) {
+        const profileVersion = activeVersion(project, profileItem.id)
+        if (profileVersion) {
+          adaptationNotes = await this.applyEmbeddedAdaptation(project.id, settings, await this.embeddedProfileFor(project.id, profileVersion), material, activeDevice, onProgress)
+        }
+      }
+    }
     onProgress?.({ stage: 'layout', percent: 8, message: `Раскладываю ${items.length} деталей по пластинам…` })
     const plan = packPlates(items, { bedWidth: printer.buildVolume.x, bedDepth: printer.buildVolume.y })
     skipped.push(...plan.skipped)
@@ -548,7 +582,7 @@ export class SliceService {
       let validation: GcodeValidation | null = null
       if (result.gcodePath) {
         try {
-          validation = await validateGcode(result.gcodePath, printer, material, stats, project.settings)
+          validation = await validateGcode(result.gcodePath, printer, material, stats, settings)
         } catch (error) {
           validation = {
             status: 'invalid',
@@ -575,7 +609,7 @@ export class SliceService {
         statsPath: result.statsPath ? this.projects.rel(project.id, result.statsPath) : undefined,
         settingsPath: this.projects.rel(project.id, prepared.settingsPath),
         logPath: existsSync(join(sliceDir, 'orca.log')) ? this.projects.rel(project.id, join(sliceDir, 'orca.log')) : undefined,
-        profileNotes: [...prepared.notes, `${plateLabel}: ${plate.placements.length} деталей.`],
+        profileNotes: [...prepared.notes, `${plateLabel}: ${plate.placements.length} деталей.`, ...adaptationNotes],
         stats,
         validation,
         speedPlan,
@@ -714,6 +748,14 @@ export class SliceService {
         versionId: version.id
       })
     }
+    let adaptationNotes: string[] = []
+    const plateProfileVersion = plate.placements
+      .map((placement) => project.models.find((model) => model.id === placement.modelId))
+      .map((model) => (model ? activeVersion(project, model.id) : null))
+      .find((candidate) => candidate?.embeddedSettings)
+    if (plateProfileVersion) {
+      adaptationNotes = await this.applyEmbeddedAdaptation(project.id, settings, await this.embeddedProfileFor(project.id, plateProfileVersion), material, activeDevice, onProgress)
+    }
     const planPlate: PlatePlan = {
       index: plate.index,
       placements: plate.placements.map((placement) => ({
@@ -756,7 +798,7 @@ export class SliceService {
     let validation: GcodeValidation | null = null
     if (result.gcodePath) {
       try {
-        validation = await validateGcode(result.gcodePath, printer, material, stats, project.settings)
+        validation = await validateGcode(result.gcodePath, printer, material, stats, settings)
       } catch (error) {
         validation = {
           status: 'invalid',
@@ -785,7 +827,7 @@ export class SliceService {
       statsPath: result.statsPath ? this.projects.rel(project.id, result.statsPath) : undefined,
       settingsPath: this.projects.rel(project.id, prepared.settingsPath),
       logPath: existsSync(join(sliceDir, 'orca.log')) ? this.projects.rel(project.id, join(sliceDir, 'orca.log')) : undefined,
-      profileNotes: [...prepared.notes, `${plateLabel}: ${planPlate.placements.length} деталей.`],
+      profileNotes: [...prepared.notes, `${plateLabel}: ${planPlate.placements.length} деталей.`, ...adaptationNotes],
       stats,
       validation,
       speedPlan,
