@@ -415,6 +415,8 @@ export interface PrintSettings {
   skirtLoops?: number
   raftLayers?: number
   brimGap?: number
+  /** AMS slot index to print supports with (null/undefined — same filament as the model). */
+  supportFilamentSlot?: number | null
 }
 
 export interface SettingsVerification {

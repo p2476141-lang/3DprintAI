@@ -332,13 +332,20 @@ export class SliceService {
     if (multiMaterial && !this.profiles.hasAmsProfile(printer.id)) {
       throw new Error('Для многокрасочной печати нужен профиль Bambu Studio/OrcaSlicer с AMS-макросами. Установите Bambu Studio или выберите принтер с AMS-профилем.')
     }
+    const supportSlotSetting = settings.supportFilamentSlot
+    const supportSlot = !multiMaterial && settings.supports !== 'off' && supportSlotSetting != null
+      ? activeDevice?.slots.find((slot) => slot.index === supportSlotSetting && slot.status === 'loaded' && slot.materialId && slot.color)
+      : undefined
+    const useSupportFilament = Boolean(supportSlot)
     const sliceId = crypto.randomUUID()
     const sliceDir = join(this.projects.getActiveDir(), 'slices', sliceId)
     const profileDir = join(sliceDir, 'profiles')
     await mkdir(profileDir, { recursive: true })
     const prepared = multiMaterial
       ? await this.profiles.writeMultiProfiles(profileDir, printer, material, settings, version.materials!.colors)
-      : await this.profiles.writeProfiles(profileDir, printer, material, settings, materialColor)
+      : useSupportFilament
+        ? await this.profiles.writeSupportProfiles(profileDir, printer, material, settings, materialColor, { materialId: supportSlot!.materialId!, color: supportSlot!.color! })
+        : await this.profiles.writeProfiles(profileDir, printer, material, settings, materialColor)
     if (multiMaterial) prepared.notes.push('3MF создан более новой версией Bambu Studio: OrcaSlicer запущен с --allow-newer-file, чтобы открыть файл.')
     if (adaptationNotes.length > 0) prepared.notes.push(...adaptationNotes)
     const inputPath = join(sliceDir, multiMaterial ? 'input.3mf' : 'input.stl')
@@ -378,7 +385,7 @@ export class SliceService {
         deviceId: activeDevice?.id ?? project.deviceId ?? undefined,
         materialId: material.id,
         materialColor,
-        materialColors: multiMaterial ? version.materials?.colors : undefined,
+        materialColors: multiMaterial ? version.materials?.colors : useSupportFilament ? [materialColor, supportSlot!.color!] : undefined,
         settings,
         status: 'failed',
         createdAt: startedAt.toISOString(),
@@ -457,6 +464,9 @@ export class SliceService {
         // The matrix is optional metadata; a read failure must not invalidate a finished slice.
       }
     }
+    const modelSlotForSupport = useSupportFilament
+      ? activeDevice?.slots.find((slot) => slot.status === 'loaded' && slot.materialId === material.id && slot.color?.toLowerCase() === (materialColor || '').toLowerCase())
+      : undefined
     const slice: SliceRecord = {
       id: sliceId,
       modelId,
@@ -465,7 +475,8 @@ export class SliceService {
       deviceId: activeDevice?.id ?? project.deviceId ?? undefined,
       materialId: material.id,
       materialColor,
-      materialColors: multiMaterial ? version.materials?.colors : undefined,
+      materialColors: multiMaterial ? version.materials?.colors : useSupportFilament ? [materialColor, supportSlot!.color!] : undefined,
+      amsMappingOverride: useSupportFilament && modelSlotForSupport ? [modelSlotForSupport.index, supportSlot!.index] : undefined,
       settings,
       status: result.ok ? 'completed' : 'failed',
       createdAt: startedAt.toISOString(),

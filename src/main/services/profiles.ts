@@ -579,6 +579,46 @@ export class ProfileRepository {
     return this.writeMaterialProfiles(targetDir, printer, material, settings, colors, true)
   }
 
+  /** Two filaments: the model's filament (index 0) and a second one used for supports (index 1). */
+  async writeSupportProfiles(
+    targetDir: string,
+    printer: PrinterInfo,
+    material: MaterialInfo,
+    settings: PrintSettings,
+    materialColor: string | null | undefined,
+    support: { materialId: string; color: string }
+  ): Promise<PreparedProfiles> {
+    const machine = await this.buildCombinedSettings(printer.id, settings, { multiMaterial: true, vendorGcode: true })
+    machine.data.support_filament = '1'
+    machine.data.support_interface_filament = '1'
+    await mkdir(targetDir, { recursive: true })
+    const settingsPath = join(targetDir, 'machine-process.json')
+    await writeFile(settingsPath, JSON.stringify(machine.data, null, 2), 'utf8')
+    const notes = [...machine.notes]
+    const modelFilament = await this.buildFilament(material.id, printer.id, materialColor || material.color, settings)
+    const supportFilament = await this.buildFilament(support.materialId, printer.id, support.color, settings)
+    const paths: string[] = []
+    for (const [index, filament] of [modelFilament, supportFilament].entries()) {
+      const label = `${filament.data.name} ${index + 1}`
+      filament.data.name = label
+      filament.data.filament_settings_id = [label]
+      const path = join(targetDir, `filament-${index + 1}.json`)
+      await writeFile(path, JSON.stringify(filament.data, null, 2), 'utf8')
+      paths.push(path)
+      notes.push(...filament.notes)
+    }
+    notes.push(`Поддержки печатаются вторым филаментом: ${supportFilament.materialName} (${support.color}).`)
+    return {
+      settingsPath,
+      filamentPath: paths[0],
+      filamentPaths: paths,
+      notes,
+      machineName: machine.machineName,
+      processName: machine.processName,
+      materialName: `${modelFilament.materialName} + ${supportFilament.materialName} (поддержки)`
+    }
+  }
+
   private async writeMaterialProfiles(targetDir: string, printer: PrinterInfo, material: MaterialInfo, settings: PrintSettings, colors: string[], multi: boolean, allowBaseFilament = false): Promise<PreparedProfiles> {
     const machine = await this.buildCombinedSettings(printer.id, settings, { multiMaterial: multi, vendorGcode: true })
     await mkdir(targetDir, { recursive: true })

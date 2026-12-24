@@ -46,7 +46,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
   const installedFilaments = useMemo(() => {
     const device = data.devices.find((item) => item.id === project.deviceId) ?? data.devices.find((item) => item.id === project.printerId)
     const seen = new Set<string>()
-    const list: Array<{ color: string; label: string; short: string }> = []
+    const list: Array<{ color: string; label: string; short: string; slotIndex: number }> = []
     for (const slot of device?.slots ?? []) {
       if (slot.status !== 'loaded' || !slot.color) continue
       // Multicolour slicing currently builds every filament from the project material,
@@ -57,7 +57,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
       seen.add(color)
       const tray = /Tray\s*\d+/i.exec(slot.label ?? '')?.[0]
       const short = tray ?? (slot.source === 'external' ? 'Внешняя катушка' : `Слот ${slot.index + 1}`)
-      list.push({ color, short: `${short}${slot.type ? ` · ${slot.type}` : ''}`, label: `${slot.label || `Слот ${slot.index + 1}`} · ${slot.type ?? '—'} · ${slot.colorName ?? color}` })
+      list.push({ color, short: `${short}${slot.type ? ` · ${slot.type}` : ''}`, label: `${slot.label || `Слот ${slot.index + 1}`} · ${slot.type ?? '—'} · ${slot.colorName ?? color}`, slotIndex: slot.index })
     }
     return list
   }, [data.devices, project.deviceId, project.printerId])
@@ -125,6 +125,19 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
       onProject(result.data)
       notify('success', `Цвет для печати: ${color}. Переслайсьте модель.`)
     } else notify('error', result.error ?? 'Не удалось выбрать цвет.')
+  }
+
+  async function chooseSupportFilament(slot: number | null): Promise<void> {
+    if (busy !== null) return
+    setBusy('support-filament')
+    const result = await window.api.updatePrintSettings({ supportFilamentSlot: slot })
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data)
+      notify('success', slot == null
+        ? 'Поддержки будут печататься тем же филаментом, что и модель. Переслайсьте модель.'
+        : 'Поддержки будут печататься выбранной катушкой. Переслайсьте модель.')
+    } else notify('error', result.error ?? 'Не удалось выбрать катушку для поддержек.')
   }
 
   async function repair(): Promise<void> {
@@ -488,6 +501,22 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                         </span>
                       )}
                     </div>
+                  )}
+                  <label className="field-label" style={{ marginTop: 10 }}>
+                    Поддержки печатать с катушки
+                    <select
+                      value={project.settings.supportFilamentSlot == null ? '' : String(project.settings.supportFilamentSlot)}
+                      onChange={(event) => void chooseSupportFilament(event.target.value === '' ? null : Number(event.target.value))}
+                      disabled={busy !== null || project.settings.supports === 'off'}
+                    >
+                      <option value="">как модель (по умолчанию)</option>
+                      {installedFilaments.map((item) => (
+                        <option key={item.slotIndex} value={item.slotIndex}>{item.short} — {item.color}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {project.settings.supports === 'off' && (
+                    <p className="settings-dialog-note">Поддержки сейчас выключены — выбор катушки не используется.</p>
                   )}
                 </article>
               )}
