@@ -140,6 +140,21 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
     } else notify('error', result.error ?? 'Не удалось выбрать катушку для поддержек.')
   }
 
+  async function moveOnBed(delta: { x: number; y: number }): Promise<void> {
+    if (busy !== null || !model) return
+    const dx = Math.round(delta.x * 10) / 10
+    const dy = Math.round(delta.y * 10) / 10
+    if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return
+    setBusy('move')
+    const result = await window.api.transformModel(model.id, { moveMm: { x: dx, y: dy, z: 0 } })
+    setBusy(null)
+    if (result.ok && result.data) {
+      onProject(result.data.project)
+      setSelectedVersionId(result.data.project.models.find((m) => m.id === model.id)?.activeVersionId)
+      notify('success', `Модель сдвинута на ${dx} / ${dy} мм по столу.`)
+    } else notify('error', result.error ?? 'Не удалось переместить модель.')
+  }
+
   async function repair(): Promise<void> {
     if (!model) return
     setBusy('repair')
@@ -373,7 +388,7 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
             <>
               <article className="model-hero">
                 <div className="model-hero-viewer">
-                  <Viewer3D modelId={model.id} versionId={selectedVersion.id} color={data.materials.find((m) => m.id === project.materialId)?.color} palette={selectedVersion.triangleExtruders ? zoneColors : undefined} onExpand={onOpenViewer} />
+                  <Viewer3D modelId={model.id} versionId={selectedVersion.id} color={data.materials.find((m) => m.id === project.materialId)?.color} palette={selectedVersion.triangleExtruders ? zoneColors : undefined} onExpand={onOpenViewer} onMove={(delta) => void moveOnBed(delta)} />
                 </div>
                 <div className="model-hero-info">
                   <div className="model-title-row">

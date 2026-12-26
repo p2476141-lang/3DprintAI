@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { Box, Cuboid, Focus, LoaderCircle, Maximize2 } from 'lucide-react'
+import { Box, Cuboid, Focus, LoaderCircle, Maximize2, Move } from 'lucide-react'
 
 export interface PlatePreviewModel {
   modelId: string
@@ -25,9 +25,11 @@ interface Viewer3DProps {
   plateModels?: PlatePreviewModel[]
   bedWidth?: number
   bedDepth?: number
+  /** When set, the user can drag the model over the bed; receives the delta in mm. */
+  onMove?: (delta: { x: number; y: number }) => void
 }
 
-export function Viewer3D({ modelId, versionId, color = '#2f7ef7', palette, compact = false, className = '', onExpand, emptyLabel = 'Модель ещё не загружена', plateModels, bedWidth = 256, bedDepth = 256 }: Viewer3DProps) {
+export function Viewer3D({ modelId, versionId, color = '#2f7ef7', palette, compact = false, className = '', onExpand, emptyLabel = 'Модель ещё не загружена', plateModels, bedWidth = 256, bedDepth = 256, onMove }: Viewer3DProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<THREE.Scene | null>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
@@ -41,6 +43,16 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', palette, compa
   const [loading, setLoading] = useState(Boolean(modelId))
   const [error, setError] = useState<string | null>(null)
   const [wireframe, setWireframe] = useState(false)
+  const [moveMode, setMoveMode] = useState(false)
+  const moveModeRef = useRef(false)
+  const onMoveRef = useRef<Viewer3DProps['onMove']>(undefined)
+
+  useEffect(() => { onMoveRef.current = onMove }, [onMove])
+  useEffect(() => {
+    moveModeRef.current = moveMode
+    const canvas = rendererRef.current?.domElement
+    if (canvas) canvas.style.cursor = moveMode ? 'grab' : ''
+  }, [moveMode])
 
   useEffect(() => {
     const container = containerRef.current
@@ -117,6 +129,70 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', palette, compa
     controls.panSpeed = 0.6
     controlsRef.current = controls
 
+    // Drag the model across the bed in "move" mode (Models view only: onMove is set).
+    const raycaster = new THREE.Raycaster()
+    const pointerNdc = new THREE.Vector2()
+    const bedPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
+    const pointerOnBed = (event: PointerEvent): THREE.Vector3 | null => {
+      const rect = renderer.domElement.getBoundingClientRect()
+      pointerNdc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
+      raycaster.setFromCamera(pointerNdc, camera)
+      const hit = new THREE.Vector3()
+      return raycaster.ray.intersectPlane(bedPlane, hit) ? hit : null
+    }
+    let drag: { start: THREE.Vector3; origin: THREE.Vector3; mesh: THREE.Mesh; box: THREE.Box3 } | null = null
+    const onPointerDown = (event: PointerEvent): void => {
+      if (!moveModeRef.current || event.button !== 0) return
+      const mesh = modelRef.current
+      if (!mesh || !mesh.geometry.boundingBox) return
+      const rect = renderer.domElement.getBoundingClientRect()
+      pointerNdc.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
+      raycaster.setFromCamera(pointerNdc, camera)
+      if (raycaster.intersectObject(mesh, false).length === 0) return
+      const point = pointerOnBed(event)
+      if (!point) return
+      drag = { start: point.clone(), origin: mesh.position.clone(), mesh, box: mesh.geometry.boundingBox.clone() }
+      controls.enabled = false
+      renderer.domElement.style.cursor = 'grabbing'
+      try { renderer.domElement.setPointerCapture(event.pointerId) } catch { /* optional */ }
+      event.stopPropagation()
+      event.preventDefault()
+    }
+    const onPointerMove = (event: PointerEvent): void => {
+      if (!drag) return
+      const point = pointerOnBed(event)
+      if (!point) return
+      let dx = point.x - drag.start.x
+      let dy = point.y - drag.start.y
+      // Keep the whole model on the bed.
+      dx = Math.max(-(drag.box.min.x + drag.origin.x), Math.min(bedWidth - (drag.box.max.x + drag.origin.x), dx))
+      dy = Math.max(-(drag.box.min.y + drag.origin.y), Math.min(bedDepth - (drag.box.max.y + drag.origin.y), dy))
+      drag.mesh.position.set(drag.origin.x + dx, drag.origin.y + dy, drag.origin.z)
+      render()
+      event.stopPropagation()
+    }
+    const onPointerUp = (event: PointerEvent): void => {
+      if (!drag) return
+      const current = drag
+      drag = null
+      controls.enabled = true
+      renderer.domElement.style.cursor = moveModeRef.current ? 'grab' : ''
+      const dx = current.mesh.position.x - current.origin.x
+      const dy = current.mesh.position.y - current.origin.y
+      if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
+        setMoveMode(false)
+        onMoveRef.current?.({ x: dx, y: dy })
+      } else {
+        current.mesh.position.copy(current.origin)
+      }
+      render()
+      event.stopPropagation()
+    }
+    container.addEventListener('pointerdown', onPointerDown, true)
+    container.addEventListener('pointermove', onPointerMove, true)
+    container.addEventListener('pointerup', onPointerUp, true)
+    container.addEventListener('pointercancel', onPointerUp, true)
+
     const render = (): void => renderer.render(scene, camera)
     renderRef.current = render
     controls.addEventListener('change', render)
@@ -163,6 +239,10 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', palette, compa
 
     return () => {
       observer.disconnect()
+      container.removeEventListener('pointerdown', onPointerDown, true)
+      container.removeEventListener('pointermove', onPointerMove, true)
+      container.removeEventListener('pointerup', onPointerUp, true)
+      container.removeEventListener('pointercancel', onPointerUp, true)
       controls.removeEventListener('change', render)
       controls.dispose()
       renderer.dispose()
@@ -383,9 +463,12 @@ export function Viewer3D({ modelId, versionId, color = '#2f7ef7', palette, compa
         <div className="viewer-toolbar">
           <button className={wireframe ? 'active' : ''} title="Каркас" onClick={() => setWireframe((v) => !v)}><Cuboid size={17} /></button>
           <button title="Приблизить" onClick={() => fitRef.current()}><Focus size={17} /></button>
+          {onMove && (
+            <button className={moveMode ? 'active' : ''} title="Переместить по столу: потяните модель мышью" onClick={() => setMoveMode((v) => !v)}><Move size={16} /></button>
+          )}
           <span className="viewer-toolbar-divider" />
           {onExpand && <button title="На весь экран" onClick={onExpand}><Maximize2 size={16} /></button>}
-          <span className="viewer-axis-hint">ЛКМ — вращать · колесо — масштаб</span>
+          <span className="viewer-axis-hint">{moveMode ? 'Тяните модель мышью по столу' : 'ЛКМ — вращать · колесо — масштаб'}</span>
         </div>
       )}
     </div>
