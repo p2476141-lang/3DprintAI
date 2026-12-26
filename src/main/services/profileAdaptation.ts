@@ -112,6 +112,28 @@ export interface EmbeddedAdaptation {
 }
 
 /**
+ * Cap extrusion speeds to the material's max volumetric flow (with a 0.9 safety
+ * margin: inner walls are a bit wider, so a speed that fits 0.42 mm lines would
+ * otherwise peak slightly above the limit). Returns the change descriptions.
+ */
+export function clampSpeedsToFlow(settings: PrintSettings): string[] {
+  const changes: string[] = []
+  const maxFlow = settings.maxVolumetricSpeed
+  const lineWidth = settings.lineWidth ?? 0.42
+  const layerHeight = settings.layerHeight
+  if (!maxFlow || !(lineWidth > 0) || !(layerHeight > 0)) return changes
+  const limit = Math.floor((maxFlow * 0.9) / (lineWidth * layerHeight))
+  for (const key of EXTRUSION_SPEED_KEYS) {
+    const value = settings[key]
+    if (typeof value === 'number' && value > limit) {
+      ;(settings as unknown as Record<string, unknown>)[key] = limit
+      changes.push(`${LABELS[key] ?? key}: ${value} → ${limit} (лимит потока ${maxFlow} мм³/с)`)
+    }
+  }
+  return changes
+}
+
+/**
  * Take the geometry-related settings from the author's 3MF profile (brim,
  * supports, layer height, walls, infill…) but keep our filament values:
  * temperature, flow, pressure advance, retraction and max volumetric speed.
@@ -142,21 +164,7 @@ export function adaptEmbeddedProfile(
     settings.speedMode = 'manual'
     // The author may have tuned speeds for a higher volumetric limit. Cap them
     // to our calibrated max volumetric speed so the print does not under-extrude.
-    const maxFlow = settings.maxVolumetricSpeed
-    const lineWidth = settings.lineWidth ?? 0.42
-    const layerHeight = settings.layerHeight
-    if (maxFlow && lineWidth > 0 && layerHeight > 0) {
-      // 0.9 safety margin: inner walls are a bit wider (0.45), so a speed that
-      // fits 0.42 mm lines would otherwise peak slightly above the limit.
-      const limit = Math.floor((maxFlow * 0.9) / (lineWidth * layerHeight))
-      for (const key of EXTRUSION_SPEED_KEYS) {
-        const value = settings[key]
-        if (typeof value === 'number' && value > limit) {
-          ;(settings as unknown as Record<string, unknown>)[key] = limit
-          changes.push(`${LABELS[key] ?? key}: ${value} → ${limit} (лимит потока ${maxFlow} мм³/с)`)
-        }
-      }
-    }
+    changes.push(...clampSpeedsToFlow(settings))
   }
   const authorType = embedded?.filamentType ? ` (${embedded.filamentType})` : ''
   const values = [

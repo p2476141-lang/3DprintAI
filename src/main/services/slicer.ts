@@ -16,7 +16,7 @@ import type { JobService } from './jobs'
 import { activeVersion, latestSlice, type ProjectService } from './projects'
 import type { SettingsService } from './settings'
 import { planAdaptiveSpeeds } from './speedPlanner'
-import { adaptEmbeddedProfile } from './profileAdaptation'
+import { adaptEmbeddedProfile, clampSpeedsToFlow } from './profileAdaptation'
 import { parseEmbeddedSettings } from './threeMF'
 
 export interface SliceOutcome {
@@ -312,6 +312,14 @@ export class SliceService {
       : await this.applyEmbeddedAdaptation(
           project.id, settings, await this.embeddedProfileFor(project.id, version), material, activeDevice, onProgress
         )
+    // Preset speeds (e.g. after a move the model loses the author's 3MF profile)
+    // must still respect the material's max volumetric flow for the current
+    // layer height — otherwise the slice peaks above the limit.
+    const autoFlowNotes = request.settings ? [] : clampSpeedsToFlow(settings)
+    if (autoFlowNotes.length > 0) {
+      if (activeDevice) await this.devices?.updateDevice(activeDevice.id, { settings: { ...settings } })
+      await this.projects.updatePrintSettings(project.id, { ...settings })
+    }
 
     const dims = version.analysis.dimensions
     if (dims.x > printer.buildVolume.x + 0.01 || dims.y > printer.buildVolume.y + 0.01 || dims.z > printer.buildVolume.z + 0.01) {
@@ -348,6 +356,7 @@ export class SliceService {
         : await this.profiles.writeProfiles(profileDir, printer, material, settings, materialColor)
     if (multiMaterial) prepared.notes.push('3MF создан более новой версией Bambu Studio: OrcaSlicer запущен с --allow-newer-file, чтобы открыть файл.')
     if (adaptationNotes.length > 0) prepared.notes.push(...adaptationNotes)
+    if (autoFlowNotes.length > 0) prepared.notes.push(...autoFlowNotes)
     const inputPath = join(sliceDir, multiMaterial ? 'input.3mf' : 'input.stl')
     if (multiMaterial) {
       const source = this.projects.resolveProjectFile(project.id, version.sourcePath)
