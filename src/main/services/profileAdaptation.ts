@@ -57,6 +57,9 @@ const SPEED_KEYS = new Set<keyof PrintSettings>([
   'travelSpeed', 'initialLayerSpeed', 'bridgeSpeed', 'acceleration'
 ])
 
+/** Brim is a user preference: the user prints without it, so never adopt it from the author's 3MF. */
+const NO_ADOPT_KEYS = new Set<keyof PrintSettings>(['brimWidth', 'brimGap'])
+
 const EXTRUSION_SPEED_KEYS: Array<keyof PrintSettings> = [
   'outerWallSpeed', 'innerWallSpeed', 'infillSpeed', 'supportSpeed',
   'supportInterfaceSpeed', 'initialLayerSpeed', 'bridgeSpeed'
@@ -149,7 +152,7 @@ export function adaptEmbeddedProfile(
   const changes: string[] = []
   const applied: Array<keyof PrintSettings> = []
   for (const key of Object.keys(profile) as Array<keyof PrintSettings>) {
-    if (MATERIAL_KEYS.has(key)) continue
+    if (MATERIAL_KEYS.has(key) || NO_ADOPT_KEYS.has(key)) continue
     const value = profile[key]
     if (value === undefined) continue
     const range = RANGES[key]
