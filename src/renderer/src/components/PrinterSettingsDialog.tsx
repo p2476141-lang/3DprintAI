@@ -52,7 +52,10 @@ export function PrinterSettingsDialog({ device, materials, onOpenMaterials, onCl
     setError(null)
     setSlots(device.slots ?? [])
     setMaterialId(device.defaultMaterialId ?? '')
-  }, [device.id, device.settings, device.nozzleDiameter, device.slots, device.defaultMaterialId])
+    // Telemetry updates recreate device.slots/settings every ~2 s — do not reset
+    // the user's in-progress edits on every such refresh. The dialog is
+    // unmounted on close, so opening it again starts from fresh device data.
+  }, [device.id])
 
   function set<K extends keyof PrintSettings>(key: K, value: PrintSettings[K]): void {
     setDraft((current) => ({ ...current, [key]: value }))
