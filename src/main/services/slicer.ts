@@ -17,7 +17,7 @@ import { activeVersion, latestSlice, type ProjectService } from './projects'
 import type { SettingsService } from './settings'
 import { planAdaptiveSpeeds } from './speedPlanner'
 import { adaptEmbeddedProfile, clampSpeedsToFlow } from './profileAdaptation'
-import { parseEmbeddedSettings } from './threeMF'
+import { parseEmbeddedSettings, readThreeMFFlushMatrix, sanitize3MFProjectSettings } from './threeMF'
 
 export interface SliceOutcome {
   slice: SliceRecord
@@ -340,6 +340,22 @@ export class SliceService {
     if (multiMaterial && !this.profiles.hasAmsProfile(printer.id)) {
       throw new Error('Для многокрасочной печати нужен профиль Bambu Studio/OrcaSlicer с AMS-макросами. Установите Bambu Studio или выберите принтер с AMS-профилем.')
     }
+    const flushNotes: string[] = []
+    if (multiMaterial) {
+      const filamentCount = version.materials!.colors.length
+      if (!settings.flushVolumesMatrix || settings.flushVolumesMatrix.length !== filamentCount * filamentCount) {
+        // The stored matrix belongs to a slice with another filament count.
+        const sourcePath = this.projects.resolveProjectFile(project.id, version.sourcePath)
+        const from3mf = existsSync(sourcePath) ? readThreeMFFlushMatrix(await readFile(sourcePath)) : null
+        const use3mf = Boolean(from3mf && from3mf.length === filamentCount * filamentCount)
+        settings.flushVolumesMatrix = use3mf
+          ? from3mf!
+          : Array.from({ length: filamentCount * filamentCount }, (_, index) => (Math.floor(index / filamentCount) === index % filamentCount ? 0 : 280))
+        if (activeDevice) await this.devices?.updateDevice(activeDevice.id, { settings: { ...settings } })
+        await this.projects.updatePrintSettings(project.id, { ...settings })
+        flushNotes.push(`Матрица очистки: под ${filamentCount} филамента взята матрица ${filamentCount}×${filamentCount} ${use3mf ? 'из 3MF' : 'по умолчанию'}.`)
+      }
+    }
     const supportSlotSetting = settings.supportFilamentSlot
     const supportSlot = !multiMaterial && settings.supports !== 'off' && supportSlotSetting != null
       ? activeDevice?.slots.find((slot) => slot.index === supportSlotSetting && slot.status === 'loaded' && slot.materialId && slot.color)
@@ -357,13 +373,16 @@ export class SliceService {
     if (multiMaterial) prepared.notes.push('3MF создан более новой версией Bambu Studio: OrcaSlicer запущен с --allow-newer-file, чтобы открыть файл.')
     if (adaptationNotes.length > 0) prepared.notes.push(...adaptationNotes)
     if (autoFlowNotes.length > 0) prepared.notes.push(...autoFlowNotes)
+    if (flushNotes.length > 0) prepared.notes.push(...flushNotes)
     const inputPath = join(sliceDir, multiMaterial ? 'input.3mf' : 'input.stl')
     if (multiMaterial) {
       const source = this.projects.resolveProjectFile(project.id, version.sourcePath)
       if (!existsSync(source)) {
         throw new Error('Исходный multi-material 3MF не найден. Многокрасочная печать доступна только для исходной версии 3MF; после поворота/масштаба/ремонта импортируйте 3MF заново.')
       }
-      await writeFile(inputPath, await readFile(source))
+      const sanitized = sanitize3MFProjectSettings(await readFile(source))
+      await writeFile(inputPath, sanitized.data)
+      if (sanitized.fixes.length > 0) prepared.notes.push(...sanitized.fixes)
     } else {
       const sourceStl = this.projects.resolveProjectFile(project.id, version.stlPath)
       await writeFile(inputPath, await readFile(sourceStl))

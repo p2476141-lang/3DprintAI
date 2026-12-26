@@ -639,3 +639,84 @@ export function applyAffineTo3MF(buffer: Buffer, affine: Matrix): Buffer {
   entries[mainPath] = new TextEncoder().encode(text.replace(build, () => nextBuild))
   return Buffer.from(zipSync(entries, { level: 6 }))
 }
+
+/** Structural metadata in model_settings.config that must survive the cleanup. */
+const MODEL_METADATA_KEEP = new Set([
+  'name', 'extruder', 'matrix', 'source_file', 'source_object_id', 'source_volume_id',
+  'source_offset_x', 'source_offset_y', 'source_offset_z', 'object_id', 'instance_id', 'identify_id',
+  'plater_id', 'plater_name', 'locked', 'filament_map_mode', 'filament_maps', 'filament_volume_maps',
+  'thumbnail_file', 'thumbnail_no_light_file', 'top_file', 'pick_file'
+])
+
+/**
+ * OrcaSlicer rejects a few values that Bambu Studio writes into a 3MF's
+ * Metadata/project_settings.config:
+ *   - ensure_vertical_shell_thickness: "enabled" (Bambu-only value; Orca expects "ensure_all")
+ *   - raft_first_layer_expansion: -1 (valid range starts at 0)
+ * It also honours the author's per-object overrides from Metadata/model_settings.config
+ * (layer_height 0.16 while our global is 0.24 → "prime tower requires that all objects have
+ * the same layer height", plus author brim/supports we do not want). Strip those setting
+ * overrides so our global settings apply to every object.
+ */
+export function sanitize3MFProjectSettings(buffer: Buffer): { data: Buffer; fixes: string[] } {
+  const entries = unzipSync(new Uint8Array(buffer))
+  const fixes: string[] = []
+  let changed = false
+  const path = Object.keys(entries).find((name) => /^Metadata\/project_settings\.config$/i.test(name))
+  if (path) {
+    let config: Record<string, unknown> | null = null
+    try {
+      const parsed = JSON.parse(new TextDecoder().decode(entries[path])) as Record<string, unknown>
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) config = parsed
+    } catch { /* not JSON — leave as is */ }
+    if (config) {
+      if (config.ensure_vertical_shell_thickness === 'enabled') {
+        config.ensure_vertical_shell_thickness = 'ensure_all'
+        fixes.push('3MF: ensure_vertical_shell_thickness «enabled» → «ensure_all» (значение Bambu Studio, Orca его не принимает).')
+      }
+      const raft = Number(config.raft_first_layer_expansion)
+      if (Number.isFinite(raft) && raft < 0) {
+        config.raft_first_layer_expansion = '0'
+        fixes.push('3MF: raft_first_layer_expansion −1 → 0 (отрицательное значение вне диапазона Orca).')
+      }
+      if (fixes.length > 0) {
+        entries[path] = new TextEncoder().encode(JSON.stringify(config))
+        changed = true
+      }
+    }
+  }
+  const modelPath = Object.keys(entries).find((name) => /^Metadata\/model_settings\.config$/i.test(name))
+  if (modelPath) {
+    const text = new TextDecoder().decode(entries[modelPath])
+    const removed = new Set<string>()
+    const next = text.replace(/\s*<metadata\s+key="([^"]+)"[^>]*\/>/g, (match, key: string) => {
+      if (MODEL_METADATA_KEEP.has(key)) return match
+      removed.add(key)
+      return ''
+    })
+    if (removed.size > 0) {
+      entries[modelPath] = new TextEncoder().encode(next)
+      changed = true
+      fixes.push(`3MF: убраны авторские переопределения настроек объектов (${[...removed].join(', ')}) — применяются ваши общие настройки.`)
+    }
+  }
+  if (!changed) return { data: buffer, fixes: [] }
+  return { data: Buffer.from(zipSync(entries, { level: 6 })), fixes }
+}
+
+/** Read the author's flush-volume matrix from a 3MF (n×n for n filaments). */
+export function readThreeMFFlushMatrix(buffer: Buffer): number[] | null {
+  const entries = unzipSync(new Uint8Array(buffer))
+  const path = Object.keys(entries).find((name) => /^Metadata\/project_settings\.config$/i.test(name))
+  if (!path) return null
+  try {
+    const config = JSON.parse(new TextDecoder().decode(entries[path])) as Record<string, unknown>
+    const raw = config.flush_volumes_matrix
+    if (!Array.isArray(raw)) return null
+    const numbers = raw.map((value) => Number(value))
+    if (numbers.length === 0 || numbers.some((value) => !Number.isFinite(value) || value < 0)) return null
+    return numbers
+  } catch {
+    return null
+  }
+}
