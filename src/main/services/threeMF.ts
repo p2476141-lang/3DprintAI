@@ -690,16 +690,33 @@ export function sanitize3MFProjectSettings(buffer: Buffer): { data: Buffer; fixe
   if (modelPath) {
     const text = new TextDecoder().decode(entries[modelPath])
     const removed = new Set<string>()
-    const next = text.replace(/\s*<metadata\s+key="([^"]+)"[^>]*\/>/g, (match, key: string) => {
+    let next = text.replace(/\s*<metadata\s+key="([^"]+)"[^>]*\/>/g, (match, key: string) => {
       if (!MODEL_METADATA_DROP.has(key)) return match
       removed.add(key)
       return ''
     })
-    if (removed.size > 0) {
+    // A cut can leave an empty second plate. Orca CLI then exits with
+    // "plate 2: Nothing to be sliced..." and produces no G-code at all.
+    const plates = next.match(/<plate\b[^>]*>[\s\S]*?<\/plate>/g) ?? []
+    const emptyPlates = plates.filter((block) => !block.includes('<model_instance'))
+    if (emptyPlates.length > 0 && emptyPlates.length < plates.length) {
+      next = next.replace(/<plate\b[^>]*>[\s\S]*?<\/plate>/g, (block) => block.includes('<model_instance') ? block : '')
+      fixes.push(`3MF: удалено пустых плат: ${emptyPlates.length} (Orca падала с «Nothing to be sliced»).`)
+    }
+    if (removed.size > 0 || next !== text) {
       entries[modelPath] = new TextEncoder().encode(next)
       changed = true
-      fixes.push(`3MF: убраны конфликтующие переопределения объектов (${[...removed].join(', ')}); остальные авторские настройки объектов сохранены.`)
+      if (removed.size > 0) fixes.push(`3MF: убраны конфликтующие переопределения объектов (${[...removed].join(', ')}); остальные авторские настройки объектов сохранены.`)
     }
+  }
+  const layerProfilePath = Object.keys(entries).find((name) => /^Metadata\/layer_heights_profile\.txt$/i.test(name))
+  if (layerProfilePath) {
+    // Variable layer height is stored per object; Orca rejects the prime tower when
+    // only some objects have a profile ("all objects must have the same variable
+    // layer height"). Drop the profile and print with the uniform layer height.
+    delete entries[layerProfilePath]
+    changed = true
+    fixes.push('3MF: удалён профиль переменной высоты слоя (layer_heights_profile.txt) — с prime tower Orca требует одинаковую высоту у всех объектов; печатаем ровным слоем.')
   }
   if (!changed) return { data: buffer, fixes: [] }
   return { data: Buffer.from(zipSync(entries, { level: 6 })), fixes }
