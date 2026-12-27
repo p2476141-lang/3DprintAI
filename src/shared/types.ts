@@ -496,6 +496,8 @@ export interface SliceRecord {
   materialId: string
   materialColor?: string
   materialColors?: string[]
+  /** Extruder numbers (1-based) that actually have triangles in the model. */
+  usedExtruders?: number[]
   /** Manual colour→AMS slot mapping: slot index per materialColors entry. */
   amsMappingOverride?: number[]
   settings: PrintSettings

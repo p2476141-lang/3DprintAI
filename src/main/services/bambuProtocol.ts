@@ -80,6 +80,8 @@ export interface BambuLanClientOptions {
 export interface BambuStartPrintOptions {
   useAms?: boolean
   amsMapping?: number[]
+  /** Per-filament AMS mapping details (ams_mapping_info) — newer firmware reads these. */
+  amsMappingInfo?: Array<{ ams: number; targetColor: string; sourceColor: string; filamentType: string; filamentId: string }>
   bedType?: string
 }
 
@@ -1041,6 +1043,13 @@ export function buildBambuProjectFilePayload(
         // (task_ams_mapping). The A1 firmware fails to parse a multicolour
         // project_file when ams_mapping arrives as a raw JSON array.
         ams_mapping: JSON.stringify(mapping),
+        // Newer Bambu Studio also sends the per-filament v1 mapping (ams_id/slot_id)
+        // and mapping info. Without them the firmware ignored ams_mapping on the A1
+        // and kept printing with tray 1.
+        ams_mapping2: JSON.stringify(mapping.map((slot) => (slot >= 0 && slot <= 255
+          ? { ams_id: Math.floor(slot / 4), slot_id: slot % 4 }
+          : { ams_id: 255, slot_id: 255 }))),
+        ...(options.amsMappingInfo?.length ? { ams_mapping_info: JSON.stringify(options.amsMappingInfo) } : {}),
         bed_type: normalizeBedType(options.bedType)
     }
   }
@@ -1673,6 +1682,40 @@ export class BambuLanClient {
     await this.publishJson(
       BAMBU_REQUEST_TOPIC(this.serial),
       { print: { sequence_id: this.nextSequenceId(), command: 'print_option', auto_switch_filament: enabled } },
+      DEFAULT_PUBLISH_TIMEOUT_MS
+    )
+  }
+
+  /** Tell the printer what a slot really holds (same command Bambu Studio sends on a colour edit). */
+  async setAmsFilamentSetting(input: {
+    amsId: number
+    slotId: number
+    trayInfoIdx: string
+    trayType: string
+    trayColor: string
+    nozzleTempMin: number
+    nozzleTempMax: number
+  }): Promise<void> {
+    this.assertOperational()
+    await this.publishJson(
+      BAMBU_REQUEST_TOPIC(this.serial),
+      {
+        print: {
+          sequence_id: this.nextSequenceId(),
+          command: 'ams_filament_setting',
+          ams_id: input.amsId,
+          slot_id: input.slotId,
+          tray_id: input.slotId,
+          tray_info_idx: input.trayInfoIdx,
+          setting_id: '',
+          tray_color: input.trayColor,
+          nozzle_temp_min: input.nozzleTempMin,
+          nozzle_temp_max: input.nozzleTempMax,
+          tray_type: input.trayType,
+          cols: [input.trayColor],
+          ctype: 0
+        }
+      },
       DEFAULT_PUBLISH_TIMEOUT_MS
     )
   }

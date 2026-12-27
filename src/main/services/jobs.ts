@@ -45,8 +45,13 @@ export function printJobFilePath(
 
 export function resolveAmsMapping(device: PrinterDevice, slice: SliceRecord, fallbackColor?: string | null): { mapping: number[] | null; missing: string[] } {
   const colors = slice.materialColors?.length ? slice.materialColors : [fallbackColor || '']
-  const mapping: number[] = []
+  const mapping: number[] = new Array(colors.length).fill(-1)
   const missing: string[] = []
+  // Colours of empty zones (no triangles) need no spool — the G-code never
+  // references them. Give those mapping entries any loaded slot of the material.
+  const usedExtruders = slice.usedExtruders?.length ? new Set(slice.usedExtruders) : null
+  const isUsed = (index: number): boolean => !usedExtruders || usedExtruders.has(index + 1)
+  const fallbackSlot = device.slots.find((item) => item.status === 'loaded' && item.materialId === slice.materialId)
   const manual = slice.amsMappingOverride
   if (Array.isArray(manual) && manual.length > 0) {
     // The user explicitly matched every colour of a multicolour slice to an AMS slot.
@@ -55,23 +60,30 @@ export function resolveAmsMapping(device: PrinterDevice, slice: SliceRecord, fal
       const slot = Number.isInteger(slotIndex)
         ? device.slots.find((item) => item.index === slotIndex && item.source === 'ams' && item.status === 'loaded' && item.materialId === slice.materialId)
         : undefined
-      if (slot) mapping.push(slot.index)
-      else {
-        mapping.push(-1)
-        missing.push(colors[index] || `цвет ${index + 1}`)
-      }
+      if (slot) mapping[index] = slot.index
+      else if (isUsed(index)) missing.push(colors[index] || `цвет ${index + 1}`)
     }
-    return { mapping: missing.length ? null : mapping, missing }
-  }
-  for (const color of colors) {
-    const slot = device.slots.find((item) => item.status === 'loaded' && item.materialId === slice.materialId && (!color || item.color?.toLowerCase() === color.toLowerCase()))
-    if (slot) mapping.push(slot.index)
-    else {
-      mapping.push(-1)
-      missing.push(color || 'материал')
+  } else {
+    for (let index = 0; index < colors.length; index += 1) {
+      const color = colors[index]
+      const slot = device.slots.find((item) => item.status === 'loaded' && item.materialId === slice.materialId && (!color || item.color?.toLowerCase() === color.toLowerCase()))
+      if (slot) mapping[index] = slot.index
+      else if (isUsed(index)) missing.push(color || 'материал')
     }
   }
-  return { mapping: missing.length ? null : mapping, missing }
+  if (missing.length) return { mapping: null, missing }
+  // Empty colour zones keep their position in the mapping array (the printer
+  // addresses filaments by extruder number, e.g. T2). Borrow the slot of the
+  // nearest used colour so they need no spool.
+  for (let index = 0; index < colors.length; index += 1) {
+    if (mapping[index] >= 0) continue
+    let donor = -1
+    for (let j = index + 1; j < colors.length; j += 1) if (mapping[j] >= 0) { donor = mapping[j]; break }
+    if (donor < 0) for (let j = index - 1; j >= 0; j -= 1) if (mapping[j] >= 0) { donor = mapping[j]; break }
+    mapping[index] = donor >= 0 ? donor : fallbackSlot?.index ?? -1
+  }
+  if (mapping.some((entry) => entry < 0)) return { mapping: null, missing: ['материал'] }
+  return { mapping, missing }
 }
 
 export class JobService {
@@ -273,7 +285,7 @@ export class JobService {
     await this.projects.saveJob(project.id, starting)
     this.onChanged()
     try {
-      await this.devices.startPrint(device.id, record.remoteName, job.amsMapping?.length ? { useAms: true, amsMapping: job.amsMapping } : { useAms: false, amsMapping: [] })
+      await this.devices.startPrint(device.id, record.remoteName, job.amsMapping?.length ? { useAms: true, amsMapping: job.amsMapping, filamentColors: job.materialColors ?? [] } : { useAms: false, amsMapping: [] })
     } catch (error) {
       const failed: PrintJob = {
         ...starting,

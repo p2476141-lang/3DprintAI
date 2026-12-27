@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { unzipSync, zipSync } from 'fflate'
 import type { GcodeIssue, GcodeLayerInfo, GcodePreview, GcodeSmartAnalysis, GcodeValidation, MaterialInfo, PrinterInfo, PrintSettings, PurgeMatrix, SliceStats } from '../../shared/types'
 
 const FEATURE_COLORS: Record<string, string> = {
@@ -110,7 +112,7 @@ export async function inspectMultiColorGcode(path: string, expectedFilaments: nu
 }
 
 /** Parse OrcaSlicer G-code into renderable line segments and validation facts. */
-export async function parseGcode(path: string, maxSegments = 1_500_000, filamentColors?: string[]): Promise<ParsedGcode> {
+export async function parseGcode(path: string, maxSegments = 1_500_000, filamentColors?: string[], toolColorIndex?: number[]): Promise<ParsedGcode> {
   const text = await readFile(path, 'utf8')
   const lines = text.split(/\r?\n/)
   const positions: number[] = []
@@ -217,7 +219,10 @@ export async function parseGcode(path: string, maxSegments = 1_500_000, filament
     if (toolCommand) {
       const tool = Number(toolCommand[1])
       // T1000/T255 are Bambu service commands, not filament indices.
-      if (filamentColors && tool < filamentColors.length) currentTool = tool
+      // For a slice with empty colour zones the G-code keeps the original extruder
+      // numbers (T0, T2) while materialColors is the compressed list (2 entries).
+      const colorIndex = toolColorIndex ? toolColorIndex[tool] : tool
+      if (filamentColors && colorIndex !== undefined && colorIndex < filamentColors.length) currentTool = colorIndex
       continue
     }
     if (command === 'M83') { relativeE = true; continue }
@@ -550,4 +555,172 @@ export async function validateGcode(path: string, printer: PrinterInfo, material
       g92_per_layer: f.hasG92PerLayer
     }
   }
+}
+
+/**
+ * After the extruder renumbering Orca starts the print with the lowest used
+ * filament (the purple lettering) instead of the body. Rewrite the start-gcode
+ * filament selection (M620 S<n>A / T<n> / M621 S<n>A before the first layer)
+ * to the desired extruder index.
+ */
+function rewriteInitialExtruderText(text: string, targetIndex: number): { text: string; changed: boolean } {
+  const lines = text.split('\n')
+  const firstLayer = lines.findIndex((line) => line.startsWith('; Z_HEIGHT'))
+  if (firstLayer < 0) return { text, changed: false }
+  let changed = false
+  for (let i = 0; i < firstLayer; i += 1) {
+    const line = lines[i]
+    const m620 = line.match(/^(M620 S)(\d+)(A.*)$/)
+    const m621 = line.match(/^(M621 S)(\d+)(A.*)$/)
+    const tool = line.match(/^T(\d+)\s*$/)
+    if (m620 && Number(m620[2]) !== targetIndex) {
+      lines[i] = `${m620[1]}${targetIndex}${m620[3]}`
+      changed = true
+    } else if (m621 && Number(m621[2]) !== targetIndex) {
+      lines[i] = `${m621[1]}${targetIndex}${m621[3]}`
+      changed = true
+    } else if (tool && Number(tool[1]) !== targetIndex) {
+      lines[i] = `T${targetIndex}`
+      changed = true
+    }
+  }
+  if (!changed) return { text, changed: false }
+  return { text: lines.join('\n'), changed: true }
+}
+
+export async function rewriteGcodeInitialExtruder(path: string, targetIndex: number): Promise<boolean> {
+  const text = await readFile(path, 'utf8')
+  const result = rewriteInitialExtruderText(text, targetIndex)
+  if (!result.changed) return false
+  await writeFile(path, result.text)
+  return true
+}
+
+/**
+ * The multicolour job is uploaded as the sliced 3MF (not the bare .gcode), so
+ * the same start-extruder rewrite must also be applied to the G-code embedded
+ * in the 3MF, together with its md5 sidecar.
+ */
+export async function rewriteThreeMFGcodeInitialExtruder(threeMfPath: string, targetIndex: number): Promise<boolean> {
+  const buffer = await readFile(threeMfPath)
+  const entries = unzipSync(new Uint8Array(buffer))
+  const gcodeName = Object.keys(entries).find((name) => name.toLowerCase().endsWith('.gcode'))
+  if (!gcodeName) return false
+  const result = rewriteInitialExtruderText(new TextDecoder().decode(entries[gcodeName]), targetIndex)
+  if (!result.changed) return false
+  const bytes = new TextEncoder().encode(result.text)
+  entries[gcodeName] = bytes
+  const md5Name = Object.keys(entries).find((name) => name.toLowerCase().endsWith('.gcode.md5'))
+  if (md5Name) {
+    const md5 = createHash('md5').update(Buffer.from(bytes)).digest('hex').toUpperCase()
+    entries[md5Name] = new TextEncoder().encode(md5)
+  }
+  await writeFile(threeMfPath, Buffer.from(zipSync(entries, { level: 6 })))
+  return true
+}
+
+// Keys that OrcaSlicer writes per filament in the G-code CONFIG_BLOCK (arrays
+// with one entry per filament). For a single-colour slice they hold one value;
+// to address filament index N we replicate them to N+1 entries.
+const PER_FILAMENT_CONFIG_KEYS = new Set([
+  'activate_air_filtration', 'activate_chamber_temp_control', 'additional_cooling_fan_speed', 'additional_fan_full_speed_layer',
+  'bridge_acceleration', 'chamber_temperature', 'close_additional_fan_first_x_layers', 'close_fan_the_first_x_layers',
+  'complete_print_exhaust_fan_speed', 'cool_plate_temp', 'cool_plate_temp_initial_layer', 'default_jerk', 'default_junction_deviation',
+  'dont_slow_down_outer_wall', 'during_print_exhaust_fan_speed', 'enable_overhang_bridge_fan', 'enable_pressure_advance',
+  'eng_plate_temp', 'eng_plate_temp_initial_layer', 'fan_cooling_layer_time', 'fan_max_speed', 'fan_min_speed',
+  'filament_adaptive_volumetric_speed', 'filament_adhesiveness_category', 'filament_change_length', 'filament_change_length_nc',
+  'filament_cooling_before_tower', 'filament_cost', 'filament_density', 'filament_dev_chamber_drying_bed_temperature',
+  'filament_dev_chamber_drying_time', 'filament_dev_drying_cooling_temperature', 'filament_diameter', 'filament_flow_ratio',
+  'filament_flush_temp', 'filament_flush_volumetric_speed', 'filament_is_mixed', 'filament_is_support',
+  'filament_long_retractions_when_cut', 'filament_map', 'filament_map_2', 'filament_max_volumetric_speed',
+  'filament_minimal_purge_on_wipe_tower', 'filament_mixed_gradient', 'filament_mixed_gradient_per_part', 'filament_nozzle_map',
+  'filament_pre_cooling_temperature', 'filament_pre_cooling_temperature_nc', 'filament_preheat_temperature_delta',
+  'filament_prime_volume', 'filament_prime_volume_nc', 'filament_printable', 'filament_ramming_travel_time',
+  'filament_ramming_travel_time_nc', 'filament_ramming_volumetric_speed', 'filament_ramming_volumetric_speed_nc',
+  'filament_retract_length_nc', 'filament_retraction_distances_when_cut', 'filament_retraction_length', 'filament_self_index',
+  'filament_shrink', 'filament_soluble', 'filament_tower_interface_pre_extrusion_dist', 'filament_tower_interface_pre_extrusion_length',
+  'filament_tower_interface_print_temp', 'filament_tower_interface_purge_volume', 'filament_tower_ironing_area',
+  'filament_volume_map', 'filament_wipe', 'filament_wipe_distance', 'filament_z_hop_types', 'first_x_layer_fan_speed',
+  'full_fan_speed_layer', 'hot_plate_temp', 'hot_plate_temp_initial_layer', 'hotend_cooling_rate', 'hotend_heating_rate',
+  'infill_jerk', 'initial_layer_jerk', 'initial_layer_travel_acceleration', 'initial_layer_travel_jerk', 'initial_layer_travel_speed',
+  'inner_wall_jerk', 'internal_bridge_speed', 'internal_solid_infill_acceleration', 'ironing_fan_speed', 'long_retractions_when_cut',
+  'long_retractions_when_ec', 'nozzle_flush_dataset', 'nozzle_temperature', 'nozzle_temperature_initial_layer',
+  'nozzle_temperature_range_high', 'nozzle_temperature_range_low', 'outer_wall_jerk', 'overhang_fan_speed',
+  'overhang_fan_threshold', 'pressure_advance', 'reduce_fan_stop_start_freq', 'required_nozzle_HRC', 'retraction_distances_when_cut',
+  'retraction_distances_when_ec', 'retraction_length', 'retraction_speed', 'slow_down_for_layer_cooling', 'slow_down_layer_time',
+  'slowdown_for_curled_perimeters', 'small_support_perimeter_speed', 'small_support_perimeter_threshold',
+  'supertack_plate_temp', 'supertack_plate_temp_initial_layer', 'temperature_vitrification', 'textured_cool_plate_temp',
+  'textured_cool_plate_temp_initial_layer', 'textured_plate_temp', 'textured_plate_temp_initial_layer',
+  'top_solid_infill_flow_ratio', 'top_surface_jerk', 'travel_acceleration', 'travel_jerk', 'z_hop'
+])
+
+const SEMICOLON_FILAMENT_KEYS = new Set([
+  'default_filament_colour', 'extruder_colour', 'filament_colour', 'filament_extruder_variant', 'filament_ids',
+  'filament_mixed_components', 'filament_mixed_gradient_curve', 'filament_mixed_gradient_range', 'filament_mixed_sublayer_ratios',
+  'filament_multi_colour', 'filament_settings_id', 'filament_type', 'filament_vendor', 'volumetric_speed_coefficients'
+])
+for (const key of SEMICOLON_FILAMENT_KEYS) PER_FILAMENT_CONFIG_KEYS.add(key)
+
+/**
+ * Single-colour slices reference filament index 0 (T0 / M620 S0A) regardless of
+ * the AMS slot the user picked. Rewrite those references to the chosen slot
+ * index and replicate the per-filament CONFIG_BLOCK arrays to that index.
+ */
+function rewriteSingleFilamentText(text: string, targetIndex: number): { text: string; changed: boolean } {
+  const lines = text.split('\n')
+  let inConfig = false
+  let changed = false
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
+    if (line.includes('CONFIG_BLOCK_START')) { inConfig = true; continue }
+    if (line.includes('CONFIG_BLOCK_END')) { inConfig = false; continue }
+    if (inConfig) {
+      const m = /^; ([A-Za-z0-9_]+) = (.*)$/.exec(line)
+      if (m && PER_FILAMENT_CONFIG_KEYS.has(m[1]) && m[2].length > 0 && !m[2].includes(',') && !m[2].includes(';')) {
+        const sep = SEMICOLON_FILAMENT_KEYS.has(m[1]) ? ';' : ','
+        lines[i] = `; ${m[1]} = ${Array.from({ length: targetIndex + 1 }, () => m[2]).join(sep)}`
+        changed = true
+      }
+      continue
+    }
+    if (line.startsWith('; filament: ')) {
+      const next = `; filament: ${targetIndex + 1}`
+      if (line !== next) { lines[i] = next; changed = true }
+      continue
+    }
+    const tool = /^(\s*)T(\d+)\s*$/.exec(line)
+    if (tool) {
+      if (Number(tool[2]) !== targetIndex) { lines[i] = `${tool[1]}T${targetIndex}`; changed = true }
+      continue
+    }
+    const m620 = /^(M620 S)(\d+)(A.*)$/.exec(line)
+    if (m620 && Number(m620[2]) !== targetIndex) { lines[i] = `${m620[1]}${targetIndex}${m620[3]}`; changed = true; continue }
+    const m621 = /^(M621 S)(\d+)(A.*)$/.exec(line)
+    if (m621 && Number(m621[2]) !== targetIndex) { lines[i] = `${m621[1]}${targetIndex}${m621[3]}`; changed = true }
+  }
+  if (!changed) return { text, changed: false }
+  return { text: lines.join('\n'), changed: true }
+}
+
+export async function rewriteGcodeSingleFilamentIndex(path: string, targetIndex: number): Promise<boolean> {
+  const text = await readFile(path, 'utf8')
+  const result = rewriteSingleFilamentText(text, targetIndex)
+  if (!result.changed) return false
+  await writeFile(path, result.text)
+  return true
+}
+
+export async function rewriteThreeMFGcodeSingleFilamentIndex(threeMfPath: string, targetIndex: number): Promise<boolean> {
+  const buffer = await readFile(threeMfPath)
+  const entries = unzipSync(new Uint8Array(buffer))
+  const gcodeName = Object.keys(entries).find((name) => name.toLowerCase().endsWith('.gcode'))
+  if (!gcodeName) return false
+  const result = rewriteSingleFilamentText(new TextDecoder().decode(entries[gcodeName]), targetIndex)
+  if (!result.changed) return false
+  const bytes = new TextEncoder().encode(result.text)
+  entries[gcodeName] = bytes
+  const md5Name = Object.keys(entries).find((name) => name.toLowerCase().endsWith('.gcode.md5'))
+  if (md5Name) entries[md5Name] = new TextEncoder().encode(createHash('md5').update(Buffer.from(bytes)).digest('hex').toUpperCase())
+  await writeFile(threeMfPath, Buffer.from(zipSync(entries, { level: 6 })))
+  return true
 }

@@ -5,7 +5,7 @@ import { basename, dirname, join } from 'node:path'
 import type { EmbeddedModelSettings, GcodeOptimizationResult, GcodePreview, GcodeValidation, MaterialInfo, OrcaStatus, PlateSliceSummary, PrinterInfo, PurgeMatrix, SettingsVerification, SlicePlatesOutcome, SliceRecord, SliceRequest, SliceStats } from '../../shared/types'
 import type { PrintSettings } from '../../shared/types'
 import { getMaterial, getPrinter } from './catalog'
-import { inspectMultiColorGcode, parseGcode, parsePurgeMatrix, parseSliceStats, validateGcode } from './gcode'
+import { inspectMultiColorGcode, parseGcode, parsePurgeMatrix, parseSliceStats, rewriteGcodeSingleFilamentIndex, rewriteThreeMFGcodeSingleFilamentIndex, validateGcode } from './gcode'
 import { optimizeGcode } from './gcodeOptimize'
 import { boundsOfPositions } from './mesh'
 import { buildPlate3MF, packPlates, type PlateItem, type PlatePlan } from './platePlanner'
@@ -17,7 +17,7 @@ import { activeVersion, latestSlice, type ProjectService } from './projects'
 import type { SettingsService } from './settings'
 import { planAdaptiveSpeeds } from './speedPlanner'
 import { adaptEmbeddedProfile, clampSpeedsToFlow } from './profileAdaptation'
-import { parseEmbeddedSettings, readThreeMFFlushMatrix, sanitize3MFProjectSettings } from './threeMF'
+import { parseEmbeddedSettings, readThreeMFFlushMatrix, renumberThreeMFExtruders, sanitize3MFProjectSettings } from './threeMF'
 
 export interface SliceOutcome {
   slice: SliceRecord
@@ -337,6 +337,37 @@ export class SliceService {
     }
     onProgress?.({ stage: 'profiles', percent: 12, message: 'Готовлю профили принтера и материала…' })
     const multiMaterial = Boolean(version.materials && version.materials.maxExtruder > 1)
+    // After an import/cut some colour zones can be empty (no triangles). They must
+    // not require a spool in AMS: the G-code only lists the extruders actually used.
+    const usedExtruders = [...new Set((version.triangleExtruders ?? []).filter((value) => value > 0))].sort((left, right) => left - right)
+    // Some A1 firmware ignores ams_mapping when the G-code filament list is sparse
+    // (e.g. `; filament: 1,3`). Bake the chosen AMS slots into the model: renumber
+    // the colour zones so that filament index == AMS slot index.
+    let sliceColors: string[] = version.materials?.colors ?? []
+    let sliceUsedExtruders = usedExtruders
+    let extruderRemap: Map<number, number> | null = null
+    if (multiMaterial && activeDevice) {
+      const candidate = new Map<number, number>()
+      let valid = true
+      for (const extruder of usedExtruders) {
+        const color = (version.materials?.colors?.[extruder - 1] ?? '').toLowerCase()
+        const slot = activeDevice.slots.find((item) => item.source === 'ams' && item.status === 'loaded' && item.materialId === material.id && item.color?.toLowerCase() === color)
+        if (!slot) { valid = false; break }
+        candidate.set(extruder, slot.index + 1)
+      }
+      if (valid && candidate.size > 0 && [...candidate].some(([from, to]) => from !== to) && new Set(candidate.values()).size === candidate.size) {
+        extruderRemap = candidate
+      }
+    }
+    if (extruderRemap) {
+      sliceUsedExtruders = usedExtruders.map((extruder) => extruderRemap!.get(extruder) ?? extruder).sort((left, right) => left - right)
+      sliceColors = version.materials!.colors.map((color, index) => {
+        const source = [...extruderRemap!].find(([, to]) => to === index + 1)
+        if (source) return version.materials!.colors[source[0] - 1]
+        const slot = activeDevice?.slots.find((item) => item.index === index && item.source === 'ams')
+        return slot?.color ?? color
+      })
+    }
     if (multiMaterial && !this.profiles.hasAmsProfile(printer.id)) {
       throw new Error('Для многокрасочной печати нужен профиль Bambu Studio/OrcaSlicer с AMS-макросами. Установите Bambu Studio или выберите принтер с AMS-профилем.')
     }
@@ -366,7 +397,7 @@ export class SliceService {
     const profileDir = join(sliceDir, 'profiles')
     await mkdir(profileDir, { recursive: true })
     const prepared = multiMaterial
-      ? await this.profiles.writeMultiProfiles(profileDir, printer, material, settings, version.materials!.colors)
+      ? await this.profiles.writeMultiProfiles(profileDir, printer, material, settings, sliceColors)
       : useSupportFilament
         ? await this.profiles.writeSupportProfiles(profileDir, printer, material, settings, materialColor, { materialId: supportSlot!.materialId!, color: supportSlot!.color! })
         : await this.profiles.writeProfiles(profileDir, printer, material, settings, materialColor)
@@ -381,7 +412,13 @@ export class SliceService {
         throw new Error('Исходный multi-material 3MF не найден. Многокрасочная печать доступна только для исходной версии 3MF; после поворота/масштаба/ремонта импортируйте 3MF заново.')
       }
       const sanitized = sanitize3MFProjectSettings(await readFile(source))
-      await writeFile(inputPath, sanitized.data)
+      let inputBuffer = sanitized.data
+      if (extruderRemap) {
+        const renumbered = renumberThreeMFExtruders(inputBuffer, extruderRemap)
+        inputBuffer = renumbered.data
+        if (renumbered.fixes.length > 0) prepared.notes.push(...renumbered.fixes)
+      }
+      await writeFile(inputPath, inputBuffer)
       if (sanitized.fixes.length > 0) prepared.notes.push(...sanitized.fixes)
     } else {
       const sourceStl = this.projects.resolveProjectFile(project.id, version.stlPath)
@@ -413,7 +450,8 @@ export class SliceService {
         deviceId: activeDevice?.id ?? project.deviceId ?? undefined,
         materialId: material.id,
         materialColor,
-        materialColors: multiMaterial ? version.materials?.colors : useSupportFilament ? [materialColor, supportSlot!.color!] : undefined,
+        materialColors: multiMaterial ? sliceColors : useSupportFilament ? [materialColor, supportSlot!.color!] : undefined,
+        usedExtruders: multiMaterial ? sliceUsedExtruders : undefined,
         settings,
         status: 'failed',
         createdAt: startedAt.toISOString(),
@@ -426,6 +464,15 @@ export class SliceService {
       }
       await this.projects.saveSlice(project.id, slice)
       throw error
+    }
+
+    if (result.ok && result.gcodePath && !multiMaterial && materialColor) {
+      const slot = activeDevice?.slots.find((item) => item.source === 'ams' && item.status === 'loaded' && item.materialId === material.id && item.color?.toLowerCase() === materialColor.toLowerCase())
+      if (slot && slot.index > 0) {
+        const changed = await rewriteGcodeSingleFilamentIndex(result.gcodePath, slot.index)
+        if (result.threeMfPath) await rewriteThreeMFGcodeSingleFilamentIndex(result.threeMfPath, slot.index)
+        if (changed) prepared.notes.push(`G-code: индекс филамента → ${slot.index} (слот ${slot.index + 1}) для одноцветной печати.`)
+      }
     }
 
     onProgress?.({ stage: 'validation', percent: 84, message: 'Проверяю G-code и статистику печати…' })
@@ -510,7 +557,8 @@ export class SliceService {
       deviceId: activeDevice?.id ?? project.deviceId ?? undefined,
       materialId: material.id,
       materialColor,
-      materialColors: multiMaterial ? version.materials?.colors : useSupportFilament ? [materialColor, supportSlot!.color!] : undefined,
+      materialColors: multiMaterial ? sliceColors : useSupportFilament ? [materialColor, supportSlot!.color!] : undefined,
+      usedExtruders: multiMaterial ? sliceUsedExtruders : undefined,
       amsMappingOverride: useSupportFilament && modelSlotForSupport ? [modelSlotForSupport.index, supportSlot!.index] : undefined,
       settings,
       status: result.ok ? 'completed' : 'failed',
@@ -997,7 +1045,10 @@ export class SliceService {
     const slice = project.slices.find((s) => s.id === sliceId)
     if (!slice?.gcodePath) throw new Error('G-code для этого слайса не найден.')
     const path = this.projects.resolveProjectFile(project.id, slice.gcodePath)
-    const parsed = await parseGcode(path, undefined, slice.materialColors)
+    const toolColorIndex = slice.usedExtruders?.length && slice.materialColors?.length === slice.usedExtruders.length
+      ? slice.usedExtruders.reduce<number[]>((acc, extruder, index) => { acc[extruder - 1] = index; return acc }, [])
+      : undefined
+    const parsed = await parseGcode(path, undefined, slice.materialColors, toolColorIndex)
     parsed.preview.sliceId = sliceId
     return parsed.preview
   }

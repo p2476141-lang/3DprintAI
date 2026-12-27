@@ -503,6 +503,32 @@ export class DeviceManager {
     }
     await this.persist()
     this.emitChange()
+    // The printer keeps its own AMS colour data (RFID / old values). Send the
+    // colours the user set in the app to the printer (the same
+    // ams_filament_setting command Bambu Studio sends) — otherwise the firmware
+    // may ignore the AMS mapping because the slot colour doesn't match.
+    const client = this.client(deviceId)
+    if (client && overrides.length > 0) {
+      for (const override of overrides) {
+        if (!override.color || override.status !== 'loaded') continue
+        const match = /^#?([0-9a-f]{6})$/i.exec(override.color.trim())
+        if (!match) continue
+        const material = override.materialId ? MATERIALS.find((item) => item.id === override.materialId) : undefined
+        try {
+          await client.setAmsFilamentSetting({
+            amsId: Math.floor(override.index / 4),
+            slotId: override.index % 4,
+            trayInfoIdx: override.rawCode || 'GFG00',
+            trayType: override.type || material?.type || 'PETG',
+            trayColor: `${match[1]}FF`.toUpperCase(),
+            nozzleTempMin: material?.nozzleMin ?? 190,
+            nozzleTempMax: material?.nozzleMax ?? 250
+          })
+        } catch {
+          // Printer offline: the override is saved and stays local; nothing else to do here.
+        }
+      }
+    }
     return this.get(deviceId)
   }
 
@@ -1077,10 +1103,21 @@ export class DeviceManager {
     return await client.uploadFile(localPath, sanitizeBambuRemoteName(remoteName))
   }
 
-  async startPrint(deviceId: string, remoteName: string, options: { useAms?: boolean; amsMapping?: number[] } = {}): Promise<void> {
+  async startPrint(deviceId: string, remoteName: string, options: { useAms?: boolean; amsMapping?: number[]; filamentColors?: string[] } = {}): Promise<void> {
     const client = this.client(deviceId)
     if (!client) throw new DeviceError('device_not_connected', 'Принтер не подключён. Запуск невозможен.')
-    await client.startPrint(remoteName, { useAms: options.useAms, amsMapping: options.amsMapping })
+    const device = this.get(deviceId)
+    const amsMappingInfo = options.amsMapping?.map((slot, index) => {
+      const slotInfo = device.slots.find((item) => item.index === slot && item.source === 'ams')
+      return {
+        ams: slot,
+        targetColor: slotInfo?.color ?? '',
+        sourceColor: options.filamentColors?.[index] ?? '',
+        filamentType: slotInfo?.type ?? '',
+        filamentId: slotInfo?.rawCode ?? ''
+      }
+    })
+    await client.startPrint(remoteName, { useAms: options.useAms, amsMapping: options.amsMapping, amsMappingInfo })
   }
 
   async controlPrint(deviceId: string, action: 'pause' | 'resume' | 'cancel'): Promise<void> {

@@ -680,6 +680,20 @@ export function sanitize3MFProjectSettings(buffer: Buffer): { data: Buffer; fixe
         config.raft_first_layer_expansion = '0'
         fixes.push('3MF: raft_first_layer_expansion −1 → 0 (отрицательное значение вне диапазона Orca).')
       }
+      // The author's per-plate filament sequences (['0']) pin the whole first layer
+      // to filament 0 — a painted bottom (e.g. the purple lettering) then prints
+      // black. Reset them to auto so the painted extruder is used on layer 0.
+      let sequenceReset = false
+      for (const key of ['first_layer_print_sequence', 'other_layers_print_sequence', 'other_layers_print_sequence_nums']) {
+        const seq = config[key]
+        if (Array.isArray(seq) && seq.length > 0) {
+          config[key] = []
+          sequenceReset = true
+        }
+      }
+      if (sequenceReset) {
+        fixes.push('3MF: сброшена авторская последовательность филаментов первого слоя — иначе покрашенная надпись печаталась чёрным.')
+      }
       if (fixes.length > 0) {
         entries[path] = new TextEncoder().encode(JSON.stringify(config))
         changed = true
@@ -736,5 +750,71 @@ export function readThreeMFFlushMatrix(buffer: Buffer): number[] | null {
     return numbers
   } catch {
     return null
+  }
+}
+
+/**
+ * Renumber extruders inside a 3MF (object/part "extruder" metadata and simple
+ * paint_color codes) so that the filament index equals the AMS slot index.
+ * The A1 firmware ignores ams_mapping when the G-code filament list is sparse
+ * (e.g. `; filament: 1,3`), so the chosen slots are baked into the model instead.
+ */
+export function renumberThreeMFExtruders(buffer: Buffer, remap: Map<number, number>): { data: Buffer; fixes: string[] } {
+  const entries = unzipSync(new Uint8Array(buffer))
+  const fixes: string[] = []
+  let changed = false
+
+  const settingsPath = Object.keys(entries).find((name) => /^Metadata\/model_settings\.config$/i.test(name))
+  if (settingsPath) {
+    let text = new TextDecoder().decode(entries[settingsPath])
+    let count = 0
+    text = text.replace(/(<metadata\s+key="extruder"\s+value=")(\d+)(")/g, (match, pre: string, num: string, post: string) => {
+      const next = remap.get(Number(num))
+      if (!next) return match
+      count += 1
+      return `${pre}${next}${post}`
+    })
+    if (count > 0) {
+      entries[settingsPath] = new TextEncoder().encode(text)
+      changed = true
+      fixes.push(`3MF: перенумерованы экструдеры объектов (${count}) под слоты AMS.`)
+    }
+  }
+
+  const modelPath = Object.keys(entries).find((name) => /^3D\/3dmodel\.model$/i.test(name))
+  if (modelPath) {
+    let text = new TextDecoder().decode(entries[modelPath])
+    let count = 0
+    text = text.replace(/paint_color="([0-9A-Fa-f]+)"/g, (match, code: string) => {
+      const value = parseInt(code, 16)
+      if (!Number.isFinite(value) || value % 4 !== 0) return match
+      const next = remap.get(value / 4)
+      if (!next) return match
+      count += 1
+      return `paint_color="${(next * 4).toString(16).toUpperCase().padStart(code.length, '0')}"`
+    })
+    if (count > 0) {
+      entries[modelPath] = new TextEncoder().encode(text)
+      changed = true
+      fixes.push(`3MF: перенумерована покраска (${count} треугольников) под слоты AMS.`)
+    }
+  }
+
+  if (!changed) return { data: buffer, fixes: [] }
+  return { data: Buffer.from(zipSync(entries, { level: 6 })), fixes }
+}
+
+/** Set the per-plate first-layer filament order (0-based filament indices). */
+export function setFirstLayerPrintSequence(buffer: Buffer, sequence: number[]): Buffer {
+  const entries = unzipSync(new Uint8Array(buffer))
+  const path = Object.keys(entries).find((name) => /^Metadata\/project_settings\.config$/i.test(name))
+  if (!path) return buffer
+  try {
+    const config = JSON.parse(new TextDecoder().decode(entries[path])) as Record<string, unknown>
+    config.first_layer_print_sequence = sequence.map((value) => String(value))
+    entries[path] = new TextEncoder().encode(JSON.stringify(config))
+    return Buffer.from(zipSync(entries, { level: 6 }))
+  } catch {
+    return buffer
   }
 }
