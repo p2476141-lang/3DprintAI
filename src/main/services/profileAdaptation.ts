@@ -14,7 +14,8 @@ const MATERIAL_KEYS = new Set<keyof PrintSettings>([
   'bridgeSpeed', 'bridgeFlow',
   // Support gap and interface ironing depend on the filament too: the author's
   // PLA values (0.2 mm gap) fuse to PETG — our PETG values (0.3 mm, no ironing) win.
-  'supportTopZDistance', 'supportIroning'
+  'supportTopZDistance', 'supportBottomZDistance', 'supportInterfaceLayers', 'supportInterfaceSpacing',
+  'supportInterfacePattern', 'supportIroning', 'supportObjectXyDistance', 'supportBasePatternSpacing'
 ])
 
 const LABELS: Partial<Record<keyof PrintSettings, string>> = {

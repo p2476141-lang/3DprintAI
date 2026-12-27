@@ -67,6 +67,40 @@ function nozzleKey(value: number | undefined, fallback: number): string {
   return ['0.2', '0.4', '0.6', '0.8'].includes(String(nozzle)) ? String(nozzle) : String(fallback)
 }
 
+/**
+ * Material-aware support quality: gap between the support interface and the
+ * model, interface density and whether it is ironed. Tuned per filament family
+ * so supports release cleanly and leave a tidy surface (the author's profile is
+ * usually for PLA and its 0.2 mm gap welds to PETG).
+ */
+export function supportQualityFor(materialType: string): Partial<PrintSettings> {
+  const type = String(materialType || '').toUpperCase()
+  const base: Partial<PrintSettings> = {
+    supportAngle: 50,
+    supportTopZDistance: 0.25,
+    supportBottomZDistance: 0.25,
+    supportInterfaceLayers: 2,
+    supportInterfaceSpacing: 0.5,
+    supportInterfacePattern: 'auto',
+    supportIroning: false,
+    supportObjectXyDistance: 0.3,
+    supportBasePatternSpacing: 2.5
+  }
+  if (type.includes('PETG')) {
+    return { ...base, supportTopZDistance: 0.3, supportBottomZDistance: 0.3, supportObjectXyDistance: 0.35 }
+  }
+  if (type.startsWith('PLA')) {
+    return { ...base, supportAngle: 55, supportTopZDistance: 0.2, supportBottomZDistance: 0.2, supportInterfaceLayers: 3 }
+  }
+  if (type === 'ABS' || type === 'ASA') {
+    return { ...base, supportTopZDistance: 0.2, supportBottomZDistance: 0.2 }
+  }
+  if (type === 'TPU') {
+    return { ...base, supportObjectXyDistance: 0.4, supportBasePatternSpacing: 3 }
+  }
+  return base
+}
+
 export class ProfileError extends Error {
   code: string
   constructor(code: string, message: string) {
@@ -305,19 +339,7 @@ export class ProfileRepository {
       // The layer above support is sliced as a bridge. Closer gap, 4 dense
       // concentric interface layers and support ironing make it sit on a flat
       // surface; bridge flow 1.15 squishes those lines together.
-      supportAngle: 50,
-      // PETG fuses to a 0.2 mm support gap (and support ironing presses the
-      // interface into the model), so keep a larger gap and no ironing.
-      supportTopZDistance: 0.3,
-      supportBottomZDistance: 0.3,
-      supportInterfaceLayers: 4,
-      supportInterfaceSpacing: 0.2,
-      supportInterfacePattern: 'concentric' as const,
-      supportIroning: false,
-      // The interface stops ~1.9 mm short of the wall with XY distance 0.5;
-      // the bridge there is printed over air. Move it closer to the wall.
-      supportObjectXyDistance: 0.25,
-      supportBasePatternSpacing: 3
+      ...supportQualityFor(material.type)
     }
   }
 
