@@ -436,6 +436,8 @@ export function ModelsView({ data, project, onProject, onBootstrap, notify, onOp
                     <div className="zone-colors">
                       {selectedVersion.materials.colors.map((color, index) => {
                         const zoneTriangles = zoneStats.get(index + 1)
+                        // After a cut the 3MF can keep an extruder whose triangles are gone.
+                        if (zoneStats.size > 0 && !zoneTriangles) return null
                         const value = (zoneColors[index] ?? color).toUpperCase()
                         const inPalette = installedFilaments.some((item) => item.color === value)
                         return (

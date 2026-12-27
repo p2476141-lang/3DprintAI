@@ -430,7 +430,14 @@ export class SliceService {
 
     onProgress?.({ stage: 'validation', percent: 84, message: 'Проверяю G-code и статистику печати…' })
     if (multiMaterial && result.ok && result.gcodePath) {
-      const multi = await inspectMultiColorGcode(result.gcodePath, version.materials!.maxExtruder)
+      // After a cut/import a 3MF may still list an extruder that has no triangles left
+      // (e.g. object-level "extruder 1" while its parts are 2 and 3). Orca then writes
+      // fewer filaments than maxExtruder — expect the number actually used.
+      const usedExtruders = version.triangleExtruders
+        ? new Set(version.triangleExtruders.filter((value) => value > 0)).size
+        : 0
+      const expectedFilaments = usedExtruders > 1 ? usedExtruders : version.materials!.maxExtruder
+      const multi = await inspectMultiColorGcode(result.gcodePath, expectedFilaments)
       if (!multi.ok) {
         throw new Error(`OrcaSlicer не создала многокрасочный G-code: филаментов ${multi.filaments}/${multi.expectedFilaments}, смен инструмента ${multi.toolChanges}, AMS-команд ${multi.amsChanges}, прочисток ${multi.flushBlocks}. Печать остановлена, чтобы не выдать одноцветный G-code за многокрасочный.`)
       }
