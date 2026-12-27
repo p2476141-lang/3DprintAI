@@ -640,13 +640,14 @@ export function applyAffineTo3MF(buffer: Buffer, affine: Matrix): Buffer {
   return Buffer.from(zipSync(entries, { level: 6 }))
 }
 
-/** Structural metadata in model_settings.config that must survive the cleanup. */
-const MODEL_METADATA_KEEP = new Set([
-  'name', 'extruder', 'matrix', 'source_file', 'source_object_id', 'source_volume_id',
-  'source_offset_x', 'source_offset_y', 'source_offset_z', 'object_id', 'instance_id', 'identify_id',
-  'plater_id', 'plater_name', 'locked', 'filament_map_mode', 'filament_maps', 'filament_volume_maps',
-  'thumbnail_file', 'thumbnail_no_light_file', 'top_file', 'pick_file'
-])
+/**
+ * Per-object overrides removed before slicing:
+ *   - layer_height: a different value for one object makes Orca reject the prime tower
+ *     ("all objects must have the same layer height");
+ *   - brim_width: the user prints without a brim.
+ * Everything else the author set per object (supports, wall loops, infill, seam…) is kept.
+ */
+const MODEL_METADATA_DROP = new Set(['layer_height', 'brim_width'])
 
 /**
  * OrcaSlicer rejects a few values that Bambu Studio writes into a 3MF's
@@ -690,14 +691,14 @@ export function sanitize3MFProjectSettings(buffer: Buffer): { data: Buffer; fixe
     const text = new TextDecoder().decode(entries[modelPath])
     const removed = new Set<string>()
     const next = text.replace(/\s*<metadata\s+key="([^"]+)"[^>]*\/>/g, (match, key: string) => {
-      if (MODEL_METADATA_KEEP.has(key)) return match
+      if (!MODEL_METADATA_DROP.has(key)) return match
       removed.add(key)
       return ''
     })
     if (removed.size > 0) {
       entries[modelPath] = new TextEncoder().encode(next)
       changed = true
-      fixes.push(`3MF: убраны авторские переопределения настроек объектов (${[...removed].join(', ')}) — применяются ваши общие настройки.`)
+      fixes.push(`3MF: убраны конфликтующие переопределения объектов (${[...removed].join(', ')}); остальные авторские настройки объектов сохранены.`)
     }
   }
   if (!changed) return { data: buffer, fixes: [] }
