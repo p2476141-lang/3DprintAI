@@ -306,12 +306,14 @@ export class ProfileRepository {
       // concentric interface layers and support ironing make it sit on a flat
       // surface; bridge flow 1.15 squishes those lines together.
       supportAngle: 50,
-      supportTopZDistance: petg ? 0.2 : 0.3,
+      // PETG fuses to a 0.2 mm support gap (and support ironing presses the
+      // interface into the model), so keep a larger gap and no ironing.
+      supportTopZDistance: 0.3,
       supportBottomZDistance: 0.3,
       supportInterfaceLayers: 4,
       supportInterfaceSpacing: 0.2,
       supportInterfacePattern: 'concentric' as const,
-      supportIroning: true,
+      supportIroning: false,
       // The interface stops ~1.9 mm short of the wall with XY distance 0.5;
       // the bridge there is printed over air. Move it closer to the wall.
       supportObjectXyDistance: 0.25,
