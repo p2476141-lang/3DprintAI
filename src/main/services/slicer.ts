@@ -10,7 +10,7 @@ import { optimizeGcode } from './gcodeOptimize'
 import { boundsOfPositions } from './mesh'
 import { buildPlate3MF, packPlates, type PlateItem, type PlatePlan } from './platePlanner'
 import type { ProfileRepository } from './profiles'
-import { ProfileError } from './profiles'
+import { ProfileError, supportQualityFor } from './profiles'
 import type { DeviceManager } from './devices'
 import type { JobService } from './jobs'
 import { activeVersion, latestSlice, type ProjectService } from './projects'
@@ -312,6 +312,31 @@ export class SliceService {
       : await this.applyEmbeddedAdaptation(
           project.id, settings, await this.embeddedProfileFor(project.id, version), material, activeDevice, onProgress
         )
+    // Supports are decided by the app from the overhang analysis, never by the
+    // author's profile: enable tree supports when the overhang is significant by
+    // area (not only by percentage — 200 mm² can be < 1% of the surface).
+    if (!request.settings) {
+      const overhangPercent = version.analysis.overhangPercent ?? 0
+      const overhangArea = version.analysis.overhangAreaMm2 ?? 0
+      const before = settings.supports
+      const settingsBefore = JSON.stringify(settings)
+      if (overhangPercent >= 3 || overhangArea >= 50) {
+        Object.assign(settings, {
+          supports: 'tree' as const,
+          supportPlacement: 'buildplate' as const,
+          ...supportQualityFor(material.type),
+          supportAngle: overhangPercent > 10 ? 50 : 55
+        })
+        if (before !== 'tree') adaptationNotes.push(`Поддержки включены автоматически: нависания ${overhangPercent.toFixed(2)}% (${Math.round(overhangArea)} мм²).`)
+      } else if (before !== 'off') {
+        settings.supports = 'off'
+        adaptationNotes.push(`Поддержки выключены: нависания ${overhangPercent.toFixed(2)}% (${Math.round(overhangArea)} мм²) ниже порога.`)
+      }
+      if (JSON.stringify(settings) !== settingsBefore) {
+        if (activeDevice) await this.devices?.updateDevice(activeDevice.id, { settings: { ...settings } })
+        await this.projects.updatePrintSettings(project.id, { ...settings })
+      }
+    }
     // Preset speeds (e.g. after a move the model loses the author's 3MF profile)
     // must still respect the material's max volumetric flow for the current
     // layer height — otherwise the slice peaks above the limit.

@@ -61,8 +61,8 @@ const SPEED_KEYS = new Set<keyof PrintSettings>([
   'travelSpeed', 'initialLayerSpeed', 'bridgeSpeed', 'acceleration'
 ])
 
-/** Brim is a user preference: the user prints without it, so never adopt it from the author's 3MF. */
-const NO_ADOPT_KEYS = new Set<keyof PrintSettings>(['brimWidth', 'brimGap'])
+/** Brim is a user preference and supports are decided by the app's overhang analysis. */
+const NO_ADOPT_KEYS = new Set<keyof PrintSettings>(['brimWidth', 'brimGap', 'supports', 'supportPlacement', 'supportAngle'])
 
 const EXTRUSION_SPEED_KEYS: Array<keyof PrintSettings> = [
   'outerWallSpeed', 'innerWallSpeed', 'infillSpeed', 'supportSpeed',

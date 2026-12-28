@@ -442,8 +442,10 @@ function registerIpc(): void {
       if (!model) throw new Error('Модель не найдена.')
       const version = model.versions.find((item) => item.id === model.activeVersionId) ?? model.versions[0]
       const overhang = version?.analysis.overhangPercent ?? 0
+      const overhangArea = version?.analysis.overhangAreaMm2 ?? 0
       const angle = overhang > 10 ? 50 : 55
-      const patch = overhang < 3
+      const needsSupports = overhang >= 3 || overhangArea >= 50
+      const patch = !needsSupports
         ? { supports: 'off' as const, supportAngle: angle }
         : {
             supports: 'tree' as const,
