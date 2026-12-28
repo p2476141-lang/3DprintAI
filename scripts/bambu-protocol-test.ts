@@ -404,6 +404,7 @@ async function main(): Promise<void> {
         layer_inspect: false,
         use_ams: true,
         ams_mapping: '[0,1]',
+        ams_mapping2: '[{"ams_id":0,"slot_id":0},{"ams_id":0,"slot_id":1}]',
         bed_type: 'textured_plate'
       }
     })
@@ -429,6 +430,7 @@ async function main(): Promise<void> {
         layer_inspect: false,
         use_ams: false,
         ams_mapping: '[0]',
+        ams_mapping2: '[{"ams_id":0,"slot_id":0}]',
         bed_type: 'textured_plate'
       }
     })
